@@ -1,6 +1,7 @@
 [package]
 name = "jogakbo"
-version = "0.5.0"
+version = "0.6.0"
+license = "MIT"
 edition = "2021"
 rust-version = "1.89"
 description = "Tile dock for your terminal, or for the screen of any Linux device"

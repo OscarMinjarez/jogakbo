@@ -132,3 +132,16 @@ fn all_sizes() {
         }
     }
 }
+
+/// In any screen: it must fit above the tiles.
+#[test]
+fn the_notice_of_a_new_version() {
+    for (width, height) in [(1280, 800), (480, 320), (540, 1170), (200, 215)] {
+        let mut dock = Dock::new(Path::new("/nonexistent"), width, height, None, &Config::default());
+        dock.notice = Some("New version 9.9.9: jogakbo update".into());
+        dock.set_layout(dock.layout.clone());
+        dock.paint(0.0).unwrap();
+        let above = &dock.image().pixels[..width * dock.grid.margin_y];
+        assert!(above.contains(&crate::graphics::ORANGE), "{width}x{height}");
+    }
+}

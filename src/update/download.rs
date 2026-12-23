@@ -1,0 +1,68 @@
+//! Uses the programs of the system to download, instead of carrying our own.
+use std::env;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+
+/// A small text; None if it cannot be downloaded.
+pub fn text(url: &str) -> Option<String> {
+    downloaders().into_iter().find_map(|(program, options)| {
+        let mut command = Command::new(program);
+        command.args(options).arg(url).stdin(Stdio::null()).stderr(Stdio::null());
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, crate::computer::NO_WINDOW);
+        let output = command.output().ok().filter(|output| output.status.success())?;
+        String::from_utf8(output.stdout).ok()
+    })
+}
+
+/// Programs that write to their output what they download, in order of preference.
+#[cfg(unix)]
+fn downloaders() -> Vec<(PathBuf, Vec<&'static str>)> {
+    vec![
+        ("curl".into(), vec!["-fsSL", "--max-time", "30", "--proto-redir", "=https"]),
+        ("wget".into(), vec!["-q", "-T", "30", "-O", "-"]),
+    ]
+}
+
+#[cfg(windows)]
+fn downloaders() -> Vec<(PathBuf, Vec<&'static str>)> {
+    vec![(system_file("curl.exe"), vec!["-fsSL", "--max-time", "30", "--proto-redir", "=https"])]
+}
+
+#[cfg(windows)]
+fn system_file(name: &str) -> PathBuf {
+    PathBuf::from(env::var_os("SystemRoot").unwrap_or_default()).join("System32").join(name)
+}
+
+/// The same installer as the first time, for the folder where this program is.
+pub fn run_installer(repository: &str) -> Result<bool, String> {
+    let error = |e: std::io::Error| e.to_string();
+    let program = env::current_exe().and_then(|path| path.canonicalize()).map_err(error)?;
+    let folder = program.parent().ok_or("?")?;
+    let mut installer = installer().map_err(error)?;
+    installer.env("JOGAKBO_URL", repository).env("JOGAKBO_DIR", plain(folder)).env("JOGAKBO_UPDATE", "1");
+    Ok(installer.status().map_err(error)?.success())
+}
+
+#[cfg(unix)]
+fn installer() -> std::io::Result<Command> {
+    let mut command = Command::new("sh");
+    command.args(["-c", include_str!("../../install.sh")]);
+    Ok(command)
+}
+
+#[cfg(windows)]
+fn installer() -> std::io::Result<Command> {
+    let script = crate::computer::user_dir().join("install.ps1");
+    std::fs::create_dir_all(crate::computer::user_dir())?;
+    std::fs::write(&script, include_str!("../../install.ps1"))?;
+    let mut command = Command::new(system_file(r"WindowsPowerShell\v1.0\powershell.exe"));
+    command.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(script);
+    Ok(command)
+}
+
+/// Windows adds a prefix to the full paths that some programs do not understand.
+fn plain(path: &std::path::Path) -> String {
+    let text = path.display().to_string();
+    text.strip_prefix(r"\\?\").unwrap_or(&text).to_string()
+}

@@ -41,9 +41,30 @@ Rust로 만든 약 1MB짜리 프로그램 하나이며, 두 가지 방법으로 
 | 데이터를 보내는 PC | Claude: Windows와 리눅스. 나머지: Windows만 |
 
 Huawei MediaPad T3 8에서 사용 중입니다. 0.2 버전은 Debian 13과 Alpine 3.22 가상 머신에서
-시험했고, 0.4 패키지는 컨테이너에서 설치와 제거만 시험했습니다. 리눅스에서 보내는 기능은
+시험했고, 0.6 패키지는 컨테이너에서 설치, 업데이트, 제거만 시험했습니다. 리눅스에서 보내는 기능은
 시험하지 않았습니다. 안드로이드에서는 동작하지 않으며, [postmarketOS](https://postmarketos.org)
 같은 리눅스가 설치되어 있어야 합니다.
+
+## 설치
+
+Windows에서는 PowerShell에서:
+
+```
+irm https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.ps1 | iex
+```
+
+리눅스와 macOS에서 터미널로 보려면:
+
+```
+curl -fsSL https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.sh | sh
+```
+
+다른 기기의 전체 화면에 설치하려면 [아래](#다른-기기에-설치하기)를 보세요.
+
+**새 버전.** 도크는 하루에 한 번 GitHub에서 최신 버전을 확인하고, 새 버전이 있으면 타일 위에
+알려 줍니다. `jogakbo update`로 설치합니다(기기에서는 `sudo jogakbo update`). 저절로 설치되지
+않으며 사용자에 관한 정보는 보내지 않습니다. 확인하지 않으려면 `jogakbo.conf`에 `updates = no`를
+적으세요.
 
 ## 터미널에서 사용하기
 
@@ -55,8 +76,8 @@ Windows에서는 도크가 열려 있는 동안 음악, 날씨, 메시지, 사�
 1.22 이상처럼 sixel을 지원하는 터미널이 필요합니다. 130×44이면 모든 타일이 보이고, 더 작은 창에서는
 들어가는 타일만 보입니다. 다른 터미널에서는 음악과 Claude만 색 블록으로 표시됩니다.
 
-Claude 타일을 쓰려면 `scripts/hooks.example.json`을 경로에 맞게 고쳐 `~/.claude/settings.json`에
-추가하세요. 설정 파일은 Windows에서는 `%LOCALAPPDATA%\jogakbo\jogakbo.conf`, 리눅스에서는
+Claude 타일을 쓰려면 `jogakbo claude`가 보여 주는 내용을 `~/.claude/settings.json`에 추가하세요.
+bash가 필요하며, Windows에서는 Git에 들어 있습니다. 설정 파일은 Windows에서는 `%LOCALAPPDATA%\jogakbo\jogakbo.conf`, 리눅스에서는
 `~/.local/state/jogakbo/jogakbo.conf`이며, `scripts/jogakbo.conf`가 예시입니다.
 
 ## 터치와 마우스
@@ -75,18 +96,17 @@ Claude 타일을 쓰려면 `scripts/hooks.example.json`을 경로에 맞게 고�
 
 ## 다른 기기에 설치하기
 
-`dist/`의 패키지를 사용합니다(“빌드” 참고).
+리눅스가 설치된 그 기기에서:
 
 ```
-sudo apt install ./jogakbo_0.5.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USER   # Debian, Ubuntu, Raspberry Pi OS
-tar xzf jogakbo-0.5.0.tar.gz && sudo sh jogakbo-0.5.0/install-local.sh USER                  # 그 밖의 배포판
+curl -fsSL https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.sh | sudo sh -s -- --screen USER
 ```
 
 `USER`는 PC가 SSH로 접속할 사용자이며 `jogakbo` 그룹에 추가됩니다. 데스크톱 환경이 실행 중이면
 도크는 설치만 되고 시작되지 않습니다.
 
 크기, 회전, 타일 위치는 자동으로 정해집니다. `/etc/jogakbo.conf`에서 바꿀 수 있습니다.
-제거: `sudo apt remove jogakbo` 또는 `install-local.sh --remove`.
+제거: `sudo sh /opt/jogakbo/install-local.sh --remove`, `.deb`로 설치했다면 `sudo apt remove jogakbo`.
 
 | | |
 |---|---|
@@ -108,10 +128,11 @@ sixel을 지원하는 터미널(Windows Terminal 1.22 이상)에서는 창이 �
 
 비밀번호 없이 키로 SSH 접속이 되어야 합니다.
 
-1. `scripts/tablet.example.txt`를 `scripts/tablet.txt`로 복사하고 `user@ip`를 적습니다.
-2. Claude: `scripts/hooks.example.json`의 내용을 경로를 고쳐 `~/.claude/settings.json`에 추가합니다.
-3. 나머지(Windows): `jogakbo.exe send user@ip`(다음부터는 `send`만). 닫을 때까지 실행되며,
+1. `~/.local/state/jogakbo/device.txt`(Windows는 `%LOCALAPPDATA%\jogakbo`)에 `user@ip`를 적습니다.
+   Windows에서는 2번이 대신 해 줍니다.
+2. Windows: `jogakbo send user@ip`(다음부터는 `jogakbo send`만). 닫을 때까지 실행되며,
    기기에서 누른 것도 PC로 전달합니다. 날씨는 작업 표시줄에 위젯 버튼이 보여야 하고, 메시지는 앱이 Windows 알림을 띄워야 합니다.
+3. Claude: `jogakbo claude`가 보여 주는 내용을 `~/.claude/settings.json`에 추가합니다.
 
 데이터는 SSH로 전송됩니다. Claude는 세션 코드, 활동 종류, 시각만 보내며 메시지, 명령, 파일은
 절대 보내지 않습니다. 음악은 YouTube뿐 아니라 브라우저의 **모든** 오디오의 제목, 아티스트, 진행
@@ -123,10 +144,13 @@ sixel을 지원하는 터미널(Windows Terminal 1.22 이상)에서는 창이 �
 ```
 sh build.sh             # 프로세서별 실행 파일, bin/
 sh build.sh x86_64-pc-windows-gnu   # bin/jogakbo.exe
-sh package.sh           # .tar.gz와 .deb, dist/
+sh package.sh           # 배포에 들어가는 모든 파일, dist/
 cargo test
 bash scripts/install.sh    # PC에서 tablet.txt의 기기에 root로 접속해 설치
 ```
 
-글꼴: 라틴 문자는 Terminus Font, 한글은 GNU Unifont이며 둘 다 SIL Open Font License입니다
+새 버전을 내려면 `Cargo.toml`의 버전을 바꾸고 `v0.6.0`처럼 같은 번호의 태그를 올리세요. GitHub가
+빌드하고, 이전 버전을 쓰는 사람에게 알림이 나타납니다.
+
+라이선스: MIT. 글꼴: 라틴 문자는 Terminus Font, 한글은 GNU Unifont이며 둘 다 SIL Open Font License입니다
 (`fonts/OFL.txt`). 한글 글꼴은 `fonts/hangul.py`로 만듭니다.

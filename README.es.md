@@ -45,9 +45,30 @@ solo programa de alrededor de 1 MB, escrito en Rust, y se puede usar de dos mane
 | PC que envía | Claude: Windows y Linux. Lo demás: solo Windows |
 
 En uso en una Huawei MediaPad T3 8. La versión 0.2 se probó en máquinas virtuales con
-Debian 13 y Alpine 3.22; de los paquetes 0.4 solo se probó instalarlos y quitarlos en
+Debian 13 y Alpine 3.22; de los paquetes 0.6 solo se probó instalarlos, actualizarlos y quitarlos en
 contenedores. El envío desde Linux está sin probar. Android no sirve: el aparato tiene que
 tener Linux, por ejemplo [postmarketOS](https://postmarketos.org).
+
+## Instalar
+
+En Windows, en PowerShell:
+
+```
+irm https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.ps1 | iex
+```
+
+En Linux y macOS, para verlo en la terminal:
+
+```
+curl -fsSL https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.sh | sh
+```
+
+Para toda la pantalla de otro aparato, mira [más abajo](#instalar-en-otro-aparato).
+
+**Versiones nuevas.** Una vez al día el dock le pregunta a GitHub cuál es la última y, si hay una
+nueva, lo dice arriba de los cuadros. `jogakbo update` la instala (`sudo jogakbo update` en un
+aparato). Nada se instala solo ni se envía nada sobre ti. Para que no busque: `updates = no` en
+`jogakbo.conf`.
 
 ## En una terminal
 
@@ -60,8 +81,8 @@ Necesitas una terminal con sixel, como Windows Terminal 1.22 o posterior; con 13
 los cuadros y en ventanas más chicas solo los que quepan. En otras terminales sale una versión
 solo con música y Claude, hecha de bloques de color.
 
-Para Claude, agrega `scripts/hooks.example.json` a `~/.claude/settings.json`, con tu ruta. Los
-ajustes van en `%LOCALAPPDATA%\jogakbo\jogakbo.conf` en Windows y en
+Para Claude, `jogakbo claude` muestra qué agregar a `~/.claude/settings.json`; necesita bash, que en
+Windows viene con Git. Los ajustes van en `%LOCALAPPDATA%\jogakbo\jogakbo.conf` en Windows y en
 `~/.local/state/jogakbo/jogakbo.conf` en Linux; `scripts/jogakbo.conf` es un ejemplo.
 
 ## Tocarlo
@@ -81,18 +102,18 @@ solo se controlan en una PC con Windows.
 
 ## Instalar en otro aparato
 
-Con el paquete de `dist/` (ver «Compilar»):
+En ese aparato, que debe tener Linux:
 
 ```
-sudo apt install ./jogakbo_0.5.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USUARIO   # Debian, Ubuntu, Raspberry Pi OS
-tar xzf jogakbo-0.5.0.tar.gz && sudo sh jogakbo-0.5.0/install-local.sh USUARIO                  # cualquier otra
+curl -fsSL https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.sh | sudo sh -s -- --screen USUARIO
 ```
 
 `USUARIO` es con quien la PC entrará por SSH; se añade al grupo `jogakbo`. Si hay un escritorio
 en marcha, el dock se instala pero no se enciende.
 
 El tamaño, el giro y el lugar de cada cuadro se detectan solos. Se cambian en
-`/etc/jogakbo.conf`. Para quitarlo: `sudo apt remove jogakbo`, o `install-local.sh --remove`.
+`/etc/jogakbo.conf`. Para quitarlo:
+`sudo sh /opt/jogakbo/install-local.sh --remove`, o `sudo apt remove jogakbo` si vino de un `.deb`.
 
 | | |
 |---|---|
@@ -115,11 +136,12 @@ de la PC; el clima se traduce si no es el mismo del dock. Para añadir un idioma
 
 Hace falta entrar por SSH con clave, sin contraseña.
 
-1. Copia `scripts/tablet.example.txt` a `scripts/tablet.txt` y pon `usuario@ip`.
-2. Claude: añade `scripts/hooks.example.json` a `~/.claude/settings.json`, con tu ruta.
-3. Lo demás (Windows): `jogakbo.exe send usuario@ip` (después basta `send`); funciona hasta que se cierra.
-   También trae de vuelta lo que se toca allá. Para el clima debe estar visible el botón de widgets en la barra. Para los mensajes, la app
-   debe avisar en Windows.
+1. Escribe `usuario@ip` en `~/.local/state/jogakbo/device.txt` (`%LOCALAPPDATA%\jogakbo` en Windows).
+   En Windows lo hace el paso 2.
+2. Windows: `jogakbo send usuario@ip` (después basta `jogakbo send`); funciona hasta que se cierra.
+   También trae de vuelta lo que se toca allá. Para el clima debe estar visible el botón de
+   widgets en la barra. Para los mensajes, la app debe avisar en Windows.
+3. Claude: `jogakbo claude` muestra qué agregar a `~/.claude/settings.json`.
 
 Los datos viajan por SSH. De Claude solo se envían un código de sesión, el tipo de actividad y
 la hora: nunca mensajes, comandos ni archivos. De la música se envían título, artista, avance y
@@ -131,10 +153,13 @@ cuántos hay, y el nombre y la hora del último: nunca el texto.
 ```
 sh build.sh             # un ejecutable por procesador, en bin/
 sh build.sh x86_64-pc-windows-gnu   # bin/jogakbo.exe
-sh package.sh           # .tar.gz y .deb, en dist/
+sh package.sh           # todo lo que lleva una versión publicada, en dist/
 cargo test
 bash scripts/install.sh    # desde la PC: instala en el equipo de tablet.txt, entrando como root
 ```
 
-Letras: Terminus Font para el alfabeto latino y GNU Unifont para el coreano, las dos con licencia
+Para publicar una versión, cámbiala en `Cargo.toml` y sube una etiqueta con el mismo número, como
+`v0.6.0`: GitHub la compila y a quien tenga una anterior le sale el aviso.
+
+Licencia: MIT. Letras: Terminus Font para el alfabeto latino y GNU Unifont para el coreano, las dos con licencia
 SIL Open Font License (`fonts/OFL.txt`). `fonts/hangul.py` genera la coreana.

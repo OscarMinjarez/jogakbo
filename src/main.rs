@@ -14,6 +14,7 @@ mod platform;
 mod receive;
 mod terminal;
 mod tiles;
+mod update;
 
 use config::Config;
 use lang::tr;
@@ -57,6 +58,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
         "info" | "--info" => info(),
         "service" => service(),
         "send" => send(options.first().map(String::as_str)),
+        "update" => update::update(),
+        "claude" => computer::show_claude_hooks(),
         "simulate" if options.len() >= 2 => dock::simulate(&options[0], &options[1], &options[2..]),
         "states" if options.len() == 1 => dock::states(&options[0]),
         "version" | "--version" => {

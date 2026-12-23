@@ -35,12 +35,16 @@ pub trait Source {
     fn load(&mut self) -> Option<(Vec<Pixel>, bool)>;
     /// A key or a touch, in pixels of the dock.
     fn input(&mut self, input: Input);
+    /// Something to say when it is closed.
+    fn notice(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Shows the dock of the service of this device if there is one, unless that of this computer is
 /// asked for.
 pub fn view(only_blocks: bool, only_local: bool) -> Result<(), String> {
-    let _terminal = Terminal::open()?;
+    let terminal = Terminal::open()?;
     let remote = if only_local { None } else { remote_source() };
     let source = match remote {
         Some(source) => source,
@@ -49,6 +53,10 @@ pub fn view(only_blocks: bool, only_local: bool) -> Result<(), String> {
     let cell = if only_blocks { None } else { capabilities::sixel_cell_size() };
     let mut view = View::new(source, cell);
     while view.draw() && view.read_input() {}
+    drop(terminal);
+    if let Some(notice) = view.source.notice() {
+        println!("{notice}");
+    }
     Ok(())
 }
 

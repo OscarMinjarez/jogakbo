@@ -18,7 +18,7 @@ b=; for i in "bin/jogakbo-$p" "../bin/jogakbo-$p"; do [ ! -f "$i" ] || { b=$i; b
 o=$D/opt/jogakbo; mkdir -p "$o" "$D/etc" "$D/usr/bin"
 cp "$b" "$o/jogakbo.new"; chmod 755 "$o/jogakbo.new"; mv "$o/jogakbo.new" "$o/jogakbo"      # works while it is running
 ln -sfn jogakbo "$o/claude-in"; ln -sfn jogakbo "$o/feed-in"
-cp configure.sh "$o/"; chmod 755 "$o" "$o/configure.sh"; chown -Rh 0:0 "$o"
+cp configure.sh install-local.sh "$o/"; chmod 755 "$o" "$o/"*.sh; chown -Rh 0:0 "$o"
 [ -e "$D/etc/jogakbo.conf" ] || { cp jogakbo.conf "$D/etc/jogakbo.conf"; chmod 644 "$D/etc/jogakbo.conf"; }
 [ -e "$D/usr/bin/jogakbo" ] && [ ! -L "$D/usr/bin/jogakbo" ] || ln -sfn /opt/jogakbo/jogakbo "$D/usr/bin/jogakbo"
 if [ -n "$D" ] || [ -d /run/systemd/system ]; then

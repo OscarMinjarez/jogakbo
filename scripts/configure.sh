@@ -10,7 +10,7 @@ if [ -n "$u" ] && [ "$u" != root ]; then
   id "$u" >/dev/null
   if command -v usermod >/dev/null; then usermod -aG jogakbo "$u"; else addgroup "$u" jogakbo; fi
   echo "$u can send data to the dock"
-else echo "Choose who sends data: sudo sh /opt/jogakbo/configure.sh USER"; fi
+elif ! grep -q '^jogakbo:.*:.*:.' /etc/group; then echo "Choose who sends data: sudo sh /opt/jogakbo/configure.sh USER"; fi
 # console already rotated by the Huawei service: keep that rotation
 if ls /etc/systemd/system/multi-user.target.wants/ 2>/dev/null | grep -qxE '(rotate-console|girar-consola)\.service'; then sed -i 's/^rotation = auto$/rotation = 1/' /etc/jogakbo.conf; fi
 [ -d /run/systemd/system ] && sd=1 || sd=

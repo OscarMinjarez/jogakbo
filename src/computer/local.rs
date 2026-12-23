@@ -6,6 +6,7 @@ use crate::graphics::{Grid, Pixel};
 use crate::input::{Command, Input};
 use crate::terminal::{Size, Source};
 use crate::tiles::seconds;
+use crate::update::Checker;
 use crate::RUN;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -22,6 +23,7 @@ const DATA_FILES: [&str; 5] = [".music", ".weather", ".messages", ".pc", ".volum
 pub struct Local {
     run: PathBuf,
     config: Config,
+    updates: Checker,
     dock: Option<Dock>,
     is_new: bool,
     /// When the animations took their last step.
@@ -37,8 +39,10 @@ impl Local {
         if run != Path::new(RUN) {
             prepare(&run).map_err(|e| format!("{}: {e}", run.display()))?;
         }
+        let config = Config::load();
         Ok(Local {
-            config: Config::load(),
+            updates: Checker::start(&config),
+            config,
             dock: None,
             is_new: false,
             last_step: 0.0,
@@ -94,9 +98,14 @@ impl Source for Local {
             dock.paint_touched(now).ok()?;
         } else {
             self.last_step = now;
+            dock.notice = self.updates.notice();
             dock.paint(now).ok()?;
         }
         Some((dock.image().pixels.clone(), std::mem::take(&mut self.is_new)))
+    }
+
+    fn notice(&self) -> Option<String> {
+        self.updates.notice()
     }
 
     fn input(&mut self, input: Input) {

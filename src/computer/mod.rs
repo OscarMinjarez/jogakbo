@@ -1,4 +1,5 @@
 //! This computer: its folders, its own dock and, on Windows, the data it sends.
+mod claude;
 #[cfg(windows)]
 mod feeder;
 mod local;
@@ -7,6 +8,9 @@ mod mixer;
 #[cfg(windows)]
 mod send;
 
+pub use claude::show_claude_hooks;
+#[cfg(windows)]
+pub use feeder::NO_WINDOW;
 pub use local::Local;
 #[cfg(windows)]
 pub use send::send;
@@ -18,7 +22,7 @@ use std::{env, fs};
 pub const SYSTEM_CONFIG: &str = "/etc/jogakbo.conf";
 
 /// Folder of the user for the data of the dock. claude-hook.sh looks for it too.
-fn user_dir() -> PathBuf {
+pub fn user_dir() -> PathBuf {
     let variable = if cfg!(windows) { "LOCALAPPDATA" } else { "HOME" };
     let base = env::var_os(variable).filter(|value| !value.is_empty());
     let base = base.map_or_else(env::temp_dir, PathBuf::from);

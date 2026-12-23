@@ -45,9 +45,30 @@ single program of about 1 MB, written in Rust, and it can be used in two ways:
 | Sending PC | Claude: Windows and Linux. Everything else: Windows only |
 
 Used on a Huawei MediaPad T3 8. Version 0.2 was tested in virtual machines with Debian 13
-and Alpine 3.22; the 0.4 packages, only installing and removing them in containers. Sending
+and Alpine 3.22; the 0.6 packages, only installing, updating and removing them in containers. Sending
 from Linux is untested. Android does not work: the device must run Linux, for example
 [postmarketOS](https://postmarketos.org).
+
+## Install
+
+On Windows, in PowerShell:
+
+```
+irm https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.ps1 | iex
+```
+
+On Linux and macOS, to see it in the terminal:
+
+```
+curl -fsSL https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.sh | sh
+```
+
+For the whole screen of another device, see [below](#install-on-another-device).
+
+**New versions.** Once a day the dock asks GitHub which one is the latest and, if there is a new
+one, says so above the tiles. `jogakbo update` installs it (`sudo jogakbo update` on a device).
+Nothing is installed on its own, and nothing about you is sent. To stop looking: `updates = no`
+in `jogakbo.conf`.
 
 ## In a terminal
 
@@ -60,8 +81,8 @@ need a terminal with sixel, such as Windows Terminal 1.22 or later; 130×44 show
 and in smaller windows only those that fit are shown. Other terminals get a version with only
 music and Claude, made of colored blocks.
 
-For Claude, add `scripts/hooks.example.json` to `~/.claude/settings.json`, with your path. The
-settings go in `%LOCALAPPDATA%\jogakbo\jogakbo.conf` on Windows and
+For Claude, `jogakbo claude` shows what to add to `~/.claude/settings.json`; it needs bash, which on
+Windows comes with Git. The settings go in `%LOCALAPPDATA%\jogakbo\jogakbo.conf` on Windows and
 `~/.local/state/jogakbo/jogakbo.conf` on Linux; `scripts/jogakbo.conf` is an example.
 
 ## Touch it
@@ -81,18 +102,18 @@ controlled on a Windows PC.
 
 ## Install on another device
 
-With the package from `dist/` (see "Build"):
+On that device, which must have Linux:
 
 ```
-sudo apt install ./jogakbo_0.5.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USER   # Debian, Ubuntu, Raspberry Pi OS
-tar xzf jogakbo-0.5.0.tar.gz && sudo sh jogakbo-0.5.0/install-local.sh USER                  # any other
+curl -fsSL https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.sh | sudo sh -s -- --screen USER
 ```
 
 `USER` is the one the PC will log in as over SSH; it is added to the `jogakbo` group. If a
 desktop is running, the dock is installed but not started.
 
 Size, rotation and the place of each tile are detected automatically. Change them in
-`/etc/jogakbo.conf`. To remove it: `sudo apt remove jogakbo`, or `install-local.sh --remove`.
+`/etc/jogakbo.conf`. To remove it:
+`sudo sh /opt/jogakbo/install-local.sh --remove`, or `sudo apt remove jogakbo` if it came from a `.deb`.
 
 | | |
 |---|---|
@@ -115,11 +136,12 @@ To add a language, see `src/lang/texts.rs`.
 
 You need key-based SSH access, without a password.
 
-1. Copy `scripts/tablet.example.txt` to `scripts/tablet.txt` and write `user@ip`.
-2. Claude: add `scripts/hooks.example.json` to `~/.claude/settings.json`, with your path.
-3. Everything else (Windows): `jogakbo.exe send user@ip` (later, `send` is enough); it runs until it is closed.
-   It also brings back what is touched there. For the weather, the widgets button must be visible on the taskbar. For messages, the app
-   must show notifications in Windows.
+1. Write `user@ip` in `~/.local/state/jogakbo/device.txt` (`%LOCALAPPDATA%\jogakbo` on Windows).
+   On Windows step 2 does it for you.
+2. Windows: `jogakbo send user@ip` (later, `jogakbo send` is enough); it runs until it is closed. It
+   also brings back what is touched there. For the weather, the widgets button must be visible on
+   the taskbar. For messages, the app must show notifications in Windows.
+3. Claude: `jogakbo claude` shows what to add to `~/.claude/settings.json`.
 
 Data travels over SSH. From Claude only a session code, the kind of activity and the time are
 sent: never messages, commands or files. From music, the title, artist, progress and cover of
@@ -131,10 +153,13 @@ there are, and the name and time of the last one: never the text.
 ```
 sh build.sh             # one executable per processor, in bin/
 sh build.sh x86_64-pc-windows-gnu   # bin/jogakbo.exe
-sh package.sh           # .tar.gz and .deb, in dist/
+sh package.sh           # everything that a release has, in dist/
 cargo test
 bash scripts/install.sh    # from the PC: installs on the device of tablet.txt, logging in as root
 ```
 
-Fonts: Terminus Font for Latin and GNU Unifont for Korean, both under the SIL Open Font
+To publish a version, change it in `Cargo.toml` and push a tag with the same number, such as
+`v0.6.0`: GitHub builds it and everyone who has an older one gets the notice.
+
+License: MIT. Fonts: Terminus Font for Latin and GNU Unifont for Korean, both under the SIL Open Font
 License (`fonts/OFL.txt`). `fonts/hangul.py` generates the Korean one.

@@ -10,6 +10,7 @@ use crate::graphics::Image;
 use crate::input::Input;
 use crate::lang::fill;
 use crate::tiles::seconds;
+use crate::update::Checker;
 use crate::{PUBLIC, RUN};
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Read};
@@ -48,9 +49,11 @@ pub fn service() -> Result<(), String> {
     let output = Box::new(Panel { screen: screen.clone(), copy });
     let mut dock = Dock::new(Path::new(RUN), screen.width, screen.height, Some(output), &config);
     let mut touches = Touches::new(screen);
+    let updates = Checker::start(&config);
 
     while !STOP.load(Ordering::Relaxed) {
         let next_step = Instant::now() + STEP;
+        dock.notice = updates.notice();
         dock.paint(now()).map_err(|e| fill("Cannot draw: {}", &[&e]))?;
         touches.find_screen();
         while let Some(inputs) = touches.wait(next_step) {

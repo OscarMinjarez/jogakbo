@@ -13,7 +13,7 @@ pub use simulate::print_layout;
 pub use simulate::{simulate, states};
 
 use crate::config::Config;
-use crate::graphics::{font, Font, Grid, Image};
+use crate::graphics::{font, Font, Grid, Image, BLACK, MARGIN, ORANGE};
 use crate::input::Command;
 use crate::tiles::{claude, Messages, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
 use canvas::Canvas;
@@ -48,6 +48,8 @@ pub struct Dock {
     pokes: Vec<(Tile, i32)>,
     /// Everything has to be drawn, also what does not change in this step.
     is_stale: bool,
+    /// A line above the tiles.
+    pub notice: Option<String>,
     /// What the PC has to do.
     pub commands: Vec<Command>,
     /// The new places of the tiles, to be saved in jogakbo.conf.
@@ -82,6 +84,7 @@ impl Dock {
             gestures: Gestures::default(),
             pokes: vec![],
             is_stale: false,
+            notice: None,
             commands: vec![],
             new_places: None,
         }
@@ -123,6 +126,7 @@ impl Dock {
     fn draw_all(&mut self, now: f64, advance: bool) {
         self.draw_claude(now, advance);
         self.draw_others(now);
+        self.draw_notice();
         self.draw_volume();
         self.is_stale = false;
     }
@@ -174,6 +178,15 @@ impl Dock {
                 self.draw(Tile::Pet, image);
             }
         }
+    }
+
+    /// In the margin above the tiles, on the right.
+    fn draw_notice(&mut self) {
+        let Some(notice) = &self.notice else { return };
+        let width = self.grid.width - 2 * self.grid.margin_x;
+        let line = self.font.line(&self.font.cut(notice, width), MARGIN, ORANGE, BLACK);
+        let x = self.grid.margin_x + width - line.width;
+        self.canvas.paste(&line, x, self.grid.margin_y - MARGIN);
     }
 
     fn draw_volume(&mut self) {
