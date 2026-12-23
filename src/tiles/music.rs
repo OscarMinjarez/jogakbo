@@ -1,0 +1,362 @@
+//! What is playing: the cover behind, bars that dance in front, title, artist and progress.
+use super::{load_json, modified, seconds, LINE_HEIGHT};
+use crate::graphics::{
+    font, Font, Image, Pixel, Span, BACKGROUND, BORDER, CLEAR, EMPTY, GRAY, GREEN, ORANGE, TEXT, WHITE,
+    YELLOW,
+};
+use crate::lang::tr;
+use crate::receive::base64;
+use serde_json::Value;
+use std::{path::Path, time::SystemTime};
+
+/// Real pixels of each fat pixel of the cover.
+const COVER_SCALE: usize = 6;
+/// Size of the cover sent by the PC, in fat pixels: what a tile of 2x2 needs.
+pub const COVER_WIDTH: usize = 58;
+pub const COVER_HEIGHT: usize = 63;
+/// The usual size of this tile.
+pub const SPAN: Span = Span::new(2, 2);
+/// Height of the title, the artist and the progress, below the bars.
+const TEXT_AREA: usize = 114;
+
+/// The PC repeats what is playing: without news for this long, nothing is.
+const EXPIRE_SECONDS: f64 = 30.0;
+const MARGIN: usize = 12;
+const TITLE_HEIGHT: usize = 32;
+
+pub struct Track {
+    pub playing: bool,
+    app: String,
+    pub title: String,
+    pub artist: String,
+    position: f64,
+    pub duration: f64,
+    cover: Option<Image>,
+}
+
+/// What only changes with the song or when pausing.
+pub struct Artwork {
+    span: Span,
+    /// Row of the background where the bars stand.
+    pub bars_bottom: usize,
+    pub background: Image,
+    pub bar_color: Pixel,
+    title: Image,
+    artist: Image,
+    /// When the song was first seen, for the text that scrolls.
+    pub since: f64,
+}
+
+pub struct Music {
+    small: Font,
+    medium: Font,
+    stamp: Option<SystemTime>,
+    /// When the data arrived.
+    received: f64,
+    track: Option<Track>,
+    artwork: Option<Artwork>,
+    song: Option<[String; 3]>,
+    song_since: f64,
+}
+
+impl Track {
+    fn from_json(data: &Value) -> Option<Track> {
+        let text = |name: &str| data[name].as_str().unwrap_or("").to_string();
+        let playing = match data["state"].as_str()? {
+            "playing" => true,
+            "paused" => false,
+            _ => return None,
+        };
+        Some(Track {
+            playing,
+            app: text("app"),
+            title: text("title"),
+            artist: text("artist"),
+            position: data["pos"].as_f64()?,
+            duration: data["dur"].as_f64()?,
+            cover: read_cover(&data["img"]),
+        })
+    }
+
+    /// Where the music comes from, or that it is paused, and its color.
+    pub fn source(&self) -> (&str, Pixel) {
+        let color = if self.app == "Spotify" { GREEN } else { YELLOW };
+        let text = match self.app.as_str() {
+            _ if !self.playing => tr("Paused"),
+            "Browser" => tr("Browser"),
+            app => app,
+        };
+        (text, color)
+    }
+
+    pub fn time_text(&self, position: f64) -> String {
+        if self.duration > 0.0 {
+            format!("{} / {}", minutes(position), minutes(self.duration))
+        } else {
+            minutes(position)
+        }
+    }
+}
+
+/// The PC sends blue, green and red of each pixel.
+fn read_cover(data: &Value) -> Option<Image> {
+    if data["w"] != COVER_WIDTH || data["h"] != COVER_HEIGHT {
+        return None;
+    }
+    let bytes = base64::decode(data["px"].as_str()?)?;
+    let colors = bytes.as_chunks().0.iter();
+    let pixels: Vec<Pixel> =
+        colors.map(|&[blue, green, red]| Pixel::from_le_bytes([blue, green, red, 255])).collect();
+    (pixels.len() == COVER_WIDTH * COVER_HEIGHT).then_some(Image {
+        width: COVER_WIDTH,
+        height: COVER_HEIGHT,
+        pixels,
+    })
+}
+
+fn minutes(seconds: f64) -> String {
+    format!("{}:{:02}", seconds as i64 / 60, seconds as i64 % 60)
+}
+
+impl Music {
+    pub fn new() -> Music {
+        Music {
+            small: font::small(),
+            medium: font::medium(),
+            stamp: None,
+            received: 0.0,
+            track: None,
+            artwork: None,
+            song: None,
+            song_since: 0.0,
+        }
+    }
+
+    pub fn load(&mut self, run: &Path, now: f64) {
+        let path = run.join(".music");
+        let Some(stamp) = modified(&path).filter(|&stamp| now - seconds(stamp) <= EXPIRE_SECONDS) else {
+            self.track = None;
+            self.stamp = None;
+            return;
+        };
+        if self.stamp != Some(stamp) {
+            self.stamp = Some(stamp);
+            self.received = seconds(stamp);
+            self.artwork = None;
+            self.track = load_json(&path).as_ref().and_then(Track::from_json);
+        }
+    }
+
+    pub fn is_playing(&self) -> bool {
+        self.track.as_ref().is_some_and(|track| track.playing)
+    }
+
+    /// Color of the bars, taken from the cover.
+    pub fn color(&self) -> Pixel {
+        self.artwork.as_ref().filter(|_| self.track.is_some()).map_or(ORANGE, |artwork| artwork.bar_color)
+    }
+
+    /// Second of the song.
+    pub fn position(&self, now: f64) -> f64 {
+        let Some(track) = &self.track else { return 0.0 };
+        let elapsed = if track.playing { now - self.received } else { 0.0 };
+        let position = track.position + elapsed;
+        if track.duration > 0.0 { position.min(track.duration) } else { position }.max(0.0)
+    }
+
+    /// What is playing, with its artwork ready to draw.
+    pub fn playing(&mut self, span: Span, now: f64) -> Option<(&Track, &Artwork)> {
+        let track = self.track.as_ref()?;
+        if self.artwork.as_ref().is_none_or(|artwork| artwork.span != span) {
+            let song = [&track.title, &track.artist, &track.app].map(String::clone);
+            if self.song.as_ref() != Some(&song) {
+                self.song = Some(song);
+                self.song_since = now;
+            }
+            self.artwork = Some(make_artwork(track, span, &self.small, &self.medium, self.song_since));
+        }
+        self.track.as_ref().zip(self.artwork.as_ref())
+    }
+
+    pub fn render(&mut self, span: Span, step: i32, now: f64) -> Image {
+        let position = self.position(now);
+        if self.playing(span, now).is_none() {
+            return self.render_silence(span);
+        }
+        let (Some(track), Some(artwork)) = (&self.track, &self.artwork) else { unreachable!() };
+        let mut tile = Image::new(span.width(), span.height(), BACKGROUND);
+        tile.paste(&draw_bars(track, artwork, step, 1).upscale(COVER_SCALE), 0, 0);
+
+        let top = tile.height - TEXT_AREA;
+        let width = tile.width - 2 * MARGIN;
+        let elapsed = now - artwork.since;
+        tile.paste(&scrolled(&artwork.title, width, elapsed), MARGIN, top + 8);
+        tile.paste(&scrolled(&artwork.artist, width, elapsed), MARGIN, top + 40);
+        draw_progress(&mut tile, track, artwork.bar_color, position, top + 72);
+
+        let (source, color) = track.source();
+        let source = self.small.line(source, LINE_HEIGHT, color, CLEAR);
+        let time = self.small.line(&track.time_text(position), LINE_HEIGHT, TEXT, CLEAR);
+        tile.paste(&time, MARGIN, top + 84);
+        if time.width + source.width < width || span == SPAN {
+            tile.paste(&source, MARGIN + width - source.width.min(width), top + 84);
+        }
+        tile
+    }
+
+    /// A musical note.
+    fn render_silence(&self, span: Span) -> Image {
+        const NOTE: [(i32, i32, i32, i32); 5] =
+            [(5, 2, 2, 18), (17, 0, 2, 18), (5, 0, 14, 4), (0, 18, 7, 5), (12, 16, 7, 5)];
+        const TEXT_HEIGHT: usize = 84;
+        let mut tile = Image::new(span.width(), span.height(), EMPTY);
+        let (width, height) = (tile.width / COVER_SCALE, tile.height / COVER_SCALE);
+        let mut art = Image::new(width, height, EMPTY);
+        let (left, top) = ((width as i32 - 20) / 2, ((height as i32 - 14) / 2 - 8).max(1));
+        for (x, y, width, height) in NOTE {
+            art.rect(left + x, top + y, width, height, BORDER);
+        }
+        tile.paste(&art.upscale(COVER_SCALE), 0, 0);
+        let text_height = if span.rows == 1 { LINE_HEIGHT } else { TEXT_HEIGHT };
+        let text = self.small.centered(tr("No music"), tile.width, text_height, GRAY, EMPTY);
+        tile.paste(&text, 0, tile.height - text_height);
+        tile
+    }
+}
+
+fn draw_progress(tile: &mut Image, track: &Track, color: Pixel, position: f64, y: usize) {
+    let width = tile.width - 2 * MARGIN;
+    let (x, y, height) = (MARGIN as i32, y as i32, COVER_SCALE as i32);
+    tile.rect(x, y, width as i32, height, GRAY);
+    if track.duration > 0.0 {
+        let blocks = width as f64 / COVER_SCALE as f64 * position / track.duration;
+        tile.rect(x, y, (blocks as usize * COVER_SCALE) as i32, height, color);
+    }
+}
+
+/// The cover with the bars in front, or the pause sign. Each column takes this many fat pixels.
+pub fn draw_bars(track: &Track, artwork: &Artwork, step: i32, column: usize) -> Image {
+    let mut image = artwork.background.clone();
+    let bottom = artwork.bars_bottom;
+    for x in (0..image.width).filter(|x| x / column % 3 != 2) {
+        let height = (bar_height(x / column / 3, step, track.playing) * 2).min(bottom - 4) as i32;
+        image.rect(x as i32, bottom as i32 - height, 1, height, artwork.bar_color);
+    }
+    if !track.playing {
+        let height = 14.min(bottom as i32 - 4);
+        let (x, y) = (image.width as i32 / 2 - 5, (bottom as i32 - height) / 2 + 2);
+        image.rect(x, y, 3, height, WHITE);
+        image.rect(x + 7, y, 3, height, WHITE);
+    }
+    image
+}
+
+/// The bars only look like they follow the music.
+fn bar_height(bar: usize, step: i32, playing: bool) -> usize {
+    if !playing {
+        return 1;
+    }
+    let (bar, step) = (bar as f64, step as f64);
+    let slow = (step * 0.55 + bar * 1.9).sin() * (step * 0.23 + bar * 0.7).sin();
+    let fast = (step * 0.9 + bar * 2.7).sin();
+    2 + (9.0 * slow.abs() + 4.0 * fast.abs()) as usize
+}
+
+/// Text that does not fit waits 3 s and then scrolls in a loop.
+fn scrolled(text: &Image, width: usize, elapsed: f64) -> Image {
+    const WAIT_SECONDS: f64 = 3.0;
+    const PIXELS_PER_SECOND: f64 = 30.0;
+    const SPACE: usize = 48; // between the end and the beginning
+    const REST: usize = 90; // pixels it waits in each turn
+
+    let mut image = Image::new(width, text.height, CLEAR);
+    if text.width <= width {
+        image.paste(text, 0, 0);
+        return image;
+    }
+    let turn = text.width + SPACE;
+    let moved = ((elapsed - WAIT_SECONDS) * PIXELS_PER_SECOND).max(0.0) as usize;
+    let offset = (moved % (turn + REST)).saturating_sub(REST);
+    for y in 0..text.height {
+        for x in 0..width {
+            let from = (offset + x) % turn;
+            if from < text.width {
+                image.pixels[y * width + x] = text.row(y)[from];
+            }
+        }
+    }
+    image
+}
+
+fn make_artwork(track: &Track, span: Span, small: &Font, medium: &Font, since: f64) -> Artwork {
+    let (width, height) = (span.width().div_ceil(COVER_SCALE), span.height().div_ceil(COVER_SCALE));
+    let bars_bottom = (span.height() - TEXT_AREA) / COVER_SCALE;
+    let mut background = match &track.cover {
+        Some(cover) => fill(cover, width, height),
+        None => Image::new(width, height, BACKGROUND),
+    };
+    dim_cover(&mut background, bars_bottom, track.playing);
+    let mut title = medium.clean(&track.title);
+    if title.is_empty() {
+        title.push('?');
+    }
+    Artwork {
+        span,
+        bars_bottom,
+        background,
+        bar_color: track.cover.as_ref().map_or(ORANGE, vivid_color),
+        title: medium.line(&title, TITLE_HEIGHT, WHITE, CLEAR),
+        artist: small.line(&small.clean(&track.artist), LINE_HEIGHT, TEXT, CLEAR),
+        since,
+    }
+}
+
+/// The image in another size, without deforming it: what is left over is cut on both sides.
+fn fill(image: &Image, width: usize, height: usize) -> Image {
+    let scale = (width as f64 / image.width as f64).max(height as f64 / image.height as f64);
+    let source = |position: usize, new: usize, old: usize| {
+        let from_center = (position as f64 + 0.5 - new as f64 / 2.0) / scale;
+        ((old as f64 / 2.0 + from_center) as usize).min(old - 1)
+    };
+    let mut result = Image::new(width, height, BACKGROUND);
+    for y in 0..height {
+        for x in 0..width {
+            let row = image.row(source(y, height, image.height));
+            result.pixels[y * width + x] = row[source(x, width, image.width)];
+        }
+    }
+    result
+}
+
+/// The most vivid color of the cover, lightened so that it stands out.
+fn vivid_color(cover: &Image) -> Pixel {
+    let mut best = (-1, 0);
+    for x in 0..cover.width {
+        for y in 0..cover.height {
+            let color = cover.row(y)[x];
+            let [blue, green, red, _] = color.to_le_bytes().map(i32::from);
+            let (max, min) = (red.max(green).max(blue), red.min(green).min(blue));
+            let vividness = (max - min) * 2 + max;
+            if vividness > best.0 {
+                best = (vividness, color);
+            }
+        }
+    }
+    let [blue, green, red, _] = best.1.to_le_bytes().map(u32::from);
+    let max = red.max(green).max(blue).max(1);
+    let light = |value: u32| (40 + value * 215 / max).min(255) as u8;
+    Pixel::from_le_bytes([light(blue), light(green), light(red), 255])
+}
+
+/// Darkens the cover a bit, more towards the bottom so that the text is readable.
+fn dim_cover(cover: &mut Image, bars_bottom: usize, playing: bool) {
+    let (width, bright) = (cover.width, bars_bottom - 8);
+    for (i, pixel) in cover.pixels.iter_mut().enumerate() {
+        let y = i / width;
+        let depth = (y + 1).saturating_sub(bright) as f64;
+        let light = (0.75 - depth * 0.06).max(0.22);
+        let light = light * if playing { 1.0 } else { 0.45 };
+        let [blue, green, red, _] = pixel.to_le_bytes().map(|value| (value as f64 * light) as u8);
+        *pixel = Pixel::from_le_bytes([blue, green, red, 255]);
+    }
+}

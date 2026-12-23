@@ -1,0 +1,157 @@
+//! CPU and memory of the PC.
+use super::{draw_footer, load_json, modified, new_tile, seconds, LINE_HEIGHT};
+use crate::graphics::{
+    font, Font, Image, Pixel, Span, BORDER, CLEAR, GRAY, GREEN, GROUND, RED, TEXT, WHITE, YELLOW,
+};
+use crate::lang::{fill, tr};
+use std::{path::Path, time::SystemTime};
+
+const EXPIRE_SECONDS: f64 = 30.0;
+const MARGIN: usize = 9;
+/// Of each segment of the bars, with the space after it.
+const SEGMENT_WIDTH: usize = 6;
+/// Enough for the widest tile.
+const HISTORY_LENGTH: usize = 250;
+
+struct Usage {
+    cpu: f64,
+    /// Memory, in GB.
+    used: f64,
+    total: f64,
+}
+
+pub struct Pc {
+    font: Font,
+    stamp: Option<SystemTime>,
+    received: f64,
+    usage: Option<Usage>,
+    /// Minutes of difference with UTC.
+    utc_offset: Option<i64>,
+    cpu_history: Vec<f64>,
+}
+
+impl Pc {
+    pub fn new() -> Pc {
+        Pc {
+            font: font::small(),
+            stamp: None,
+            received: 0.0,
+            usage: None,
+            utc_offset: None,
+            cpu_history: vec![],
+        }
+    }
+
+    pub fn load(&mut self, run: &Path) {
+        let path = run.join(".pc");
+        let Some(stamp) = modified(&path) else {
+            self.usage = None;
+            self.stamp = None;
+            return;
+        };
+        if self.stamp == Some(stamp) {
+            return;
+        }
+        if seconds(stamp) - self.received > EXPIRE_SECONDS {
+            self.cpu_history.clear();
+        }
+        self.stamp = Some(stamp);
+        self.received = seconds(stamp);
+        let data = load_json(&path).unwrap_or_default();
+        self.utc_offset = data["utc"].as_i64().or(self.utc_offset);
+        let number = |name: &str| data[name].as_f64();
+        self.usage =
+            (|| Some(Usage { cpu: number("cpu")?, used: number("used")?, total: number("total")? }))();
+        if let Some(usage) = &self.usage {
+            self.cpu_history.push(usage.cpu);
+            if self.cpu_history.len() > HISTORY_LENGTH {
+                self.cpu_history.remove(0);
+            }
+        }
+    }
+
+    /// Hour of the day where the PC is; the local one if it never sent anything.
+    pub fn hour(&self, now: f64) -> i64 {
+        match self.utc_offset {
+            Some(minutes) => (now as i64 + minutes * 60).rem_euclid(86400) / 3600,
+            None => crate::platform::local_hour(now),
+        }
+    }
+
+    pub fn render(&self, span: Span, now: f64) -> Image {
+        let mut tile = new_tile(span);
+        let usage = self.usage.as_ref().filter(|_| now - self.received < EXPIRE_SECONDS);
+        let memory_top = tile.height - 75;
+        let graph_bottom = memory_top - 10;
+        self.draw_meter(&mut tile, "CPU", usage.map(|usage| usage.cpu), 8);
+        self.draw_meter(
+            &mut tile,
+            "RAM",
+            usage.map(|usage| (usage.used / usage.total * 100.0).min(100.0)),
+            memory_top,
+        );
+
+        let width = segments(&tile) * SEGMENT_WIDTH - 1;
+        tile.rect(MARGIN as i32, graph_bottom as i32, width as i32, 1, BORDER);
+        match usage {
+            Some(usage) => {
+                self.draw_history(&mut tile, graph_bottom as i32);
+                let values = [format!("{:.1}", usage.used), format!("{:.0}", usage.total)];
+                draw_footer(&mut tile, &self.font, &fill("{} of {} GB", &[&values[0], &values[1]]), TEXT);
+            }
+            None => draw_footer(&mut tile, &self.font, tr("PC offline"), GRAY),
+        }
+        tile
+    }
+
+    /// Name, percentage and a bar with segments.
+    fn draw_meter(&self, tile: &mut Image, name: &str, percent: Option<f64>, y: usize) {
+        let count = segments(tile);
+        let text = percent.map_or("--".to_string(), |percent| format!("{percent:.0}%"));
+        let text = self.font.line(&text, LINE_HEIGHT, WHITE, CLEAR);
+        tile.paste(&self.font.line(name, LINE_HEIGHT, TEXT, CLEAR), MARGIN, y);
+        tile.paste(&text, MARGIN + count * SEGMENT_WIDTH - text.width, y);
+        for i in 0..count {
+            let lit = percent.filter(|percent| *percent >= (i as f64 + 0.5) * 100.0 / count as f64);
+            let x = (MARGIN + i * SEGMENT_WIDTH) as i32;
+            tile.rect(x, y as i32 + 26, SEGMENT_WIDTH as i32 - 1, 12, lit.map_or(GROUND, load_color));
+        }
+    }
+
+    /// The latest CPU usage, with the newest on the right.
+    fn draw_history(&self, tile: &mut Image, bottom: i32) {
+        const STEP: i32 = 3;
+        let count = segments(tile);
+        let max_height = (bottom - 58).max(40) as f64;
+        for (i, &cpu) in self.cpu_history.iter().rev().take(count).enumerate() {
+            let height = 2 + (cpu * (max_height / 100.0)) as i32 / STEP * STEP;
+            let x = (MARGIN + (count - 1 - i) * SEGMENT_WIDTH) as i32;
+            tile.rect(x, bottom - height, SEGMENT_WIDTH as i32 - 1, height, load_color(cpu));
+        }
+    }
+}
+
+fn segments(tile: &Image) -> usize {
+    (tile.width - 2 * MARGIN) / SEGMENT_WIDTH
+}
+
+fn load_color(percent: f64) -> Pixel {
+    match percent {
+        p if p < 60.0 => GREEN,
+        p if p < 85.0 => YELLOW,
+        _ => RED,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hour_of_the_pc() {
+        let mut pc = Pc::new();
+        pc.utc_offset = Some(-420);
+        assert_eq!(pc.hour(1_700_000_000.0), 15);
+        assert_eq!(pc.hour(3600.0), 18);
+    }
+}

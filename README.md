@@ -20,6 +20,8 @@ single program of about 1 MB, written in Rust, and it can be used in two ways:
 - **Messages** (1 tile): the latest WhatsApp or Discord notification in Windows: the app,
   who it is from and how many there are.
 - **PC** (1 tile): CPU and memory in use.
+- **Volume** (2×1): a bar for the PC and another for the program that plays: Spotify, or the
+  browser with YouTube or Netflix.
 - **Pet** (2×1): a cat that dances to the music, sleeps from 22 to 7 h and opens an umbrella
   when it rains.
 
@@ -62,13 +64,28 @@ For Claude, add `scripts/hooks.example.json` to `~/.claude/settings.json`, with 
 settings go in `%LOCALAPPDATA%\jogakbo\jogakbo.conf` on Windows and
 `~/.local/state/jogakbo/jogakbo.conf` on Linux; `scripts/jogakbo.conf` is an example.
 
+## Touch it
+
+With a finger on a touch screen, or with the mouse in a terminal that shows images:
+
+| | |
+|---|---|
+| Tap | The cat, the weather and Claude react. Music: previous, pause or next, by thirds of the tile. Volume: the percentage mutes |
+| Slide on a volume bar | Changes the volume |
+| Drag a tile | Moves it; the ones in its way make room |
+| Hold it still for half a second | A border appears: drag a side or a corner to change its size. Touch outside to finish |
+
+Keys in the terminal: arrows or `+` and `-` for the volume, `m` mutes, space pauses, `n` and `b`
+change the song. Places and sizes are saved in `jogakbo.conf`. Music and volume are only
+controlled on a Windows PC.
+
 ## Install on another device
 
 With the package from `dist/` (see "Build"):
 
 ```
-sudo apt install ./jogakbo_0.4.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USER   # Debian, Ubuntu, Raspberry Pi OS
-tar xzf jogakbo-0.4.0.tar.gz && sudo sh jogakbo-0.4.0/install-local.sh USER                  # any other
+sudo apt install ./jogakbo_0.5.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USER   # Debian, Ubuntu, Raspberry Pi OS
+tar xzf jogakbo-0.5.0.tar.gz && sudo sh jogakbo-0.5.0/install-local.sh USER                  # any other
 ```
 
 `USER` is the one the PC will log in as over SSH; it is added to the `jogakbo` group. If a
@@ -92,7 +109,7 @@ colored blocks.
 Set `language = en`, `es` or `ko` in `/etc/jogakbo.conf` and restart the `jogakbo` service. With
 `auto` it uses the system language, or English. Weather, song titles and names arrive in
 the language of the PC; the weather is translated if it differs from the one of the dock.
-To add a language, see `src/lang.rs`.
+To add a language, see `src/lang/texts.rs`.
 
 ## Send data from the PC to the device
 
@@ -100,10 +117,9 @@ You need key-based SSH access, without a password.
 
 1. Copy `scripts/tablet.example.txt` to `scripts/tablet.txt` and write `user@ip`.
 2. Claude: add `scripts/hooks.example.json` to `~/.claude/settings.json`, with your path.
-3. Everything else (Windows): `powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File scripts\sender.ps1`.
-   For the weather, the widgets button must be visible on the taskbar. For messages, the app
-   must show notifications in Windows. `-Messages whatsapp` limits the apps (`''` turns them
-   off) and `-NoNames` does not send who they are from.
+3. Everything else (Windows): `jogakbo.exe send user@ip` (later, `send` is enough); it runs until it is closed.
+   It also brings back what is touched there. For the weather, the widgets button must be visible on the taskbar. For messages, the app
+   must show notifications in Windows.
 
 Data travels over SSH. From Claude only a session code, the kind of activity and the time are
 sent: never messages, commands or files. From music, the title, artist, progress and cover of

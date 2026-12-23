@@ -1,0 +1,94 @@
+//! What the person does with the dock, and what the dock asks the PC to do.
+mod command;
+mod parser;
+
+pub use command::Command;
+pub use parser::Parser;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Key {
+    Up,
+    Down,
+    Less,
+    More,
+    Mute,
+    Play,
+    Next,
+    Previous,
+}
+
+/// Positions are pixels of the dock; in the terminal, cells until the view converts them.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Input {
+    Key(Key),
+    Press(i32, i32),
+    Drag(i32, i32),
+    Release(i32, i32),
+    Quit,
+}
+
+impl Input {
+    /// The same with its position converted. None if there is no position for it.
+    pub fn map_position(self, convert: impl Fn(i32, i32) -> Option<(i32, i32)>) -> Option<Input> {
+        Some(match self {
+            Input::Press(x, y) => convert(x, y).map(|(x, y)| Input::Press(x, y))?,
+            Input::Drag(x, y) => convert(x, y).map(|(x, y)| Input::Drag(x, y))?,
+            Input::Release(x, y) => convert(x, y).map(|(x, y)| Input::Release(x, y))?,
+            other => other,
+        })
+    }
+}
+
+/// As text, to pass it from the terminal of a device to its service.
+#[cfg(target_os = "linux")]
+mod text {
+    use super::{Input, Key};
+
+    const KEYS: [(Key, &str); 8] = [
+        (Key::Up, "up"),
+        (Key::Down, "down"),
+        (Key::Less, "less"),
+        (Key::More, "more"),
+        (Key::Mute, "mute"),
+        (Key::Play, "play"),
+        (Key::Next, "next"),
+        (Key::Previous, "previous"),
+    ];
+
+    impl Input {
+        pub fn to_line(self) -> Option<String> {
+            Some(match self {
+                Input::Key(key) => format!("{}\n", KEYS.iter().find(|known| known.0 == key)?.1),
+                Input::Press(x, y) => format!("press {x} {y}\n"),
+                Input::Drag(x, y) => format!("drag {x} {y}\n"),
+                Input::Release(x, y) => format!("release {x} {y}\n"),
+                Input::Quit => return None,
+            })
+        }
+
+        pub fn from_line(line: &str) -> Option<Input> {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            match words[..] {
+                [key] => KEYS.iter().find(|known| known.1 == key).map(|known| Input::Key(known.0)),
+                [action, x, y] => {
+                    let (x, y) = (x.parse().ok()?, y.parse().ok()?);
+                    match action {
+                        "press" => Some(Input::Press(x, y)),
+                        "drag" => Some(Input::Drag(x, y)),
+                        "release" => Some(Input::Release(x, y)),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            }
+        }
+    }
+
+    #[test]
+    fn there_and_back() {
+        for input in [Input::Press(3, -4), Input::Drag(1, 2), Input::Release(0, 0), Input::Key(Key::Next)] {
+            assert_eq!(Input::from_line(&input.to_line().unwrap()), Some(input));
+        }
+        assert_eq!(Input::from_line("press 1"), None);
+    }
+}

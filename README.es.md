@@ -20,6 +20,8 @@ solo programa de alrededor de 1 MB, escrito en Rust, y se puede usar de dos mane
 - **Mensajes** (1 cuadro): el aviso más reciente de WhatsApp o Discord en Windows: la app, de
   quién es y cuántos hay.
 - **PC** (1 cuadro): procesador y memoria en uso.
+- **Volumen** (2×1): una barra para la PC y otra para el programa que suena: Spotify, o el
+  navegador con YouTube o Netflix.
 - **Mascota** (2×1): un gato que baila con la música, duerme de 22 a 7 h y saca el paraguas
   si llueve.
 
@@ -62,13 +64,28 @@ Para Claude, agrega `scripts/hooks.example.json` a `~/.claude/settings.json`, co
 ajustes van en `%LOCALAPPDATA%\jogakbo\jogakbo.conf` en Windows y en
 `~/.local/state/jogakbo/jogakbo.conf` en Linux; `scripts/jogakbo.conf` es un ejemplo.
 
+## Tocarlo
+
+Con el dedo en una pantalla táctil, o con el mouse en una terminal que muestre imágenes:
+
+| | |
+|---|---|
+| Un toque | El gato, el clima y Claude reaccionan. Música: anterior, pausa o siguiente, según el tercio del cuadro. Volumen: el porcentaje silencia |
+| Deslizar en una barra de volumen | Cambia el volumen |
+| Arrastrar un cuadro | Lo mueve; los que estorban le hacen lugar |
+| Dejarlo presionado medio segundo sin mover | Sale un borde: arrastra un lado o una esquina para cambiar su tamaño. Toca fuera para terminar |
+
+Teclas en la terminal: flechas o `+` y `-` para el volumen, `m` silencia, espacio pausa, `n` y `b`
+cambian de canción. Los lugares y tamaños se guardan en `jogakbo.conf`. La música y el volumen
+solo se controlan en una PC con Windows.
+
 ## Instalar en otro aparato
 
 Con el paquete de `dist/` (ver «Compilar»):
 
 ```
-sudo apt install ./jogakbo_0.4.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USUARIO   # Debian, Ubuntu, Raspberry Pi OS
-tar xzf jogakbo-0.4.0.tar.gz && sudo sh jogakbo-0.4.0/install-local.sh USUARIO                  # cualquier otra
+sudo apt install ./jogakbo_0.5.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USUARIO   # Debian, Ubuntu, Raspberry Pi OS
+tar xzf jogakbo-0.5.0.tar.gz && sudo sh jogakbo-0.5.0/install-local.sh USUARIO                  # cualquier otra
 ```
 
 `USUARIO` es con quien la PC entrará por SSH; se añade al grupo `jogakbo`. Si hay un escritorio
@@ -92,7 +109,7 @@ bloques de color.
 Pon `language = en`, `es` o `ko` en `/etc/jogakbo.conf` y reinicia el servicio `jogakbo`. Con `auto`
 usa el idioma del sistema, o inglés. El clima, las canciones y los nombres llegan en el idioma
 de la PC; el clima se traduce si no es el mismo del dock. Para añadir un idioma, mira
-`src/lang.rs`.
+`src/lang/texts.rs`.
 
 ## Enviar datos desde la PC al aparato
 
@@ -100,10 +117,9 @@ Hace falta entrar por SSH con clave, sin contraseña.
 
 1. Copia `scripts/tablet.example.txt` a `scripts/tablet.txt` y pon `usuario@ip`.
 2. Claude: añade `scripts/hooks.example.json` a `~/.claude/settings.json`, con tu ruta.
-3. Lo demás (Windows): `powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File scripts\sender.ps1`.
-   Para el clima debe estar visible el botón de widgets en la barra. Para los mensajes, la app
-   debe avisar en Windows. `-Messages whatsapp` limita las apps (`''` las quita) y `-NoNames`
-   no envía de quién son.
+3. Lo demás (Windows): `jogakbo.exe send usuario@ip` (después basta `send`); funciona hasta que se cierra.
+   También trae de vuelta lo que se toca allá. Para el clima debe estar visible el botón de widgets en la barra. Para los mensajes, la app
+   debe avisar en Windows.
 
 Los datos viajan por SSH. De Claude solo se envían un código de sesión, el tipo de actividad y
 la hora: nunca mensajes, comandos ni archivos. De la música se envían título, artista, avance y

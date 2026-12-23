@@ -1,0 +1,134 @@
+use super::*;
+use crate::config::Config;
+use crate::graphics::Span;
+use std::path::Path;
+
+fn dock() -> Dock {
+    let mut dock = Dock::new(Path::new("/nonexistent"), 1280, 800, None, &Config::default());
+    dock.paint(0.0).unwrap();
+    dock.paint(0.0).unwrap();
+    dock
+}
+
+fn cell(dock: &Dock, tile: Tile) -> Cell {
+    dock.layout.place(tile).unwrap().cell
+}
+
+/// Presses at the first point, waits, goes through the rest and releases.
+fn touch(dock: &mut Dock, wait: f64, points: &[Point]) -> Vec<Command> {
+    dock.input(Input::Press(points[0].0, points[0].1), 0.0);
+    dock.paint(wait).unwrap();
+    for &(x, y) in &points[1..] {
+        dock.input(Input::Drag(x, y), wait);
+        dock.paint_touched(wait).unwrap();
+    }
+    let (x, y) = points[points.len() - 1];
+    dock.input(Input::Release(x, y), wait);
+    dock.paint_touched(wait).unwrap();
+    std::mem::take(&mut dock.commands)
+}
+
+#[test]
+fn taps() {
+    let mut dock = dock();
+    assert_eq!(touch(&mut dock, 0.1, &[(190, 200)]), [Command::Media("play")]);
+    assert_eq!(touch(&mut dock, 0.1, &[(350, 200), (352, 205)]), [Command::Media("next")]);
+    assert_eq!(touch(&mut dock, 0.1, &[(600, 600)]), []); // nothing there
+    assert_eq!(dock.poked(Tile::Pet), None);
+    touch(&mut dock, 0.1, &[(500, 100)]);
+    assert!(dock.poked(Tile::Pet).is_some());
+    for _ in 0..REACTION_STEPS_AND_MORE {
+        dock.paint(0.2).unwrap();
+    }
+    assert_eq!(dock.poked(Tile::Pet), None);
+}
+const REACTION_STEPS_AND_MORE: i32 = crate::tiles::REACTION_STEPS + 1;
+
+/// Without waiting, or after a long press.
+#[test]
+fn dragging_carries() {
+    for wait in [0.0, 0.6] {
+        let mut dock = dock();
+        assert_eq!(touch(&mut dock, wait, &[(1180, 100), (1000, 100), (820, 480)]), []);
+        assert!(dock.new_places.take().unwrap().contains(&("claude", "5,3".to_string())));
+        assert_eq!(cell(&dock, Tile::Claude), Cell(4, 2));
+        assert!(dock.gestures.selected.is_none());
+        assert_eq!(dock.poked(Tile::Claude), None);
+    }
+}
+
+#[test]
+fn dropping_it_where_it_was_changes_nothing() {
+    let mut dock = dock();
+    touch(&mut dock, 0.0, &[(1180, 100), (1140, 120)]);
+    assert_eq!(dock.new_places, None);
+    assert!(dock.gestures.selected.is_none());
+}
+
+/// Moving a tile and bringing it back must leave the image as it was.
+#[test]
+fn there_and_back() {
+    let mut dock = dock();
+    dock.is_stale = true;
+    dock.paint_touched(0.6).unwrap();
+    touch(&mut dock, 0.6, &[(100, 100), (300, 300), (480, 300)]); // two columns to the right
+    assert_eq!(cell(&dock, Tile::Music), Cell(2, 1));
+    touch(&mut dock, 0.6, &[(480, 300), (300, 300), (100, 100)]);
+    assert_eq!(cell(&dock, Tile::Music), Cell(0, 0));
+    let moved = dock.canvas.shown.clone();
+    dock.set_layout(dock.layout.clone());
+    dock.paint_touched(0.6).unwrap();
+    assert!(dock.canvas.shown == moved);
+}
+
+#[test]
+fn stretching() {
+    let mut dock = dock();
+    touch(&mut dock, 0.6, &[(1180, 100)]); // Claude, without moving it
+    assert!(dock.gestures.selected.is_some());
+    assert_eq!(dock.new_places, None);
+
+    // from its left side, two more columns: 1096 is its edge
+    touch(&mut dock, 0.0, &[(1100, 100), (900, 100), (750, 100)]);
+    let place = dock.layout.place(Tile::Claude).unwrap();
+    assert_eq!(place, Place { cell: Cell(4, 0), span: Span::new(3, 1) });
+    assert!(dock.new_places.take().unwrap().contains(&("claude", "5,1 3x1".to_string())));
+
+    // from the corner, one row more and one column less: it was at the right edge
+    touch(&mut dock, 0.0, &[(1255, 190), (1080, 390)]);
+    let place = dock.layout.place(Tile::Claude).unwrap();
+    assert_eq!(place, Place { cell: Cell(4, 0), span: Span::new(2, 2) });
+    assert!(dock.gestures.selected.is_some());
+
+    // a touch outside only ends it
+    assert_eq!(touch(&mut dock, 0.0, &[(100, 100)]), []);
+    assert!(dock.gestures.selected.is_none());
+}
+
+#[test]
+fn the_border_goes_away() {
+    let mut dock = dock();
+    touch(&mut dock, 0.6, &[(1180, 100)]);
+    dock.paint(SELECTION_SECONDS).unwrap();
+    assert!(dock.gestures.selected.is_some());
+    dock.paint(SELECTION_SECONDS + 0.7).unwrap();
+    assert!(dock.gestures.selected.is_none());
+}
+
+/// Every tile must be able to draw itself in every size.
+#[test]
+fn all_sizes() {
+    let mut dock = dock();
+    for tile in Tile::ALL {
+        for (columns, rows) in (1..=7).flat_map(|columns| (1..=4).map(move |rows| (columns, rows))) {
+            let config = Tile::ALL.map(|other| format!("{} = no", other.name())).join("\n");
+            let config = format!("{config}\n{} = 1,1 {columns}x{rows}", tile.name());
+            dock.set_layout(Layout::from_config(&Config::from_text(&config), &dock.grid, false));
+            assert_eq!(dock.layout.place(tile).unwrap().span, Span::new(columns, rows));
+            dock.poke(tile);
+            for _ in 0..3 {
+                dock.paint(0.0).unwrap();
+            }
+        }
+    }
+}

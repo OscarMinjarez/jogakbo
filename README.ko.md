@@ -18,6 +18,7 @@ Rust로 만든 약 1MB짜리 프로그램 하나이며, 두 가지 방법으로 
   다른 서비스에는 접속하지 않습니다.
 - **메시지** (타일 1개): Windows에 온 가장 최근의 WhatsApp 또는 Discord 알림(앱, 보낸 사람, 개수).
 - **PC** (타일 1개): CPU와 메모리 사용량.
+- **음량** (2×1): PC 음량과 재생 중인 프로그램(Spotify, 또는 YouTube나 Netflix를 튼 브라우저)의 음량.
 - **고양이** (2×1): 음악에 맞춰 춤추고, 22시부터 7시까지 자고, 비가 오면 우산을 씁니다.
 
 ![Claude 상태](docs/claude.png)
@@ -58,13 +59,27 @@ Claude 타일을 쓰려면 `scripts/hooks.example.json`을 경로에 맞게 고�
 추가하세요. 설정 파일은 Windows에서는 `%LOCALAPPDATA%\jogakbo\jogakbo.conf`, 리눅스에서는
 `~/.local/state/jogakbo/jogakbo.conf`이며, `scripts/jogakbo.conf`가 예시입니다.
 
+## 터치와 마우스
+
+터치스크린에서는 손가락으로, 이미지를 표시하는 터미널에서는 마우스로 조작합니다.
+
+| | |
+|---|---|
+| 누르기 | 고양이, 날씨, Claude가 반응합니다. 음악: 타일을 셋으로 나눠 이전, 일시정지, 다음. 음량: 퍼센트를 누르면 음소거 |
+| 음량 막대 밀기 | 음량 조절 |
+| 타일 끌기 | 타일 이동. 자리에 있던 타일은 비켜납니다 |
+| 움직이지 않고 0.5초 누르기 | 테두리가 나타납니다. 변이나 모서리를 끌어 크기를 바꾸고, 바깥을 누르면 끝납니다 |
+
+터미널 키: 화살표 또는 `+`와 `-`는 음량, `m`은 음소거, 스페이스는 일시정지, `n`과 `b`는 곡 변경.
+위치와 크기는 `jogakbo.conf`에 저장됩니다. 음악과 음량은 Windows PC에서만 조절할 수 있습니다.
+
 ## 다른 기기에 설치하기
 
 `dist/`의 패키지를 사용합니다(“빌드” 참고).
 
 ```
-sudo apt install ./jogakbo_0.4.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USER   # Debian, Ubuntu, Raspberry Pi OS
-tar xzf jogakbo-0.4.0.tar.gz && sudo sh jogakbo-0.4.0/install-local.sh USER                  # 그 밖의 배포판
+sudo apt install ./jogakbo_0.5.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USER   # Debian, Ubuntu, Raspberry Pi OS
+tar xzf jogakbo-0.5.0.tar.gz && sudo sh jogakbo-0.5.0/install-local.sh USER                  # 그 밖의 배포판
 ```
 
 `USER`는 PC가 SSH로 접속할 사용자이며 `jogakbo` 그룹에 추가됩니다. 데스크톱 환경이 실행 중이면
@@ -86,7 +101,7 @@ sixel을 지원하는 터미널(Windows Terminal 1.22 이상)에서는 창이 �
 
 `/etc/jogakbo.conf`에서 `language = en`, `es`, `ko` 중 하나로 설정하고 `jogakbo` 서비스를 다시
 시작하세요. `auto`는 시스템 언어를 따르며, 없으면 영어입니다. 날씨, 곡 제목, 이름은 PC의
-언어로 들어오고, 날씨는 도크의 언어와 다르면 번역됩니다. 언어를 추가하려면 `src/lang.rs`를
+언어로 들어오고, 날씨는 도크의 언어와 다르면 번역됩니다. 언어를 추가하려면 `src/lang/texts.rs`를
 참고하세요.
 
 ## PC에서 기기로 데이터 보내기
@@ -95,9 +110,8 @@ sixel을 지원하는 터미널(Windows Terminal 1.22 이상)에서는 창이 �
 
 1. `scripts/tablet.example.txt`를 `scripts/tablet.txt`로 복사하고 `user@ip`를 적습니다.
 2. Claude: `scripts/hooks.example.json`의 내용을 경로를 고쳐 `~/.claude/settings.json`에 추가합니다.
-3. 나머지(Windows): `powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File scripts\sender.ps1`.
-   날씨는 작업 표시줄에 위젯 버튼이 보여야 하고, 메시지는 앱이 Windows 알림을 띄워야 합니다.
-   `-Messages whatsapp`은 앱을 제한하고(`''`는 끄기), `-NoNames`는 보낸 사람을 전송하지 않습니다.
+3. 나머지(Windows): `jogakbo.exe send user@ip`(다음부터는 `send`만). 닫을 때까지 실행되며,
+   기기에서 누른 것도 PC로 전달합니다. 날씨는 작업 표시줄에 위젯 버튼이 보여야 하고, 메시지는 앱이 Windows 알림을 띄워야 합니다.
 
 데이터는 SSH로 전송됩니다. Claude는 세션 코드, 활동 종류, 시각만 보내며 메시지, 명령, 파일은
 절대 보내지 않습니다. 음악은 YouTube뿐 아니라 브라우저의 **모든** 오디오의 제목, 아티스트, 진행

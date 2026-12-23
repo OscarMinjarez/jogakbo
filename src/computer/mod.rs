@@ -1,0 +1,46 @@
+//! This computer: its folders, its own dock and, on Windows, the data it sends.
+#[cfg(windows)]
+mod feeder;
+mod local;
+#[cfg(windows)]
+mod mixer;
+#[cfg(windows)]
+mod send;
+
+pub use local::Local;
+#[cfg(windows)]
+pub use send::send;
+
+use crate::RUN;
+use std::path::{Path, PathBuf};
+use std::{env, fs};
+
+pub const SYSTEM_CONFIG: &str = "/etc/jogakbo.conf";
+
+/// Folder of the user for the data of the dock. claude-hook.sh looks for it too.
+fn user_dir() -> PathBuf {
+    let variable = if cfg!(windows) { "LOCALAPPDATA" } else { "HOME" };
+    let base = env::var_os(variable).filter(|value| !value.is_empty());
+    let base = base.map_or_else(env::temp_dir, PathBuf::from);
+    base.join(if cfg!(windows) { "jogakbo" } else { ".local/state/jogakbo" })
+}
+
+fn user_config() -> PathBuf {
+    user_dir().join("jogakbo.conf")
+}
+
+/// Where the data arrives: the folder of the service if it is installed, otherwise that of the
+/// user.
+pub fn run_dir() -> PathBuf {
+    let service = Path::new(RUN);
+    if cfg!(target_os = "linux") && service.is_dir() {
+        service.into()
+    } else {
+        user_dir().join("run")
+    }
+}
+
+/// jogakbo.conf of the user, or that of the whole system.
+pub fn config_text() -> String {
+    fs::read_to_string(user_config()).or_else(|_| fs::read_to_string(SYSTEM_CONFIG)).unwrap_or_default()
+}

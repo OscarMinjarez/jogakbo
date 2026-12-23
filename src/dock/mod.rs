@@ -1,0 +1,223 @@
+//! The dock: puts the tiles together into one image, and lets them be touched, moved and
+//! stretched.
+mod canvas;
+mod gestures;
+mod layout;
+mod simulate;
+
+#[cfg(target_os = "linux")]
+pub use canvas::to_bytes;
+pub use canvas::Output;
+#[cfg(target_os = "linux")]
+pub use simulate::print_layout;
+pub use simulate::{simulate, states};
+
+use crate::config::Config;
+use crate::graphics::{font, Font, Grid, Image};
+use crate::input::Command;
+use crate::tiles::{claude, Messages, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
+use canvas::Canvas;
+use gestures::Gestures;
+use layout::{Cell, Layout, Place, Tile};
+use std::io;
+use std::path::{Path, PathBuf};
+
+/// Every this many steps, everything is sent again.
+const REFRESH_STEPS: i32 = 100;
+const LAST_STEP: i32 = 1_000_000_000;
+
+pub struct Dock {
+    /// Folder where the data arrives.
+    run: PathBuf,
+    pub grid: Grid,
+    layout: Layout,
+    canvas: Canvas,
+    font: Font,
+    music: Music,
+    weather: Weather,
+    messages: Messages,
+    pc: Pc,
+    pet: Pet,
+    volume: Volume,
+    /// Steps of the animations; that of Claude starts again when its state changes.
+    step: i32,
+    claude_step: i32,
+    claude_state: Option<claude::State>,
+    gestures: Gestures,
+    /// Tiles that were touched, and in which step.
+    pokes: Vec<(Tile, i32)>,
+    /// Everything has to be drawn, also what does not change in this step.
+    is_stale: bool,
+    /// What the PC has to do.
+    pub commands: Vec<Command>,
+    /// The new places of the tiles, to be saved in jogakbo.conf.
+    pub new_places: Option<Vec<(&'static str, String)>>,
+}
+
+impl Dock {
+    /// Without an output, the image stays in memory and nothing is said about the configuration.
+    pub fn new(
+        run: &Path,
+        width: usize,
+        height: usize,
+        output: Option<Box<dyn Output>>,
+        config: &Config,
+    ) -> Dock {
+        let grid = Grid::new(width, height);
+        Dock {
+            run: run.into(),
+            layout: Layout::from_config(config, &grid, output.is_some()),
+            canvas: Canvas::new(&grid, output),
+            grid,
+            font: font::small(),
+            music: Music::new(),
+            weather: Weather::new(),
+            messages: Messages::new(),
+            pc: Pc::new(),
+            pet: Pet::new(),
+            volume: Volume::new(),
+            step: 0,
+            claude_step: 0,
+            claude_state: None,
+            gestures: Gestures::default(),
+            pokes: vec![],
+            is_stale: false,
+            commands: vec![],
+            new_places: None,
+        }
+    }
+
+    pub fn image(&self) -> &Image {
+        &self.canvas.shown
+    }
+
+    /// Takes one step of the animations and draws what changed.
+    pub fn paint(&mut self, now: f64) -> io::Result<()> {
+        self.load(now);
+        self.update_gestures(now);
+        self.draw_all(now, true);
+        let everything = self.step % REFRESH_STEPS == 0;
+        self.canvas.show(self.gestures.overlay(&self.grid, &self.layout), everything)?;
+        self.step = (self.step + 1) % LAST_STEP;
+        Ok(())
+    }
+
+    /// Between steps, only what a finger can change, to follow it without delay.
+    pub fn paint_touched(&mut self, now: f64) -> io::Result<()> {
+        if self.is_stale {
+            self.draw_all(now, false);
+        } else {
+            self.draw_volume();
+        }
+        self.canvas.show(self.gestures.overlay(&self.grid, &self.layout), false)
+    }
+
+    fn load(&mut self, now: f64) {
+        self.music.load(&self.run, now);
+        self.weather.load(&self.run);
+        self.messages.load(&self.run);
+        self.pc.load(&self.run);
+        self.volume.load(&self.run, now);
+    }
+
+    fn draw_all(&mut self, now: f64, advance: bool) {
+        self.draw_claude(now, advance);
+        self.draw_others(now);
+        self.draw_volume();
+        self.is_stale = false;
+    }
+
+    fn draw_claude(&mut self, now: f64, advance: bool) {
+        let (state, sessions) = claude::current_state(&self.run, now);
+        if self.claude_state != Some(state) {
+            self.claude_state = Some(state);
+            self.claude_step = 1;
+        }
+        let poked = self.poked(Tile::Claude);
+        // asleep, it moves slowly
+        let is_quiet = state.is_asleep() && self.step % 3 != 0 && self.claude_step != 1;
+        if is_quiet && poked.is_none() && !self.is_stale {
+            return;
+        }
+        if let Some(place) = self.layout.place(Tile::Claude) {
+            let image = claude::render(&self.font, place.span, state, self.claude_step, sessions, poked);
+            self.draw(Tile::Claude, image);
+        }
+        if advance {
+            self.claude_step = (self.claude_step + 1) % LAST_STEP;
+        }
+    }
+
+    fn draw_others(&mut self, now: f64) {
+        let step = self.step;
+        if let Some(place) = self.layout.place(Tile::Music) {
+            let image = self.music.render(place.span, step, now);
+            self.draw(Tile::Music, image);
+        }
+        if let Some(place) = self.layout.place(Tile::Weather) {
+            let poked = self.poked(Tile::Weather);
+            if step % 2 == 0 || poked.is_some() || self.is_stale {
+                self.draw(Tile::Weather, self.weather.render(place.span, step / 2, now, poked));
+            }
+        }
+        if let Some(place) = self.layout.place(Tile::Messages) {
+            self.draw(Tile::Messages, self.messages.render(place.span, step, now));
+        }
+        if let Some(place) = self.layout.place(Tile::Pc) {
+            self.draw(Tile::Pc, self.pc.render(place.span, now));
+        }
+        if let Some(place) = self.layout.place(Tile::Pet) {
+            let poked = self.poked(Tile::Pet);
+            let step = if self.is_stale && !self.music.is_playing() { step / 2 * 2 } else { step };
+            let surroundings = (&self.music, &self.weather, &self.pc);
+            if let Some(image) = self.pet.render(place.span, step, now, surroundings, poked) {
+                self.draw(Tile::Pet, image);
+            }
+        }
+    }
+
+    fn draw_volume(&mut self) {
+        let Some(place) = self.layout.place(Tile::Volume) else { return };
+        match self.volume.render(place.span) {
+            Some(image) => self.draw(Tile::Volume, image),
+            None => self.canvas.clear_place(&self.grid, place), // the PC does not send it
+        }
+    }
+
+    /// Puts a tile in its place, or in the air if it is being moved.
+    fn draw(&mut self, tile: Tile, image: Image) {
+        let Some(place) = self.layout.place(tile) else { return };
+        if let Some(image) = self.gestures.draw_carried(tile, image) {
+            let (x, y) = position(&self.grid, place.cell);
+            self.canvas.paste(&image, x, y);
+        }
+    }
+
+    /// Steps since a tile was touched, while it still reacts.
+    fn poked(&self, tile: Tile) -> Option<i32> {
+        let (_, start) = self.pokes.iter().find(|(poked, _)| *poked == tile)?;
+        Some(self.step - start).filter(|steps| (0..REACTION_STEPS).contains(steps))
+    }
+
+    fn poke(&mut self, tile: Tile) {
+        self.pokes.retain(|(poked, _)| *poked != tile);
+        self.pokes.push((tile, self.step));
+        self.is_stale = true;
+    }
+
+    fn set_layout(&mut self, layout: Layout) {
+        self.layout = layout;
+        self.canvas.clear(&self.grid);
+        self.is_stale = true;
+    }
+}
+
+/// Pixel where a cell starts.
+fn position(grid: &Grid, cell: Cell) -> (usize, usize) {
+    grid.position((cell.0, cell.1))
+}
+
+fn place_rect(grid: &Grid, place: Place) -> canvas::Rect {
+    let (x, y) = position(grid, place.cell);
+    canvas::Rect { x, y, width: place.span.width(), height: place.span.height() }
+}

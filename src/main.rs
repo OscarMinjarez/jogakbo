@@ -1,51 +1,93 @@
-//! Tile dock for a terminal or a whole Linux screen: music (2x2), Claude (1), weather (1),
-//! messages (1), PC (1) and pet (2x1).
+//! Tile dock for a terminal or a whole Linux screen.
 //!
 //! The number of tiles comes from the size of the window or screen (7x4 on 1280x800).
-//! Adjusted in jogakbo.conf.
-mod tiles;
-mod draw;
+//! It is adjusted in jogakbo.conf.
+mod computer;
+mod config;
+#[cfg(target_os = "linux")]
+mod device;
 mod dock;
+mod graphics;
 mod input;
 mod lang;
-#[cfg(target_os = "linux")]
-mod linux;
-mod local;
-mod mirror;
-mod font;
-mod screen;
-mod sys;
+mod platform;
+mod receive;
+mod terminal;
+mod tiles;
 
+use config::Config;
+use lang::tr;
 use std::path::Path;
 
-pub const RUN: &str = "/run/jogakbo"; // data arrives here if the service is installed
+/// The data arrives here if the service is installed.
+pub const RUN: &str = "/run/jogakbo";
+/// Only the service, which is root, writes here.
 #[cfg(target_os = "linux")]
-pub const PUB: &str = "/run/jogakbo-screen"; // only the service writes here (root)
+pub const PUBLIC: &str = "/run/jogakbo-screen";
 
 fn main() {
-    let a: Vec<String> = std::env::args().collect();
-    let name = a.first().and_then(|n| Path::new(n).file_name()).and_then(|n| n.to_str()).unwrap_or("");
-    lang::set(screen::Conf::load().get("language"));
-    let r = match (name, a.get(1).map(String::as_str)) {
-        ("claude-in", _) => input::state(&a[1..]),
-        ("feed-in", _) => input::feed(),
-        (_, Some("claude-in")) => input::state(&a[2..]),
-        (_, Some("feed-in")) => input::feed(),
-        (_, None | Some("view" | "--view" | "--blocks" | "local")) => mirror::view(a.iter().any(|x| x == "--blocks"), a.iter().any(|x| x == "local")),
-        #[cfg(target_os = "linux")]
-        (_, Some("info" | "--info")) => linux::info(),
-        #[cfg(target_os = "linux")]
-        (_, Some("service")) => linux::service(),
-        #[cfg(not(target_os = "linux"))]
-        (_, Some("info" | "--info" | "service")) => Err(lang::tr("Only on Linux").into()),
-        (_, Some("simulate")) if a.len() >= 4 => dock::simulate(&a[2], &a[3], &a[4..]),
-        (_, Some("states")) if a.len() == 3 => dock::states(&a[2]),
-        (_, Some("--version" | "version")) => { println!("jogakbo {}", env!("CARGO_PKG_VERSION")); Ok(()) }
-        (_, Some("--help" | "-h" | "help")) => { println!("{}", lang::tr(lang::HELP)); Ok(()) }
-        _ => Err(lang::tr(lang::HELP).to_string()),
-    };
-    if let Err(e) = r {
-        eprintln!("{e}");
+    lang::set(Config::load().get("language"));
+    let arguments: Vec<String> = std::env::args().collect();
+    if let Err(message) = run(&arguments) {
+        eprintln!("{message}");
         std::process::exit(1);
     }
+}
+
+fn run(arguments: &[String]) -> Result<(), String> {
+    // it can also be called through links with the names of what receives data
+    let program = arguments.first().map(Path::new).and_then(Path::file_name).and_then(|name| name.to_str());
+    let rest = arguments.get(1..).unwrap_or_default();
+    match program {
+        Some("claude-in") => return receive::claude_in(rest),
+        Some("feed-in") => return receive::feed_in(),
+        _ => {}
+    }
+    let (command, options) = match rest.split_first() {
+        Some((command, options)) => (command.as_str(), options),
+        None => ("view", rest),
+    };
+    match command {
+        "view" | "--view" | "--blocks" | "local" => {
+            let has = |option: &str| rest.iter().any(|argument| argument == option);
+            terminal::view(has("--blocks"), has("local"))
+        }
+        "claude-in" => receive::claude_in(options),
+        "feed-in" => receive::feed_in(),
+        "info" | "--info" => info(),
+        "service" => service(),
+        "send" => send(options.first().map(String::as_str)),
+        "simulate" if options.len() >= 2 => dock::simulate(&options[0], &options[1], &options[2..]),
+        "states" if options.len() == 1 => dock::states(&options[0]),
+        "version" | "--version" => {
+            println!("jogakbo {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+        "help" | "--help" | "-h" => {
+            println!("{}", tr(lang::HELP));
+            Ok(())
+        }
+        _ => Err(tr(lang::HELP).into()),
+    }
+}
+
+#[cfg(target_os = "linux")]
+use device::{info, service};
+
+#[cfg(not(target_os = "linux"))]
+fn info() -> Result<(), String> {
+    Err(tr("Only on Linux").into())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn service() -> Result<(), String> {
+    Err(tr("Only on Linux").into())
+}
+
+#[cfg(windows)]
+use computer::send;
+
+#[cfg(not(windows))]
+fn send(_: Option<&str>) -> Result<(), String> {
+    Err(tr("Only on Windows").into())
 }
