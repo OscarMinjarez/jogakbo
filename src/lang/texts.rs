@@ -45,6 +45,10 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     // volume
     ("Volume", "Volumen", "음량"),
     ("Muted", "Silenciado", "음소거"),
+    // microphone
+    ("Mic in use", "Te están oyendo", "마이크 사용 중"),
+    ("Mic muted", "Mic silenciado", "마이크 음소거"),
+    ("Mic not in use", "Mic sin usar", "마이크 대기 중"),
     // pet
     ("Dancing", "Bailando", "춤추는 중"),
     ("Under the umbrella", "Bajo el paraguas", "우산 쓰는 중"),

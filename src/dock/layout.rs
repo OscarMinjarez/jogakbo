@@ -17,12 +17,21 @@ pub enum Tile {
     Pc,
     Pet,
     Volume,
+    Mic,
 }
 
 impl Tile {
     /// In the order in which they take their place.
-    pub const ALL: [Tile; 7] =
-        [Tile::Music, Tile::Claude, Tile::Weather, Tile::Messages, Tile::Pc, Tile::Pet, Tile::Volume];
+    pub const ALL: [Tile; 8] = [
+        Tile::Music,
+        Tile::Claude,
+        Tile::Weather,
+        Tile::Messages,
+        Tile::Pc,
+        Tile::Pet,
+        Tile::Volume,
+        Tile::Mic,
+    ];
 
     /// Name in jogakbo.conf.
     pub fn name(self) -> &'static str {
@@ -34,6 +43,7 @@ impl Tile {
             Tile::Pc => "pc",
             Tile::Pet => "pet",
             Tile::Volume => "volume",
+            Tile::Mic => "mic",
         }
     }
 
@@ -205,7 +215,7 @@ mod tests {
     }
 
     /// In the order of Tile::ALL.
-    fn cells(config: &str, width: usize, height: usize) -> [Option<(usize, usize)>; 7] {
+    fn cells(config: &str, width: usize, height: usize) -> [Option<(usize, usize)>; Tile::ALL.len()] {
         layout(config, width, height).0.map(|place| place.map(|place| (place.cell.0, place.cell.1)))
     }
 
@@ -222,22 +232,33 @@ mod tests {
 
     #[test]
     fn automatic_places() {
-        assert_eq!(cells("", 1280, 800), [(0, 0), (6, 0), (6, 1), (6, 2), (6, 3), (2, 0), (0, 2)].map(Some));
+        assert_eq!(
+            cells("", 1280, 800),
+            [(0, 0), (6, 0), (6, 1), (6, 2), (6, 3), (2, 0), (0, 2), (5, 0)].map(Some)
+        );
         let phone = cells("", 540, 1170);
         assert_eq!(phone[..6], [(0, 0), (0, 2), (1, 2), (0, 3), (1, 3), (0, 4)].map(Some));
         assert_eq!(phone[6], None);
-        assert_eq!(cells("", 480, 320), [None, Some((1, 0)), Some((0, 0)), None, None, None, None]);
-        assert_eq!(cells("", 128, 64), [None; 7]);
+        assert_eq!(cells("", 480, 320), [None, Some((1, 0)), Some((0, 0)), None, None, None, None, None]);
+        assert_eq!(cells("", 128, 64), [None; 8]);
     }
 
     #[test]
     fn configured_places() {
         let config = "music = 3,2 # here\nclaude=no\nweather = 0,9";
-        let expected =
-            [Some((2, 1)), None, Some((6, 0)), Some((6, 1)), Some((6, 2)), Some((0, 0)), Some((0, 1))];
+        let expected = [
+            Some((2, 1)),
+            None,
+            Some((6, 0)),
+            Some((6, 1)),
+            Some((6, 2)),
+            Some((0, 0)),
+            Some((0, 1)),
+            Some((6, 3)),
+        ];
         assert_eq!(cells(config, 1280, 800), expected);
         let config = "music = 7,1\nweather=99999999999999999999,1\nmessages=7,4";
-        let expected = [(0, 0), (6, 0), (6, 1), (6, 3), (6, 2), (2, 0), (0, 2)].map(Some);
+        let expected = [(0, 0), (6, 0), (6, 1), (6, 3), (6, 2), (2, 0), (0, 2), (5, 0)].map(Some);
         assert_eq!(cells(config, 1280, 800), expected);
     }
 
@@ -273,7 +294,7 @@ mod tests {
                     let place = Place { cell, span };
                     let Some(layout) = start.with(&grid, tile, place) else { continue };
                     assert_eq!(layout.place(tile), Some(place));
-                    assert_eq!(layout.tiles().count(), 7);
+                    assert_eq!(layout.tiles().count(), Tile::ALL.len());
                     assert_nothing_overlaps(&layout, &grid);
                 }
             }
@@ -282,7 +303,7 @@ mod tests {
 
     #[test]
     fn moving_in_a_full_grid() {
-        let config = "music=no\npc=no\nmessages=no\nvolume=no\nclaude=1,1\nweather=2,1\npet=1,2";
+        let config = "music=no\npc=no\nmessages=no\nvolume=no\nmic=no\nclaude=1,1\nweather=2,1\npet=1,2";
         let grid = Grid::new(384, 410);
         let start = layout(config, 384, 410);
         let layout = moved(&start, &grid, Tile::Pet, Cell(0, 0)).unwrap();

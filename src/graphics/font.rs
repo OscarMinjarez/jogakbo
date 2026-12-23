@@ -125,6 +125,12 @@ impl Font {
         clean.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
+    /// Whether all its letters can be drawn, even if it is without their accents.
+    pub fn can_write(&self, text: &str) -> bool {
+        let is_known = |character: char| self.has(character) || character.nfkd().any(|part| self.has(part));
+        text.nfc().filter(|character| character.is_alphabetic()).all(is_known)
+    }
+
     /// The whole text in one line, as wide as it needs.
     pub fn line(&self, text: &str, height: usize, color: Pixel, background: Pixel) -> Image {
         let mut image = Image::new(self.text_width(text), height, background);

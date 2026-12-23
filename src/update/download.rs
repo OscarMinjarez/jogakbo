@@ -3,6 +3,10 @@ use std::env;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+/// How this program introduces itself.
+const AGENT: &str = "jogakbo";
+const CURL_OPTIONS: [&str; 7] = ["-fsSL", "--max-time", "30", "--proto-redir", "=https", "-A", AGENT];
+
 /// A small text; None if it cannot be downloaded.
 pub fn text(url: &str) -> Option<String> {
     downloaders().into_iter().find_map(|(program, options)| {
@@ -19,14 +23,14 @@ pub fn text(url: &str) -> Option<String> {
 #[cfg(unix)]
 fn downloaders() -> Vec<(PathBuf, Vec<&'static str>)> {
     vec![
-        ("curl".into(), vec!["-fsSL", "--max-time", "30", "--proto-redir", "=https"]),
-        ("wget".into(), vec!["-q", "-T", "30", "-O", "-"]),
+        ("curl".into(), CURL_OPTIONS.to_vec()),
+        ("wget".into(), vec!["-q", "-T", "30", "-U", AGENT, "-O", "-"]),
     ]
 }
 
 #[cfg(windows)]
 fn downloaders() -> Vec<(PathBuf, Vec<&'static str>)> {
-    vec![(system_file("curl.exe"), vec!["-fsSL", "--max-time", "30", "--proto-redir", "=https"])]
+    vec![(system_file("curl.exe"), CURL_OPTIONS.to_vec())]
 }
 
 #[cfg(windows)]

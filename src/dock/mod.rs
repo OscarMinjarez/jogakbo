@@ -15,7 +15,7 @@ pub use simulate::{simulate, states};
 use crate::config::Config;
 use crate::graphics::{font, Font, Grid, Image, BLACK, MARGIN, ORANGE, WHITE};
 use crate::input::Command;
-use crate::tiles::{claude, Messages, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
+use crate::tiles::{claude, Messages, Mic, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
 use canvas::Canvas;
 use gestures::Gestures;
 use layout::{Cell, Layout, Place, Tile};
@@ -42,6 +42,7 @@ pub struct Dock {
     pc: Pc,
     pet: Pet,
     volume: Volume,
+    mic: Mic,
     /// Steps of the animations; that of Claude starts again when its state changes.
     step: i32,
     claude_step: i32,
@@ -75,12 +76,13 @@ impl Dock {
             canvas: Canvas::new(&grid, output),
             grid,
             font: font::small(),
-            music: Music::new(),
+            music: Music::with_lyrics(config.get("lyrics") == Some("yes")),
             weather: Weather::new(),
             messages: Messages::new(),
             pc: Pc::new(),
             pet: Pet::new(),
             volume: Volume::new(),
+            mic: Mic::new(),
             step: 0,
             claude_step: 0,
             claude_state: None,
@@ -124,6 +126,7 @@ impl Dock {
         self.messages.load(&self.run);
         self.pc.load(&self.run);
         self.volume.load(&self.run, now);
+        self.mic.load(&self.run, now);
     }
 
     fn draw_all(&mut self, now: f64, advance: bool) {
@@ -131,6 +134,7 @@ impl Dock {
         self.draw_others(now);
         self.draw_notice();
         self.draw_volume();
+        self.draw_mic();
         self.is_stale = false;
     }
 
@@ -200,12 +204,20 @@ impl Dock {
         }
     }
 
+    fn draw_mic(&mut self) {
+        let Some(place) = self.layout.place(Tile::Mic) else { return };
+        match self.mic.render(place.span, self.step) {
+            Some(image) => self.draw(Tile::Mic, image),
+            None => self.canvas.clear_place(&self.grid, place), // the PC does not send it
+        }
+    }
+
     /// Puts a tile in its place, or in the air if it is being moved.
     fn draw(&mut self, tile: Tile, mut image: Image) {
         let Some(place) = self.layout.place(tile) else { return };
         // these have no animation of their own: a border says that they were touched
         let is_pressed = self.poked(tile).is_some_and(|steps| steps < PRESSED_STEPS);
-        if is_pressed && matches!(tile, Tile::Messages | Tile::Pc) {
+        if is_pressed && matches!(tile, Tile::Messages | Tile::Pc | Tile::Mic) {
             let (width, height) = (image.width as i32, image.height as i32);
             image.frame(0, 0, width, height, PRESSED_BORDER, WHITE);
         }

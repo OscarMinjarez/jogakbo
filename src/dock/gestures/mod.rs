@@ -216,6 +216,10 @@ impl Dock {
                 self.commands.push(Command::Open("tasks"));
                 self.poke(tile);
             }
+            Tile::Mic => {
+                self.commands.extend(self.mic.tap());
+                self.poke(tile);
+            }
             Tile::Volume if self.volume.grab(y) => self.commands.extend(self.volume.slide(x, now)),
             Tile::Volume => self.commands.extend(self.volume.tap(x, y, now)),
             Tile::Claude | Tile::Weather | Tile::Pet => self.poke(tile),
@@ -225,7 +229,11 @@ impl Dock {
     fn tile_at(&self, point: Point, now: f64) -> Option<Held> {
         self.layout.tiles().find_map(|(tile, place)| {
             let origin = place_rect(&self.grid, place);
-            let is_visible = tile != Tile::Volume || self.volume.is_visible();
+            let is_visible = match tile {
+                Tile::Volume => self.volume.is_visible(),
+                Tile::Mic => self.mic.is_visible(),
+                _ => true,
+            };
             let held = Held { tile, start: point, since: now, origin, action: Action::Wait };
             (is_visible && contains(&origin, point)).then_some(held)
         })

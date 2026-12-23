@@ -2,6 +2,7 @@
 pub mod claude;
 mod hearts;
 pub mod messages;
+mod mic;
 pub mod music;
 mod pc;
 mod pet;
@@ -9,6 +10,7 @@ mod volume;
 mod weather;
 
 pub use messages::Messages;
+pub use mic::Mic;
 pub use music::Music;
 pub use pc::Pc;
 pub use pet::Pet;

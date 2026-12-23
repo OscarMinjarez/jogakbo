@@ -17,7 +17,7 @@ use std::{env, thread};
 
 const RETRY: Duration = Duration::from_secs(15);
 const CHECK: Duration = Duration::from_secs(5);
-const KINDS: [&str; 4] = ["weather", "pc", "messages", "volumes"];
+const KINDS: [&str; 5] = ["weather", "pc", "messages", "volumes", "mic"];
 const SSH: &str = r"System32\OpenSSH\ssh.exe";
 const SSH_OPTIONS: [&str; 9] = [
     "-T",

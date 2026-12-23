@@ -1,5 +1,6 @@
 //! What is playing: the cover behind, bars that dance in front, title, artist and progress.
 mod buttons;
+mod lyrics;
 
 use super::{load_json, modified, seconds, LINE_HEIGHT};
 use crate::graphics::{
@@ -9,6 +10,7 @@ use crate::graphics::{
 use crate::input::Command;
 use crate::lang::tr;
 use crate::receive::base64;
+use lyrics::{Lyrics, Song};
 use serde_json::Value;
 use std::{path::Path, time::SystemTime};
 
@@ -28,6 +30,8 @@ const MARGIN: usize = 12;
 /// A button that was pressed stays lit this long.
 const PRESSED_SECONDS: f64 = 0.4;
 const TITLE_HEIGHT: usize = 32;
+/// In fat pixels; with less room, all of them are shorter.
+const HIGHEST_BAR: usize = 30;
 
 pub struct Track {
     pub playing: bool,
@@ -55,6 +59,7 @@ pub struct Artwork {
 pub struct Music {
     small: Font,
     medium: Font,
+    large: Font,
     stamp: Option<SystemTime>,
     /// When the data arrived.
     received: f64,
@@ -63,6 +68,7 @@ pub struct Music {
     song: Option<[String; 3]>,
     song_since: f64,
     has_buttons: bool,
+    lyrics: Lyrics,
     /// The last button that was pressed, and when.
     pressed: Option<(usize, f64)>,
 }
@@ -95,6 +101,15 @@ impl Track {
             app => app,
         };
         (text, color)
+    }
+
+    /// To look for its lyrics. What plays in a browser is not sent anywhere.
+    fn song(&self) -> Option<Song> {
+        if self.app == "Spotify" {
+            Song::new(&self.title, &self.artist, self.duration)
+        } else {
+            None
+        }
     }
 
     pub fn time_text(&self, position: f64) -> String {
@@ -131,6 +146,7 @@ impl Music {
         Music {
             small: font::small(),
             medium: font::medium(),
+            large: font::large(),
             stamp: None,
             received: 0.0,
             track: None,
@@ -138,8 +154,13 @@ impl Music {
             song: None,
             song_since: 0.0,
             has_buttons: true,
+            lyrics: Lyrics::default(),
             pressed: None,
         }
+    }
+
+    pub fn with_lyrics(is_enabled: bool) -> Music {
+        Music { lyrics: Lyrics::new(is_enabled), ..Music::new() }
     }
 
     /// For where nothing can be touched.
@@ -218,14 +239,24 @@ impl Music {
 
     pub fn render(&mut self, span: Span, step: i32, now: f64) -> Image {
         let position = self.position(now);
+        self.lyrics.follow(self.track.as_ref().and_then(Track::song), &self.small, now);
         if self.playing(span, now).is_none() {
             return self.render_silence(span);
         }
         let (Some(track), Some(artwork)) = (&self.track, &self.artwork) else { unreachable!() };
         let mut tile = Image::new(span.width(), span.height(), BACKGROUND);
-        // in a low tile, the buttons take the place of the bars
-        let art = if span.rows > 1 { draw_bars(track, artwork, step, 1) } else { artwork.background.clone() };
+        // in a low tile, the buttons take the place of the bars, and there is no room for lyrics
+        let lyrics = self.lyrics.lines().filter(|_| span.rows > 1);
+        let bars_top = if lyrics.is_some() { lyrics::HEIGHT / COVER_SCALE } else { 0 };
+        let art = if span.rows > 1 {
+            draw_bars(track, artwork, step, 1, bars_top)
+        } else {
+            artwork.background.clone()
+        };
         tile.paste(&art.upscale(COVER_SCALE), 0, 0);
+        if let Some(lines) = lyrics {
+            lyrics::draw(&mut tile, lines, position, [&self.large, &self.medium, &self.small]);
+        }
 
         let top = self.text_top(span);
         let width = tile.width - 2 * MARGIN;
@@ -278,12 +309,13 @@ fn draw_progress(tile: &mut Image, track: &Track, color: Pixel, position: f64, y
     }
 }
 
-/// The cover with the bars in front. Each column takes this many fat pixels.
-pub fn draw_bars(track: &Track, artwork: &Artwork, step: i32, column: usize) -> Image {
+/// The cover with the bars in front, below this row. Each column takes this many fat pixels.
+pub fn draw_bars(track: &Track, artwork: &Artwork, step: i32, column: usize, top: usize) -> Image {
     let mut image = artwork.background.clone();
     let bottom = artwork.bars_bottom;
+    let room = bottom.saturating_sub(top + 4).min(HIGHEST_BAR);
     for x in (0..image.width).filter(|x| x / column % 3 != 2) {
-        let height = (bar_height(x / column / 3, step, track.playing) * 2).min(bottom - 4) as i32;
+        let height = (bar_height(x / column / 3, step, track.playing) * room / 15) as i32;
         image.rect(x as i32, bottom as i32 - height, 1, height, artwork.bar_color);
     }
     image

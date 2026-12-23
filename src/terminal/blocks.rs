@@ -105,7 +105,8 @@ fn track_lines(
     const LETTERS_PER_SECOND: f64 = 3.0;
     let width = COVER_WIDTH / reduction;
     let scroll = ((now - artwork.since - 3.0) * LETTERS_PER_SECOND).max(0.0) as usize;
-    let mut lines = image_lines(&draw_bars(track, artwork, step, reduction), artwork.bars_bottom, reduction);
+    let mut lines =
+        image_lines(&draw_bars(track, artwork, step, reduction, 0), artwork.bars_bottom, reduction);
 
     let title = text_line(&track.title, width, WHITE, BACKGROUND, scroll);
     lines.push(format!("\x1b[1m{title}\x1b[22m"));

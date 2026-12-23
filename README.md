@@ -22,6 +22,7 @@ single program of about 1 MB, written in Rust, and it can be used in two ways:
 - **PC** (1 tile): CPU and memory in use.
 - **Volume** (2×1): a bar for the PC and another for the program that plays: Spotify, or the
   browser with YouTube or Netflix.
+- **Microphone** (1 tile): whether some program is listening to you and whether it is muted.
 - **Pet** (2×1): a cat that dances to the music, sleeps from 22 to 7 h and opens an umbrella
   when it rains.
 
@@ -85,13 +86,18 @@ For Claude, `jogakbo claude` shows what to add to `~/.claude/settings.json`; it 
 Windows comes with Git. The settings go in `%LOCALAPPDATA%\jogakbo\jogakbo.conf` on Windows and
 `~/.local/state/jogakbo/jogakbo.conf` on Linux; `scripts/jogakbo.conf` is an example.
 
+**Lyrics.** With `lyrics = yes` in `jogakbo.conf`, the lyrics of the songs of Spotify go over the
+cover, line by line, if the tile is at least two rows high. They come from
+[LRCLIB](https://lrclib.net), so the title, the artist and the length of each song are sent there;
+that is why they are off unless you turn them on. What plays in the browser is never sent.
+
 ## Touch it
 
 With a finger on a touch screen, or with the mouse in a terminal that shows images:
 
 | | |
 |---|---|
-| Tap | The cat, the weather and Claude react. Music: the buttons go to the previous song, pause or go to the next one, and the cover opens Spotify (or pauses the browser). Messages: opens WhatsApp or Discord. PC: opens the task manager. Volume: the percentage mutes |
+| Tap | The cat, the weather and Claude react. Music: the buttons go to the previous song, pause or go to the next one, and the cover opens Spotify (or pauses the browser). Messages: opens WhatsApp or Discord. PC: opens the task manager. Volume: the percentage mutes. Microphone: mutes it for every program, or opens it |
 | Slide on a volume bar | Changes the volume |
 | Drag a tile | Moves it; the ones in its way make room |
 | Hold it still for half a second | A border appears: drag a side or a corner to change its size. Touch outside to finish |

@@ -159,6 +159,8 @@ fn buttons_and_programs() {
         r#"{"apps":[{"app":"discord","count":1}],"last":{"app":"discord","from":"Ana","age":5}}"#,
     );
 
+    write(".mic", r#"{"muted":true,"in_use":true}"#);
+
     for (app, on_cover) in [("Spotify", Command::Open("spotify")), ("Browser", Command::Media("play"))] {
         write(
             ".music",
@@ -172,6 +174,7 @@ fn buttons_and_programs() {
         }
         assert_eq!(touch(&mut dock, 0.0, &[(60, 100)]), [on_cover]);
         assert_eq!(touch(&mut dock, 0.0, &[(1180, 500)]), [Command::Open("discord")]);
+        assert_eq!(touch(&mut dock, 0.0, &[(1000, 100)]), [Command::Microphone { muted: false }]);
     }
     std::fs::remove_dir_all(&run).unwrap();
 }

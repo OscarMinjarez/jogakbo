@@ -22,6 +22,7 @@ solo programa de alrededor de 1 MB, escrito en Rust, y se puede usar de dos mane
 - **PC** (1 cuadro): procesador y memoria en uso.
 - **Volumen** (2×1): una barra para la PC y otra para el programa que suena: Spotify, o el
   navegador con YouTube o Netflix.
+- **Micrófono** (1 cuadro): si algún programa te está oyendo y si está silenciado.
 - **Mascota** (2×1): un gato que baila con la música, duerme de 22 a 7 h y saca el paraguas
   si llueve.
 
@@ -85,13 +86,18 @@ Para Claude, `jogakbo claude` muestra qué agregar a `~/.claude/settings.json`; 
 Windows viene con Git. Los ajustes van en `%LOCALAPPDATA%\jogakbo\jogakbo.conf` en Windows y en
 `~/.local/state/jogakbo/jogakbo.conf` en Linux; `scripts/jogakbo.conf` es un ejemplo.
 
+**Letras.** Con `lyrics = yes` en `jogakbo.conf`, la letra de las canciones de Spotify sale sobre
+la portada, línea por línea, si el cuadro tiene al menos dos filas de alto. Viene de
+[LRCLIB](https://lrclib.net), así que se le envían el título, el artista y la duración de cada
+canción; por eso está apagado hasta que lo enciendas. Lo que suena en el navegador nunca se envía.
+
 ## Tocarlo
 
 Con el dedo en una pantalla táctil, o con el mouse en una terminal que muestre imágenes:
 
 | | |
 |---|---|
-| Un toque | El gato, el clima y Claude reaccionan. Música: los botones van a la canción anterior, pausan o pasan a la siguiente, y la portada abre Spotify (o pausa el navegador). Mensajes: abre WhatsApp o Discord. PC: abre el Administrador de tareas. Volumen: el porcentaje silencia |
+| Un toque | El gato, el clima y Claude reaccionan. Música: los botones van a la canción anterior, pausan o pasan a la siguiente, y la portada abre Spotify (o pausa el navegador). Mensajes: abre WhatsApp o Discord. PC: abre el Administrador de tareas. Volumen: el porcentaje silencia. Micrófono: lo silencia para todos los programas, o lo abre |
 | Deslizar en una barra de volumen | Cambia el volumen |
 | Arrastrar un cuadro | Lo mueve; los que estorban le hacen lugar |
 | Dejarlo presionado medio segundo sin mover | Sale un borde: arrastra un lado o una esquina para cambiar su tamaño. Toca fuera para terminar |

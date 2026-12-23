@@ -1,4 +1,6 @@
-//! The volume of the PC and that of the program that plays, as in the volume mixer of Windows.
+//! Sound: the volume of the PC and that of the program that plays, as in the volume mixer of Windows.
+use super::microphone::Microphones;
+use super::repeat::Repeat;
 use crate::input::Command;
 use serde_json::json;
 use std::collections::HashMap;
@@ -6,7 +8,7 @@ use std::path::Path;
 use std::ptr::null;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use windows::core::{Interface, Result, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, S_OK};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
@@ -16,8 +18,6 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 const CHECK: Duration = Duration::from_secs(1);
-/// The levels are sent when they change and, in any case, this often.
-const REPEAT: Duration = Duration::from_secs(10);
 
 /// Programs that play music or videos: file and name to show. YouTube and Netflix sound through
 /// the browser.
@@ -55,24 +55,21 @@ impl Mixer {
 
 fn work(commands: Receiver<Command>, mut output: impl FnMut(&str)) {
     let mut programs = Programs::default();
-    let mut sent = String::new();
-    let mut sent_at = Instant::now();
+    let mut microphones = Microphones::default();
+    let mut levels = Repeat::default();
     loop {
         let first = match commands.recv_timeout(CHECK) {
             Ok(command) => Some(command),
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => return,
         };
+        let commands: Vec<Command> = first.into_iter().chain(commands.try_iter()).collect();
+        microphones.update(&commands, &mut output);
         let Ok(mut channels) = programs.channels() else { continue };
-        for command in first.into_iter().chain(commands.try_iter()) {
-            obey(&command, &mut channels);
+        for command in &commands {
+            obey(command, &mut channels);
         }
-        let line = levels_line(&channels);
-        if line != sent || sent_at.elapsed() >= REPEAT {
-            output(&line);
-            sent = line;
-            sent_at = Instant::now();
-        }
+        levels.send(levels_line(&channels), &mut output);
     }
 }
 
@@ -97,7 +94,7 @@ fn obey(command: &Command, channels: &mut [Channel]) {
         Command::Media("next") => press_key(VK_MEDIA_NEXT_TRACK),
         Command::Media("previous") => press_key(VK_MEDIA_PREV_TRACK),
         Command::Media(_) => press_key(VK_MEDIA_PLAY_PAUSE),
-        Command::Open(_) => {} // it is not about sound
+        Command::Open(_) | Command::Microphone { .. } => {} // others take care of them
     }
 }
 

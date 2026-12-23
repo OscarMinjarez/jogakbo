@@ -4,9 +4,13 @@ mod claude;
 mod feeder;
 mod local;
 #[cfg(windows)]
+mod microphone;
+#[cfg(windows)]
 mod mixer;
 #[cfg(windows)]
 mod open;
+#[cfg(windows)]
+mod repeat;
 #[cfg(windows)]
 mod send;
 

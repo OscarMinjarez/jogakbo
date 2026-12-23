@@ -21,6 +21,10 @@ pub fn check(line: &[u8]) -> Option<(&'static str, Value)> {
     if let Some(volumes) = data.get("volumes") {
         return Some((".volumes", check_volumes(volumes)?));
     }
+    if let Some(mic) = data.get("mic") {
+        let state = json!({"muted": mic["muted"].as_bool()?, "in_use": mic["in_use"].as_bool()?});
+        return Some((".mic", state));
+    }
     Some((".music", check_music(&data)?))
 }
 
@@ -119,6 +123,7 @@ mod tests {
             r#"{"weather":{"temp":21,"text":"a"}}"#,
             r#"{"state":"playing","pos":"x"}"#,
             r#"{"messages":{}}"#,
+            r#"{"mic":{"muted":true}}"#,
             r#"{"messages":{"apps":3}}"#,
             r#"{"pc":{"cpu":101,"used":1,"total":2,"utc":0}}"#,
             r#"{"pc":{"cpu":1,"used":1,"total":0,"utc":0}}"#,

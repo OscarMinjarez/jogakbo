@@ -13,6 +13,10 @@ pub enum Command {
     Media(&'static str),
     /// One of the known programs.
     Open(&'static str),
+    /// Mutes the microphone, or opens it.
+    Microphone {
+        muted: bool,
+    },
 }
 
 impl Command {
@@ -24,6 +28,7 @@ impl Command {
             Command::Mute(name, muted) => json!({"volume": name, "mute": muted}),
             Command::Media(action) => json!({"media": action}),
             Command::Open(program) => json!({"open": program}),
+            Command::Microphone { muted } => json!({"mic": {"mute": muted}}),
         };
         format!("{data}\n")
     }
@@ -37,6 +42,9 @@ impl Command {
         }
         if let Some(program) = data["open"].as_str() {
             return PROGRAMS.into_iter().find(|known| *known == program).map(Command::Open);
+        }
+        if let Some(muted) = data["mic"]["mute"].as_bool() {
+            return Some(Command::Microphone { muted });
         }
         let name = data["volume"].as_str()?.to_string();
         if let Some(muted) = data["mute"].as_bool() {
@@ -58,6 +66,7 @@ mod tests {
             Command::Mute("PC".into(), true),
             Command::Media("next"),
             Command::Open("tasks"),
+            Command::Microphone { muted: true },
         ];
         for command in commands {
             assert_eq!(Command::from_line(&command.to_line()), Some(command));
@@ -72,6 +81,7 @@ mod tests {
             r#"{"volume":"PC","level":101}"#,
             r#"{"media":"x"}"#,
             r#"{"open":"calc.exe"}"#,
+            r#"{"mic":{"mute":1}}"#,
             r#"{"volume":3,"level":1}"#,
         ] {
             assert_eq!(Command::from_line(line), None, "{line}");

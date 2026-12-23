@@ -1,6 +1,6 @@
 //! New versions: they are published on GitHub. The dock looks once a day and only says that there
 //! is one; `jogakbo update` installs it.
-mod download;
+pub mod download;
 
 use crate::config::Config;
 use crate::lang::{fill, tr};
