@@ -3,6 +3,8 @@ mod command;
 mod parser;
 
 pub use command::Command;
+#[cfg(all(windows, test))]
+pub use command::PROGRAMS;
 pub use parser::Parser;
 
 #[derive(Clone, Copy, PartialEq, Debug)]

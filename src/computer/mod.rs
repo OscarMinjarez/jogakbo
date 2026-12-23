@@ -6,6 +6,8 @@ mod local;
 #[cfg(windows)]
 mod mixer;
 #[cfg(windows)]
+mod open;
+#[cfg(windows)]
 mod send;
 
 pub use claude::show_claude_hooks;
@@ -20,6 +22,15 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 pub const SYSTEM_CONFIG: &str = "/etc/jogakbo.conf";
+
+/// Does in this PC what was touched in the dock.
+#[cfg(windows)]
+fn obey(command: crate::input::Command, mixer: &mixer::Mixer) {
+    match command {
+        crate::input::Command::Open(program) => open::open(program),
+        command => mixer.ask(command),
+    }
+}
 
 /// Folder of the user for the data of the dock. claude-hook.sh looks for it too.
 pub fn user_dir() -> PathBuf {

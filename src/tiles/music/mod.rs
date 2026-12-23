@@ -1,9 +1,12 @@
 //! What is playing: the cover behind, bars that dance in front, title, artist and progress.
+mod buttons;
+
 use super::{load_json, modified, seconds, LINE_HEIGHT};
 use crate::graphics::{
     font, Font, Image, Pixel, Span, BACKGROUND, BORDER, CLEAR, EMPTY, GRAY, GREEN, ORANGE, TEXT, WHITE,
     YELLOW,
 };
+use crate::input::Command;
 use crate::lang::tr;
 use crate::receive::base64;
 use serde_json::Value;
@@ -22,6 +25,8 @@ const TEXT_AREA: usize = 114;
 /// The PC repeats what is playing: without news for this long, nothing is.
 const EXPIRE_SECONDS: f64 = 30.0;
 const MARGIN: usize = 12;
+/// A button that was pressed stays lit this long.
+const PRESSED_SECONDS: f64 = 0.4;
 const TITLE_HEIGHT: usize = 32;
 
 pub struct Track {
@@ -57,6 +62,9 @@ pub struct Music {
     artwork: Option<Artwork>,
     song: Option<[String; 3]>,
     song_since: f64,
+    has_buttons: bool,
+    /// The last button that was pressed, and when.
+    pressed: Option<(usize, f64)>,
 }
 
 impl Track {
@@ -129,7 +137,29 @@ impl Music {
             artwork: None,
             song: None,
             song_since: 0.0,
+            has_buttons: true,
+            pressed: None,
         }
+    }
+
+    /// For where nothing can be touched.
+    pub fn without_buttons() -> Music {
+        Music { has_buttons: false, ..Music::new() }
+    }
+
+    /// What to do when this point is touched: a button or, in the rest, opening Spotify; what
+    /// plays in the browser is paused, as when a video is touched.
+    pub fn tap(&mut self, span: Span, x: i32, y: i32, now: f64) -> Command {
+        let button = buttons::at(span, buttons::top(span, TEXT_AREA), x, y).filter(|_| self.track.is_some());
+        if let Some(button) = button {
+            self.pressed = Some((button, now));
+            return Command::Media(buttons::ACTIONS[button]);
+        }
+        if self.track.as_ref().is_some_and(|track| track.app == "Spotify") {
+            return Command::Open("spotify");
+        }
+        self.pressed = Some((buttons::PLAY, now));
+        Command::Media("play")
     }
 
     pub fn load(&mut self, run: &Path, now: f64) {
@@ -166,6 +196,7 @@ impl Music {
 
     /// What is playing, with its artwork ready to draw.
     pub fn playing(&mut self, span: Span, now: f64) -> Option<(&Track, &Artwork)> {
+        let text_top = self.text_top(span);
         let track = self.track.as_ref()?;
         if self.artwork.as_ref().is_none_or(|artwork| artwork.span != span) {
             let song = [&track.title, &track.artist, &track.app].map(String::clone);
@@ -173,9 +204,16 @@ impl Music {
                 self.song = Some(song);
                 self.song_since = now;
             }
-            self.artwork = Some(make_artwork(track, span, &self.small, &self.medium, self.song_since));
+            self.artwork =
+                Some(make_artwork(track, span, text_top, &self.small, &self.medium, self.song_since));
         }
         self.track.as_ref().zip(self.artwork.as_ref())
+    }
+
+    /// Where the title starts.
+    fn text_top(&self, span: Span) -> usize {
+        let buttons = if self.has_buttons && span.rows > 1 { buttons::AREA } else { 0 };
+        span.height() - TEXT_AREA - buttons
     }
 
     pub fn render(&mut self, span: Span, step: i32, now: f64) -> Image {
@@ -185,9 +223,11 @@ impl Music {
         }
         let (Some(track), Some(artwork)) = (&self.track, &self.artwork) else { unreachable!() };
         let mut tile = Image::new(span.width(), span.height(), BACKGROUND);
-        tile.paste(&draw_bars(track, artwork, step, 1).upscale(COVER_SCALE), 0, 0);
+        // in a low tile, the buttons take the place of the bars
+        let art = if span.rows > 1 { draw_bars(track, artwork, step, 1) } else { artwork.background.clone() };
+        tile.paste(&art.upscale(COVER_SCALE), 0, 0);
 
-        let top = tile.height - TEXT_AREA;
+        let top = self.text_top(span);
         let width = tile.width - 2 * MARGIN;
         let elapsed = now - artwork.since;
         tile.paste(&scrolled(&artwork.title, width, elapsed), MARGIN, top + 8);
@@ -201,6 +241,10 @@ impl Music {
         if time.width + source.width < width || span == SPAN {
             tile.paste(&source, MARGIN + width - source.width.min(width), top + 84);
         }
+        let is_lit = |&(_, since): &(usize, f64)| (0.0..PRESSED_SECONDS).contains(&(now - since));
+        let pressed = self.pressed.filter(is_lit).map(|(button, _)| button);
+        let buttons_top = buttons::top(span, TEXT_AREA);
+        buttons::draw(&mut tile, buttons_top, track.playing, artwork.bar_color, pressed);
         tile
     }
 
@@ -234,19 +278,13 @@ fn draw_progress(tile: &mut Image, track: &Track, color: Pixel, position: f64, y
     }
 }
 
-/// The cover with the bars in front, or the pause sign. Each column takes this many fat pixels.
+/// The cover with the bars in front. Each column takes this many fat pixels.
 pub fn draw_bars(track: &Track, artwork: &Artwork, step: i32, column: usize) -> Image {
     let mut image = artwork.background.clone();
     let bottom = artwork.bars_bottom;
     for x in (0..image.width).filter(|x| x / column % 3 != 2) {
         let height = (bar_height(x / column / 3, step, track.playing) * 2).min(bottom - 4) as i32;
         image.rect(x as i32, bottom as i32 - height, 1, height, artwork.bar_color);
-    }
-    if !track.playing {
-        let height = 14.min(bottom as i32 - 4);
-        let (x, y) = (image.width as i32 / 2 - 5, (bottom as i32 - height) / 2 + 2);
-        image.rect(x, y, 3, height, WHITE);
-        image.rect(x + 7, y, 3, height, WHITE);
     }
     image
 }
@@ -288,9 +326,16 @@ fn scrolled(text: &Image, width: usize, elapsed: f64) -> Image {
     image
 }
 
-fn make_artwork(track: &Track, span: Span, small: &Font, medium: &Font, since: f64) -> Artwork {
+fn make_artwork(
+    track: &Track,
+    span: Span,
+    text_top: usize,
+    small: &Font,
+    medium: &Font,
+    since: f64,
+) -> Artwork {
     let (width, height) = (span.width().div_ceil(COVER_SCALE), span.height().div_ceil(COVER_SCALE));
-    let bars_bottom = (span.height() - TEXT_AREA) / COVER_SCALE;
+    let bars_bottom = text_top / COVER_SCALE;
     let mut background = match &track.cover {
         Some(cover) => fill(cover, width, height),
         None => Image::new(width, height, BACKGROUND),

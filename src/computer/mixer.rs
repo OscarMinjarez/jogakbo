@@ -97,6 +97,7 @@ fn obey(command: &Command, channels: &mut [Channel]) {
         Command::Media("next") => press_key(VK_MEDIA_NEXT_TRACK),
         Command::Media("previous") => press_key(VK_MEDIA_PREV_TRACK),
         Command::Media(_) => press_key(VK_MEDIA_PLAY_PAUSE),
+        Command::Open(_) => {} // it is not about sound
     }
 }
 

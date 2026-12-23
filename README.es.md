@@ -91,14 +91,14 @@ Con el dedo en una pantalla táctil, o con el mouse en una terminal que muestre 
 
 | | |
 |---|---|
-| Un toque | El gato, el clima y Claude reaccionan. Música: anterior, pausa o siguiente, según el tercio del cuadro. Volumen: el porcentaje silencia |
+| Un toque | El gato, el clima y Claude reaccionan. Música: los botones van a la canción anterior, pausan o pasan a la siguiente, y la portada abre Spotify (o pausa el navegador). Mensajes: abre WhatsApp o Discord. PC: abre el Administrador de tareas. Volumen: el porcentaje silencia |
 | Deslizar en una barra de volumen | Cambia el volumen |
 | Arrastrar un cuadro | Lo mueve; los que estorban le hacen lugar |
 | Dejarlo presionado medio segundo sin mover | Sale un borde: arrastra un lado o una esquina para cambiar su tamaño. Toca fuera para terminar |
 
 Teclas en la terminal: flechas o `+` y `-` para el volumen, `m` silencia, espacio pausa, `n` y `b`
-cambian de canción. Los lugares y tamaños se guardan en `jogakbo.conf`. La música y el volumen
-solo se controlan en una PC con Windows.
+cambian de canción. Los lugares y tamaños se guardan en `jogakbo.conf`. La música, el volumen
+y abrir programas solo funcionan con una PC con Windows.
 
 ## Instalar en otro aparato
 

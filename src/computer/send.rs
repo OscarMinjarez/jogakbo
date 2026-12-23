@@ -148,7 +148,7 @@ impl Sending {
         let mixer = self.mixer.clone();
         for_each_line(ssh.stdout.take()?, move |line| {
             if let Some(command) = crate::input::Command::from_line(&line) {
-                mixer.ask(command);
+                super::obey(command, &mixer);
             }
             true
         });

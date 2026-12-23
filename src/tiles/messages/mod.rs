@@ -77,6 +77,11 @@ impl Messages {
         self.data = load_json(&path).and_then(|json| Data::from_json(&json, &self.font));
     }
 
+    /// The one of the latest message.
+    pub fn app(&self) -> Option<&'static App> {
+        Some(self.data.as_ref()?.last.as_ref()?.app)
+    }
+
     pub fn render(&self, span: Span, step: i32, now: f64) -> Image {
         let elapsed = (now - self.received).max(0.0);
         match self.data.as_ref().filter(|_| elapsed < EXPIRE_SECONDS) {

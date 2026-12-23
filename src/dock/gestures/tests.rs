@@ -32,7 +32,8 @@ fn touch(dock: &mut Dock, wait: f64, points: &[Point]) -> Vec<Command> {
 fn taps() {
     let mut dock = dock();
     assert_eq!(touch(&mut dock, 0.1, &[(190, 200)]), [Command::Media("play")]);
-    assert_eq!(touch(&mut dock, 0.1, &[(350, 200), (352, 205)]), [Command::Media("next")]);
+    assert_eq!(touch(&mut dock, 0.1, &[(1180, 700), (1182, 705)]), [Command::Open("tasks")]);
+    assert_eq!(touch(&mut dock, 0.1, &[(1180, 500)]), []); // there are no messages
     assert_eq!(touch(&mut dock, 0.1, &[(600, 600)]), []); // nothing there
     assert_eq!(dock.poked(Tile::Pet), None);
     touch(&mut dock, 0.1, &[(500, 100)]);
@@ -144,4 +145,33 @@ fn the_notice_of_a_new_version() {
         let above = &dock.image().pixels[..width * dock.grid.margin_y];
         assert!(above.contains(&crate::graphics::ORANGE), "{width}x{height}");
     }
+}
+
+/// With data in a folder of its own.
+#[test]
+fn buttons_and_programs() {
+    let run = std::env::temp_dir().join(format!("jogakbo-buttons-{}", std::process::id()));
+    std::fs::create_dir_all(&run).unwrap();
+    let now = crate::tiles::seconds(std::time::SystemTime::now());
+    let write = |name: &str, text: &str| std::fs::write(run.join(name), text).unwrap();
+    write(
+        ".messages",
+        r#"{"apps":[{"app":"discord","count":1}],"last":{"app":"discord","from":"Ana","age":5}}"#,
+    );
+
+    for (app, on_cover) in [("Spotify", Command::Open("spotify")), ("Browser", Command::Media("play"))] {
+        write(
+            ".music",
+            &format!(r#"{{"state":"playing","app":"{app}","title":"a","artist":"b","pos":1,"dur":9}}"#),
+        );
+        let mut dock = Dock::new(&run, 1280, 800, None, &Config::default());
+        dock.paint(now).unwrap();
+        // the row of buttons is at the bottom of the tile, which ends at 394
+        for (x, action) in [(60, "previous"), (190, "play"), (320, "next")] {
+            assert_eq!(touch(&mut dock, 0.0, &[(x, 360)]), [Command::Media(action)]);
+        }
+        assert_eq!(touch(&mut dock, 0.0, &[(60, 100)]), [on_cover]);
+        assert_eq!(touch(&mut dock, 0.0, &[(1180, 500)]), [Command::Open("discord")]);
+    }
+    std::fs::remove_dir_all(&run).unwrap();
 }

@@ -201,17 +201,24 @@ impl Dock {
     fn tap(&mut self, tile: Tile, (x, y): Point, now: f64) {
         match tile {
             Tile::Music => {
-                let width = self.layout.place(tile).map_or(1, |place| place.span.width()) as i32;
-                self.commands.push(Command::Media(match x * 3 / width {
-                    0 => "previous",
-                    1 => "play",
-                    _ => "next",
-                }));
+                let Some(place) = self.layout.place(tile) else { return };
+                let command = self.music.tap(place.span, x, y, now);
+                self.commands.push(command);
+                self.is_stale = true;
+            }
+            Tile::Messages => {
+                if let Some(app) = self.messages.app() {
+                    self.commands.push(Command::Open(app.key));
+                    self.poke(tile);
+                }
+            }
+            Tile::Pc => {
+                self.commands.push(Command::Open("tasks"));
+                self.poke(tile);
             }
             Tile::Volume if self.volume.grab(y) => self.commands.extend(self.volume.slide(x, now)),
             Tile::Volume => self.commands.extend(self.volume.tap(x, y, now)),
             Tile::Claude | Tile::Weather | Tile::Pet => self.poke(tile),
-            Tile::Messages | Tile::Pc => {}
         }
     }
 

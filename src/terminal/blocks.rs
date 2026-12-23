@@ -28,7 +28,7 @@ pub struct BlockView {
 
 impl BlockView {
     pub fn new() -> BlockView {
-        BlockView { music: Music::new(), shown: vec![], state: None, claude_step: 0, step: 0 }
+        BlockView { music: Music::without_buttons(), shown: vec![], state: None, claude_step: 0, step: 0 }
     }
 
     /// Everything will be written again.

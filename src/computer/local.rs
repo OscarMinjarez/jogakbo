@@ -55,7 +55,7 @@ impl Local {
 
     fn obey(&mut self, command: Command) {
         #[cfg(windows)]
-        self.windows.mixer.ask(command);
+        super::obey(command, &self.windows.mixer);
         #[cfg(not(windows))]
         drop(command); // there is nobody to obey yet
     }

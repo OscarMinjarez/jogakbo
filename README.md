@@ -91,14 +91,14 @@ With a finger on a touch screen, or with the mouse in a terminal that shows imag
 
 | | |
 |---|---|
-| Tap | The cat, the weather and Claude react. Music: previous, pause or next, by thirds of the tile. Volume: the percentage mutes |
+| Tap | The cat, the weather and Claude react. Music: the buttons go to the previous song, pause or go to the next one, and the cover opens Spotify (or pauses the browser). Messages: opens WhatsApp or Discord. PC: opens the task manager. Volume: the percentage mutes |
 | Slide on a volume bar | Changes the volume |
 | Drag a tile | Moves it; the ones in its way make room |
 | Hold it still for half a second | A border appears: drag a side or a corner to change its size. Touch outside to finish |
 
 Keys in the terminal: arrows or `+` and `-` for the volume, `m` mutes, space pauses, `n` and `b`
-change the song. Places and sizes are saved in `jogakbo.conf`. Music and volume are only
-controlled on a Windows PC.
+change the song. Places and sizes are saved in `jogakbo.conf`. Music, volume and
+opening programs only work with a Windows PC.
 
 ## Install on another device
 

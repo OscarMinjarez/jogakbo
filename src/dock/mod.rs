@@ -13,7 +13,7 @@ pub use simulate::print_layout;
 pub use simulate::{simulate, states};
 
 use crate::config::Config;
-use crate::graphics::{font, Font, Grid, Image, BLACK, MARGIN, ORANGE};
+use crate::graphics::{font, Font, Grid, Image, BLACK, MARGIN, ORANGE, WHITE};
 use crate::input::Command;
 use crate::tiles::{claude, Messages, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
 use canvas::Canvas;
@@ -24,6 +24,9 @@ use std::path::{Path, PathBuf};
 
 /// Every this many steps, everything is sent again.
 const REFRESH_STEPS: i32 = 100;
+/// How long, and how thick, the border of a tile that was touched is.
+const PRESSED_STEPS: i32 = 3;
+const PRESSED_BORDER: i32 = 4;
 const LAST_STEP: i32 = 1_000_000_000;
 
 pub struct Dock {
@@ -198,8 +201,14 @@ impl Dock {
     }
 
     /// Puts a tile in its place, or in the air if it is being moved.
-    fn draw(&mut self, tile: Tile, image: Image) {
+    fn draw(&mut self, tile: Tile, mut image: Image) {
         let Some(place) = self.layout.place(tile) else { return };
+        // these have no animation of their own: a border says that they were touched
+        let is_pressed = self.poked(tile).is_some_and(|steps| steps < PRESSED_STEPS);
+        if is_pressed && matches!(tile, Tile::Messages | Tile::Pc) {
+            let (width, height) = (image.width as i32, image.height as i32);
+            image.frame(0, 0, width, height, PRESSED_BORDER, WHITE);
+        }
         if let Some(image) = self.gestures.draw_carried(tile, image) {
             let (x, y) = position(&self.grid, place.cell);
             self.canvas.paste(&image, x, y);
