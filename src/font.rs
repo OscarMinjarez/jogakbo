@@ -30,7 +30,7 @@ impl Font {
         } else {
             (start, num, size, h, w) = (4, if d[2] & 1 != 0 { 512 } else { 256 }, d[3] as usize, d[3] as usize, 8);
             let (mut n, mut simple) = (0, true);
-            for u in d[start + num * size..].chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])) {
+            for u in d[start + num * size..].as_chunks().0.iter().map(|&b| u16::from_le_bytes(b)) {
                 match u {
                     0xffff => { n += 1; simple = true; if n == num { break; } }
                     0xfffe => simple = false,

@@ -1,10 +1,10 @@
 #!/sbin/openrc-run
 description="Tile dock on the screen"
-command=/opt/dock/dock
+command=/opt/jogakbo/jogakbo
 command_args=service
 supervisor=supervise-daemon
 respawn_delay=3
-error_log=/var/log/dock.log
+error_log=/var/log/jogakbo.log
 
 depend() { after bootmisc localmount modules; }
-start_pre() { checkpath -d -m 0775 -o root:dock /run/dock; }
+start_pre() { checkpath -d -m 0775 -o root:jogakbo /run/jogakbo; }

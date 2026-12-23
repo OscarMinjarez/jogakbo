@@ -1,10 +1,14 @@
-# 모든 리눅스 기기 화면을 위한 타일 도크
+# Jogakbo(조각보): 터미널을 위한 타일 도크
 
 [English](README.md) · [Español](README.es.md) · [한국어](README.ko.md)
 
-리눅스가 설치된 태블릿, 휴대폰, 라즈베리 파이, 오래된 노트북을 PC의 상태를 보여 주는
-탁상용 도크로 만들어 줍니다. Rust로 작성된 약 1MB짜리 실행 파일 하나가 화면에 직접
-그리므로 데스크톱 환경이나 다른 프로그램이 필요 없습니다.
+PC에서 일어나는 일을 한눈에 보여 줍니다. 이름은 조각보에서 따왔습니다.
+Rust로 만든 약 1MB짜리 프로그램 하나이며, 두 가지 방법으로 쓸 수 있습니다.
+
+- **터미널에서**: 같은 PC에서 실행합니다. 보조 모니터로 쓰는 태블릿 같은 다른 화면에서 보려면
+  창을 그 화면으로 옮겨 전체 화면으로 만드세요.
+- **다른 리눅스 기기의 전체 화면에서**: 태블릿, 휴대폰, 라즈베리 파이, 오래된 노트북 등.
+  데스크톱 없이 화면에 직접 그립니다.
 
 ![1280×800 화면의 도크](docs/dock-ko.png)
 
@@ -29,54 +33,69 @@
 | | |
 |---|---|
 | 프로세서 | 64비트 ARM, 32비트 ARMv7, 64비트 PC |
-| 시스템 | `/dev/fb0`이 있는 리눅스, systemd 또는 OpenRC |
+| 터미널에서 | Windows: 모두 지원. 리눅스: 열리지만 아직 Claude만 작동. macOS: 시험하지 않음 |
+| 전체 화면에서 | `/dev/fb0`이 있는 리눅스, systemd 또는 OpenRC |
 | 화면 | 모든 크기와 회전, 16·24·32비트. 음악 타일은 380×410 필요 |
 | 언어 | 영어, 스페인어, 한국어 |
 | 데이터를 보내는 PC | Claude: Windows와 리눅스. 나머지: Windows만 |
 
 Huawei MediaPad T3 8에서 사용 중입니다. 0.2 버전은 Debian 13과 Alpine 3.22 가상 머신에서
-시험했고, 0.3 패키지는 컨테이너에서 설치와 제거만 시험했습니다. 리눅스에서 보내는 기능은
+시험했고, 0.4 패키지는 컨테이너에서 설치와 제거만 시험했습니다. 리눅스에서 보내는 기능은
 시험하지 않았습니다. 안드로이드에서는 동작하지 않으며, [postmarketOS](https://postmarketos.org)
 같은 리눅스가 설치되어 있어야 합니다.
 
-## 기기에 설치하기
+## 터미널에서 사용하기
+
+```
+jogakbo          # q로 종료
+```
+
+Windows에서는 도크가 열려 있는 동안 음악, 날씨, 메시지, 사용량을 직접 읽습니다. Windows Terminal
+1.22 이상처럼 sixel을 지원하는 터미널이 필요합니다. 130×44이면 모든 타일이 보이고, 더 작은 창에서는
+들어가는 타일만 보입니다. 다른 터미널에서는 음악과 Claude만 색 블록으로 표시됩니다.
+
+Claude 타일을 쓰려면 `scripts/hooks.example.json`을 경로에 맞게 고쳐 `~/.claude/settings.json`에
+추가하세요. 설정 파일은 Windows에서는 `%LOCALAPPDATA%\jogakbo\jogakbo.conf`, 리눅스에서는
+`~/.local/state/jogakbo/jogakbo.conf`이며, `scripts/jogakbo.conf`가 예시입니다.
+
+## 다른 기기에 설치하기
 
 `dist/`의 패키지를 사용합니다(“빌드” 참고).
 
 ```
-sudo apt install ./dock-tiles_0.3.0_arm64.deb && sudo sh /opt/dock/configure.sh USER   # Debian, Ubuntu, Raspberry Pi OS
-tar xzf dock-0.3.0.tar.gz && sudo sh dock-0.3.0/install-local.sh USER                  # 그 밖의 배포판
+sudo apt install ./jogakbo_0.4.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USER   # Debian, Ubuntu, Raspberry Pi OS
+tar xzf jogakbo-0.4.0.tar.gz && sudo sh jogakbo-0.4.0/install-local.sh USER                  # 그 밖의 배포판
 ```
 
-`USER`는 PC가 SSH로 접속할 사용자이며 `dock` 그룹에 추가됩니다. 데스크톱 환경이 실행 중이면
+`USER`는 PC가 SSH로 접속할 사용자이며 `jogakbo` 그룹에 추가됩니다. 데스크톱 환경이 실행 중이면
 도크는 설치만 되고 시작되지 않습니다.
 
-크기, 회전, 타일 위치는 자동으로 정해집니다. `/etc/dock.conf`에서 바꿀 수 있습니다.
-제거: `sudo apt remove dock-tiles` 또는 `install-local.sh --remove`.
+크기, 회전, 타일 위치는 자동으로 정해집니다. `/etc/jogakbo.conf`에서 바꿀 수 있습니다.
+제거: `sudo apt remove jogakbo` 또는 `install-local.sh --remove`.
 
 | | |
 |---|---|
-| `dock` | 터미널에서 보기(예: `ssh -t user@ip dock`), `q`로 종료 |
-| `dock info` | 감지된 화면과 각 타일의 위치 |
-| `dock simulate 1920x1080 output.png` | 다른 화면에서의 모습을 이미지로 저장 |
+| `jogakbo` | 터미널에서 보기(예: `ssh -t user@ip jogakbo`), `q`로 종료 |
+| `jogakbo info` | 감지된 화면과 각 타일의 위치 |
+| `jogakbo simulate 1920x1080 output.png` | 다른 화면에서의 모습을 이미지로 저장 |
 
 sixel을 지원하는 터미널(Windows Terminal 1.22 이상)에서는 창이 충분히 크면 화면과 **똑같은
 모습**이 보입니다(1280×800은 128×42 필요). 그렇지 않으면 색 블록으로 된 버전이 나옵니다.
 
 ### 언어
 
-`/etc/dock.conf`에서 `language = en`, `es`, `ko` 중 하나로 설정하고 `dock` 서비스를 다시
+`/etc/jogakbo.conf`에서 `language = en`, `es`, `ko` 중 하나로 설정하고 `jogakbo` 서비스를 다시
 시작하세요. `auto`는 시스템 언어를 따르며, 없으면 영어입니다. 날씨, 곡 제목, 이름은 PC의
 언어로 들어오고, 날씨는 도크의 언어와 다르면 번역됩니다. 언어를 추가하려면 `src/lang.rs`를
 참고하세요.
 
-## PC에서 데이터 보내기
+## PC에서 기기로 데이터 보내기
 
 비밀번호 없이 키로 SSH 접속이 되어야 합니다.
 
-1. `dock/tablet.example.txt`를 `dock/tablet.txt`로 복사하고 `user@ip`를 적습니다.
-2. Claude: `dock/hooks.example.json`의 내용을 경로를 고쳐 `~/.claude/settings.json`에 추가합니다.
-3. 나머지(Windows): `powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File dock\sender.ps1`.
+1. `scripts/tablet.example.txt`를 `scripts/tablet.txt`로 복사하고 `user@ip`를 적습니다.
+2. Claude: `scripts/hooks.example.json`의 내용을 경로를 고쳐 `~/.claude/settings.json`에 추가합니다.
+3. 나머지(Windows): `powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File scripts\sender.ps1`.
    날씨는 작업 표시줄에 위젯 버튼이 보여야 하고, 메시지는 앱이 Windows 알림을 띄워야 합니다.
    `-Messages whatsapp`은 앱을 제한하고(`''`는 끄기), `-NoNames`는 보낸 사람을 전송하지 않습니다.
 
@@ -89,9 +108,10 @@ sixel을 지원하는 터미널(Windows Terminal 1.22 이상)에서는 창이 �
 
 ```
 sh build.sh             # 프로세서별 실행 파일, bin/
+sh build.sh x86_64-pc-windows-gnu   # bin/jogakbo.exe
 sh package.sh           # .tar.gz와 .deb, dist/
 cargo test
-bash dock/install.sh    # PC에서 tablet.txt의 기기에 root로 접속해 설치
+bash scripts/install.sh    # PC에서 tablet.txt의 기기에 root로 접속해 설치
 ```
 
 글꼴: 라틴 문자는 Terminus Font, 한글은 GNU Unifont이며 둘 다 SIL Open Font License입니다

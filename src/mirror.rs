@@ -1,14 +1,22 @@
-//! The dock in a terminal, for example over SSH. Does not touch the screen.
-use crate::{lang::tr, tiles::*, draw::*, screen::Grid, PUB, RUN};
-use std::{collections::HashMap, fs::{self, File}, io::{Read, Write}, os::unix::fs::{FileExt, MetadataExt}, path::Path, time::{Duration, Instant, SystemTime}};
+//! The dock in a terminal: the one of this computer, or a copy of the screen of a device.
+use crate::{lang::tr, local::{self, Local}, tiles::*, draw::*, screen::Grid, sys::*};
+use std::{collections::HashMap, time::{Duration, Instant, SystemTime}};
 use unicode_width::UnicodeWidthChar;
 
-/// Copies the real screen image using sixel (true pixels).
+/// Where the image comes from.
+pub trait Source {
+    /// Size of the canvas for a terminal of these cells and cell size; None if there is none.
+    fn grid(&mut self, size: (usize, usize), cell: (usize, usize)) -> Option<Grid>;
+    /// The canvas, and whether it is a new one. None if the dock is off.
+    fn load(&mut self) -> Option<(Vec<Px>, bool)>;
+}
+
+/// Shows a canvas using sixel (true pixels).
 ///
 /// The terminal is split into blocks that start on whole cells and only the ones
 /// that change are sent. A gap is left at the top so the fat pixels of the music
 /// tile (6 px) line up with the sixel bands, which are also 6 px tall.
-struct Mirror { m: Grid, cw: usize, ch: usize, bh: usize, lift: usize, height: usize, xs: Vec<(usize, usize)>, file: Option<(File, u64)>, before: Vec<Px>, level: HashMap<(usize, usize), u32> }
+struct Mirror { m: Grid, cw: usize, ch: usize, bh: usize, lift: usize, height: usize, xs: Vec<(usize, usize)>, before: Vec<Px>, level: HashMap<(usize, usize), u32> }
 
 impl Mirror {
     fn new(m: Grid, cw: usize, ch: usize) -> Mirror {
@@ -16,18 +24,10 @@ impl Mirror {
         let lift = (6 - m.my % 6) % 6;
         let mut xs: Vec<usize> = (0..m.cols.max(1)).map(|c| if c == 0 { 0 } else { (m.cell((c, 0)).0 - GAP / 2) / cw * cw }).collect();
         xs.dedup(); xs.push(m.w);
-        Mirror { m, cw, ch, bh, lift, height: m.h + lift, xs: xs.windows(2).map(|p| (p[0], p[1])).collect(), file: None, before: vec![], level: HashMap::new() }
+        Mirror { m, cw, ch, bh, lift, height: m.h + lift, xs: xs.windows(2).map(|p| (p[0], p[1])).collect(), before: vec![], level: HashMap::new() }
     }
     fn fits(&self, col: usize, lines_n: usize) -> bool { col * self.cw >= self.m.w && lines_n.saturating_sub(1) * self.ch >= self.height }
     fn reset(&mut self) { self.before.clear(); self.level.clear(); }
-    /// Follows the service across restarts. None if the dock is off.
-    fn load(&mut self) -> Option<Vec<Px>> {
-        let path = format!("{PUB}/canvas"); let st = fs::metadata(&path).ok()?;
-        if st.len() != (self.m.w * self.m.h * 4) as u64 { return None; }
-        if self.file.as_ref().map(|a| a.1) != Some(st.ino()) { self.file = Some((File::open(&path).ok()?, st.ino())); self.reset(); }
-        let mut b = vec![0; st.len() as usize]; self.file.as_ref()?.0.read_exact_at(&mut b, 0).ok()?;
-        Some(b.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect())
-    }
     /// Pixels x0..x1 of a row, counting the top gap; None if it is padding.
     fn row<'a>(&self, l: &'a [Px], y: usize, x0: usize, x1: usize) -> Option<&'a [Px]> {
         let y = y.checked_sub(self.lift).filter(|&y| y < self.m.h)?; Some(&l[y * self.m.w + x0..y * self.m.w + x1])
@@ -92,35 +92,6 @@ impl Mirror {
         }
         self.before = l; s
     }
-}
-
-/// Terminal without echo or line buffering; dropping it restores its state.
-struct Terminal(libc::termios);
-impl Terminal {
-    fn open() -> Result<Terminal, String> {
-        unsafe {
-            let mut t: libc::termios = std::mem::zeroed();
-            if libc::isatty(1) == 0 || libc::tcgetattr(0, &mut t) != 0 { return Err(tr("Use ssh -t to open the dock in a terminal").into()); }
-            let r = Terminal(t); t.c_lflag &= !(libc::ICANON | libc::ECHO | libc::ISIG); t.c_cc[libc::VMIN] = 1; t.c_cc[libc::VTIME] = 0;
-            libc::tcsetattr(0, libc::TCSADRAIN, &t);
-            write_out("\x1b[?1049h\x1b[?25l\x1b]0;Dock\x07"); Ok(r)
-        }
-    }
-}
-impl Drop for Terminal {
-    fn drop(&mut self) { write_out("\x1b[0m\x1b[?25h\x1b[?1049l"); unsafe { libc::tcsetattr(0, libc::TCSADRAIN, &self.0); } }
-}
-/// False if the terminal is gone.
-fn write_out(t: &str) -> bool { let mut o = std::io::stdout().lock(); o.write_all(t.as_bytes()).and_then(|_| o.flush()).is_ok() }
-fn term_size() -> (usize, usize) {
-    let mut v: libc::winsize = unsafe { std::mem::zeroed() }; unsafe { libc::ioctl(1, libc::TIOCGWINSZ, &mut v); }
-    if v.ws_col == 0 || v.ws_row == 0 { (80, 24) } else { (v.ws_col as usize, v.ws_row as usize) }
-}
-/// Keys pressed before the timeout; None if the input was closed.
-fn keys(ms: u64) -> Option<Vec<u8>> {
-    let mut p = libc::pollfd { fd: 0, events: libc::POLLIN, revents: 0 };
-    if unsafe { libc::poll(&mut p, 1, ms as i32) } <= 0 { return Some(vec![]); }
-    let mut b = [0; 256]; let n = std::io::stdin().read(&mut b).ok().filter(|&n| n > 0)?; Some(b[..n].to_vec())
 }
 
 /// (width, height) of a cell in pixels if the terminal supports sixel.
@@ -189,25 +160,54 @@ fn view_claude(st: usize, n: usize, f: i32, e: usize) -> Vec<String> {
     v.push(line(&center(&t, CW / e), CW / e, c, GROUND, 0)); v
 }
 
-fn grid() -> Option<Grid> {
-    let t = fs::read_to_string(format!("{PUB}/size")).ok()?; let (w, h) = t.trim().split_once(' ')?;
-    Some(Grid::new(w.parse().ok()?, h.parse().ok()?))
+/// The canvas that the service of this device leaves in a file.
+#[cfg(target_os = "linux")]
+struct Service { m: Option<Grid>, file: Option<(std::fs::File, u64)> }
+#[cfg(target_os = "linux")]
+impl Service {
+    fn open() -> Option<Box<dyn Source>> { std::path::Path::new(crate::PUB).join("size").exists().then(|| Box::new(Service { m: None, file: None }) as _) }
 }
+#[cfg(target_os = "linux")]
+impl Source for Service {
+    fn grid(&mut self, _: (usize, usize), _: (usize, usize)) -> Option<Grid> {
+        let t = std::fs::read_to_string(format!("{}/size", crate::PUB)).ok()?; let (w, h) = t.trim().split_once(' ')?;
+        self.m = Some(Grid::new(w.parse().ok()?, h.parse().ok()?)); self.m
+    }
+    /// Follows the service across restarts.
+    fn load(&mut self) -> Option<(Vec<Px>, bool)> {
+        use std::os::unix::fs::{FileExt, MetadataExt};
+        let path = format!("{}/canvas", crate::PUB); let (st, m) = (std::fs::metadata(&path).ok()?, self.m?);
+        if st.len() != (m.w * m.h * 4) as u64 { return None; }
+        let fresh = self.file.as_ref().map(|a| a.1) != Some(st.ino());
+        if fresh { self.file = Some((std::fs::File::open(&path).ok()?, st.ino())); }
+        let mut b = vec![0; st.len() as usize]; self.file.as_ref()?.0.read_exact_at(&mut b, 0).ok()?;
+        Some((b.as_chunks().0.iter().map(|&c| u32::from_le_bytes(c)).collect(), fresh))
+    }
+}
+#[cfg(not(target_os = "linux"))]
+struct Service;
+#[cfg(not(target_os = "linux"))]
+impl Service { fn open() -> Option<Box<dyn Source>> { None } }
 
-/// An exact copy of the screen if the terminal supports images and is big enough; otherwise a version with colored blocks.
-pub fn view(blocks_only: bool) -> Result<(), String> {
+/// True pixels if the terminal supports images and is big enough; otherwise a version with colored blocks.
+/// Shows the dock of the service if there is one, unless the one of this computer is asked for.
+pub fn view(blocks_only: bool, own: bool) -> Result<(), String> {
     let _t = Terminal::open()?;
+    let mut source = match Service::open().filter(|_| !own) { Some(s) => s, None => Box::new(Local::open()?) as Box<dyn Source> };
     let cell = if blocks_only { None } else { query() };
-    let mut mirror: Option<Mirror> = None; let mut mu = Music::new(); let run = Path::new(RUN);
+    let mut mirror: Option<Mirror> = None; let mut mu = Music::new(); let run = &local::run_dir();
     let (mut size, mut last_st, mut shown, mut f, mut g) = ((0, 0), usize::MAX, Vec::<String>::new(), 0, 0);
+    let mut repaint: Option<Instant> = None;
     loop {
         let t0 = Instant::now(); let now = seconds(SystemTime::now()); let mut out = String::new();
         let fresh = term_size();
-        if fresh != size { size = fresh; out += "\x1b[0m\x1b[2J"; shown.clear(); if let Some(e) = &mut mirror { e.reset(); } }
-        if let (Some((w, h)), Some(m)) = (cell, grid()) {
+        if fresh != size { size = fresh; repaint = Some(t0 + Duration::from_secs(1)); out += RENEW; shown.clear(); if let Some(e) = &mut mirror { e.reset(); } }
+        // what is drawn while the window is still changing may get lost
+        if repaint.is_some_and(|t| t0 >= t) { repaint = None; if let Some(e) = &mut mirror { e.reset(); } }
+        if let (Some((w, h)), Some(m)) = (cell, cell.and_then(|c| source.grid(size, c))) {
             if mirror.as_ref().map(|e| e.m) != Some(m) { mirror = Some(Mirror::new(m, w, h)); out += "\x1b[0m\x1b[2J"; shown.clear(); }
         }
-        let canvas = mirror.as_mut().filter(|e| e.fits(size.0, size.1)).and_then(|e| e.load());
+        let canvas = mirror.as_mut().filter(|e| e.fits(size.0, size.1)).and_then(|e| { let (l, fresh) = source.load()?; if fresh { e.reset(); } Some(l) });
         if let (Some(e), Some(l)) = (&mut mirror, canvas) {
             if !shown.is_empty() { out += "\x1b[0m\x1b[2J"; shown.clear(); e.reset(); }
             out += &e.updates(l, (size.0 - e.m.w.div_ceil(e.cw)) / 2, (size.1 - 1 - e.height.div_ceil(e.ch)) / 2);

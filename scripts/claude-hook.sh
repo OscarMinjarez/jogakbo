@@ -1,10 +1,11 @@
 #!/bin/bash
-# Claude Code hook: tells the tablet what Claude is doing.
+# Claude Code hook: tells the dock what Claude is doing: the one open in this PC, the one of a tablet, or both.
 # Sends ONLY: session code, kind of activity and time. Never sends
 # messages, commands, paths or file names.
-# The address (user@ip) is in tablet.txt, next to this file
-read -r tablet < "${BASH_SOURCE[0]%/*}/tablet.txt" 2>/dev/null; tablet=${tablet%$'\r'}
-[ -n "$tablet" ] || exit 0
+# The address of the tablet (user@ip) is in tablet.txt, next to this file. The open dock leaves its path in "exe"
+read -r tablet 2>/dev/null < "${BASH_SOURCE[0]%/*}/tablet.txt"; tablet=${tablet%$'\r'}
+read -r exe 2>/dev/null < "${LOCALAPPDATA:-$HOME/.local/state}/jogakbo/exe"; [ -x "$exe" ] || exe=
+[ -n "$tablet$exe" ] || exit 0
 j=$(head -c 8000; cat >/dev/null)
 field() { local re="\"$1\" *: *\"([^\"\\\\]*)\""; [[ $j =~ $re ]] && v=${BASH_REMATCH[1]} || v=; }
 field hook_event_name; ev=$v
@@ -33,11 +34,13 @@ case $ev in
 esac
 pe=
 t=${EPOCHREALTIME:-$(date +%s)000000}; t=${t//[.,]/}; t=${t:0:13}
-d=${TEMP:-/tmp}/claude-dock; [ -d "$d" ] || mkdir -p "$d"
+d=${TEMP:-/tmp}/jogakbo-claude; [ -d "$d" ] || mkdir -p "$d"
 # the same state is not sent again for 60 s
 if [ -f "$d/$id" ]; then read -r pe pt < "$d/$id"; [ "$pe" = "$e" ] && [ $((t - ${pt:-0})) -lt 60000 ] && exit 0; fi
 if [ "$e" = end ]; then rm -f "$d/$id"; else echo "$e $t" > "$d/$id"; fi
+[ -n "$exe" ] && "$exe" claude-in "$id" "$e" "$t" $pe >/dev/null 2>&1
+[ -n "$tablet" ] || exit 0
 s=/c/Windows/System32/OpenSSH/ssh.exe; [ -x "$s" ] || s=ssh      # on Linux and macOS, the system one
 MSYS_NO_PATHCONV=1 "$s" -n -T -o BatchMode=yes -o ConnectTimeout=3 \
-  -o ServerAliveInterval=3 -o ServerAliveCountMax=1 "$tablet" "/opt/dock/dock-in $id $e $t $pe" >/dev/null 2>&1 &
+  -o ServerAliveInterval=3 -o ServerAliveCountMax=1 "$tablet" "/opt/jogakbo/claude-in $id $e $t $pe" >/dev/null 2>&1 &
 exit 0

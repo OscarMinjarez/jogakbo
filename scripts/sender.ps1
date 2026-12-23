@@ -2,11 +2,13 @@
 # by the taskbar, messaging notifications and the CPU and memory in use.
 # From music it sends title, artist, position and the cover, cropped and reduced to 58x63.
 # From messages only the app, how many there are and who the last one is from: never the text.
+# -Stdout writes everything to the standard output instead: the dock of this same PC starts it that way,
+# and -Owner is its process: when it ends, this ends too.
 # -Messages 'whatsapp' limits the apps ('' = none); -NoNames does not send who they are from.
-param([string]$Tablet='',[int]$Seconds=0,[string]$Messages='whatsapp,discord',[switch]$NoNames)
+param([string]$Tablet='',[int]$Seconds=0,[string]$Messages='whatsapp,discord',[switch]$NoNames,[switch]$Stdout,[int]$Owner=0)
 $ErrorActionPreference='Stop'
-if(-not $Tablet){$Tablet=(Get-Content (Join-Path $PSScriptRoot 'tablet.txt') -TotalCount 1).Trim()}  # user@ip
-$mutex=New-Object Threading.Mutex($false,'Local\dock-sender'); try{$free=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$free=$true}; if(-not $free){'already running';exit 0}
+if(-not $Tablet -and -not $Stdout){$Tablet=(Get-Content (Join-Path $PSScriptRoot 'tablet.txt') -TotalCount 1).Trim()}  # user@ip
+if(-not $Stdout){$mutex=New-Object Threading.Mutex($false,'Local\jogakbo-sender'); try{$free=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$free=$true}; if(-not $free){'already running';exit 0}}
 Add-Type -AssemblyName System.Runtime.WindowsRuntime,System.Drawing,UIAutomationClient,UIAutomationTypes
 $asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0]
 $asStream=[System.IO.WindowsRuntimeStreamExtensions].GetMethods()|?{$_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1}|Select-Object -First 1
@@ -29,7 +31,8 @@ function Cover($ref){
     @{w=$w;h=$h;px=[Convert]::ToBase64String($px)}
   }catch{$null}}
 function Connect{
-  $i=New-Object Diagnostics.ProcessStartInfo 'C:\Windows\System32\OpenSSH\ssh.exe',"-T -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 $Tablet /opt/dock/feed-in"
+  if($Stdout){return [pscustomobject]@{HasExited=$false;StandardInput=(New-Object IO.StreamWriter([Console]::OpenStandardOutput()))}}
+  $i=New-Object Diagnostics.ProcessStartInfo 'C:\Windows\System32\OpenSSH\ssh.exe',"-T -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 $Tablet /opt/jogakbo/feed-in"
   $i.UseShellExecute=$false;$i.RedirectStandardInput=$true;$i.CreateNoWindow=$true;[Diagnostics.Process]::Start($i)}
 $AE=[Windows.Automation.AutomationElement]
 $isTaskbar=New-Object Windows.Automation.PropertyCondition($AE::ClassNameProperty,'Shell_TrayWnd')
@@ -85,6 +88,7 @@ function Ascii($t){[regex]::Replace($t,'[^\x20-\x7e]',{param($c)'\u{0:x4}' -f [i
 $ssh=$null;$retryAt=[DateTime]::MinValue;$trackKey='';$changedAt=[DateTime]::Now;$cover=$null;$sent='';$sentAt=[DateTime]::MinValue;$checked=0;$lastApp='';$weatherSent='';$weatherSentAt=$weatherReadAt=$messagesSentAt=$messagesReadAt=$pcSentAt=[DateTime]::MinValue;$messagesSent=''
 $end=if($Seconds){[DateTime]::Now.AddSeconds($Seconds)}else{[DateTime]::MaxValue}
 try{ while([DateTime]::Now -lt $end){
+  if($Owner -and -not (Get-Process -Id $Owner -ErrorAction SilentlyContinue)){break}
   try{
     $sessions=@($manager.GetSessions()|?{$_.SourceAppUserModelId -match $apps})
     $playing=@($sessions|?{"$($_.GetPlaybackInfo().PlaybackStatus)" -eq 'Playing'})
@@ -123,6 +127,6 @@ try{ while([DateTime]::Now -lt $end){
         $ssh.StandardInput.WriteLine((Ascii (ConvertTo-Json $m -Compress -Depth 4)));$ssh.StandardInput.Flush()
         $sent=$key;$sentAt=$now;$basePos=$m.pos
       }}
-  }catch{ if($Seconds){"warning: $_"}; if($ssh -and $ssh.HasExited){$ssh=$null}; if(-not $manager){$manager=Await ($TManager::RequestAsync()) $TManager} }
+  }catch{ if($Seconds -and -not $Stdout){"warning: $_"}; if($ssh -and $ssh.HasExited){$ssh=$null}; if(-not $manager){$manager=Await ($TManager::RequestAsync()) $TManager} }
   Start-Sleep -Milliseconds 1000
-}}finally{ if($ssh -and -not $ssh.HasExited){try{$ssh.StandardInput.Close()}catch{};if(-not $ssh.WaitForExit(2000)){$ssh.Kill()}}; $mutex.ReleaseMutex() }
+}}finally{ if($ssh -and -not $Stdout -and -not $ssh.HasExited){try{$ssh.StandardInput.Close()}catch{};if(-not $ssh.WaitForExit(2000)){$ssh.Kill()}}; if($mutex){$mutex.ReleaseMutex()} }

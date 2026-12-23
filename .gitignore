@@ -1,5 +1,5 @@
 # data specific to each setup
-dock/tablet.txt
+scripts/tablet.txt
 # generated
 /target/
 /bin/

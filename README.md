@@ -1,10 +1,15 @@
-# Tile dock for the screen of any Linux device
+# Jogakbo: a tile dock for your terminal
 
 [English](README.md) · [Español](README.es.md) · [한국어](README.ko.md)
 
-Turns a tablet, phone, Raspberry Pi or old laptop running Linux into a desk dock that
-shows what is happening on your PC. It is a single executable of about 1 MB, written in
-Rust, that draws straight to the screen: no desktop or other programs needed.
+Shows at a glance what is happening on your PC. The name comes from the
+[jogakbo](https://en.wikipedia.org/wiki/Jogakbo) (조각보), the Korean patchwork cloth. It is a
+single program of about 1 MB, written in Rust, and it can be used in two ways:
+
+- **In a terminal**, on the same PC. To see it on another screen, such as a tablet used as an
+  extra monitor, drag the window there and make it full screen.
+- **On the whole screen of another device** with Linux: a tablet, a phone, a Raspberry Pi or an
+  old laptop. It draws straight to the screen, without a desktop.
 
 ![Dock on 1280×800](docs/dock.png)
 
@@ -31,36 +36,52 @@ Rust, that draws straight to the screen: no desktop or other programs needed.
 | | |
 |---|---|
 | Processor | 64-bit ARM, 32-bit ARMv7 or 64-bit PC |
-| System | Linux with `/dev/fb0`, with systemd or OpenRC |
+| In a terminal | Windows: everything. Linux: opens, but only Claude works for now. macOS: untested |
+| On the whole screen | Linux with `/dev/fb0`, with systemd or OpenRC |
 | Screen | Any size and rotation, 16, 24 or 32 bits. Music needs 380×410 |
 | Languages | English, Spanish and Korean |
 | Sending PC | Claude: Windows and Linux. Everything else: Windows only |
 
 Used on a Huawei MediaPad T3 8. Version 0.2 was tested in virtual machines with Debian 13
-and Alpine 3.22; the 0.3 packages, only installing and removing them in containers. Sending
+and Alpine 3.22; the 0.4 packages, only installing and removing them in containers. Sending
 from Linux is untested. Android does not work: the device must run Linux, for example
 [postmarketOS](https://postmarketos.org).
 
-## Install on the device
+## In a terminal
+
+```
+jogakbo          # q quits
+```
+
+On Windows, the dock itself reads the music, weather, messages and usage while it is open. You
+need a terminal with sixel, such as Windows Terminal 1.22 or later; 130×44 shows all the tiles
+and in smaller windows only those that fit are shown. Other terminals get a version with only
+music and Claude, made of colored blocks.
+
+For Claude, add `scripts/hooks.example.json` to `~/.claude/settings.json`, with your path. The
+settings go in `%LOCALAPPDATA%\jogakbo\jogakbo.conf` on Windows and
+`~/.local/state/jogakbo/jogakbo.conf` on Linux; `scripts/jogakbo.conf` is an example.
+
+## Install on another device
 
 With the package from `dist/` (see "Build"):
 
 ```
-sudo apt install ./dock-tiles_0.3.0_arm64.deb && sudo sh /opt/dock/configure.sh USER   # Debian, Ubuntu, Raspberry Pi OS
-tar xzf dock-0.3.0.tar.gz && sudo sh dock-0.3.0/install-local.sh USER                  # any other
+sudo apt install ./jogakbo_0.4.0_arm64.deb && sudo sh /opt/jogakbo/configure.sh USER   # Debian, Ubuntu, Raspberry Pi OS
+tar xzf jogakbo-0.4.0.tar.gz && sudo sh jogakbo-0.4.0/install-local.sh USER                  # any other
 ```
 
-`USER` is the one the PC will log in as over SSH; it is added to the `dock` group. If a
+`USER` is the one the PC will log in as over SSH; it is added to the `jogakbo` group. If a
 desktop is running, the dock is installed but not started.
 
 Size, rotation and the place of each tile are detected automatically. Change them in
-`/etc/dock.conf`. To remove it: `sudo apt remove dock-tiles`, or `install-local.sh --remove`.
+`/etc/jogakbo.conf`. To remove it: `sudo apt remove jogakbo`, or `install-local.sh --remove`.
 
 | | |
 |---|---|
-| `dock` | view it in the terminal (for example `ssh -t user@ip dock`); `q` quits |
-| `dock info` | which screen is detected and where each tile goes |
-| `dock simulate 1920x1080 output.png` | image of how it would look on another screen |
+| `jogakbo` | view it in the terminal (for example `ssh -t user@ip jogakbo`); `q` quits |
+| `jogakbo info` | which screen is detected and where each tile goes |
+| `jogakbo simulate 1920x1080 output.png` | image of how it would look on another screen |
 
 A terminal with sixel (Windows Terminal 1.22 or later) shows an **exact copy** of the screen
 if the window is big enough: 128×42 for 1280×800. Otherwise you get a version made of
@@ -68,18 +89,18 @@ colored blocks.
 
 ### Language
 
-Set `language = en`, `es` or `ko` in `/etc/dock.conf` and restart the `dock` service. With
+Set `language = en`, `es` or `ko` in `/etc/jogakbo.conf` and restart the `jogakbo` service. With
 `auto` it uses the system language, or English. Weather, song titles and names arrive in
 the language of the PC; the weather is translated if it differs from the one of the dock.
 To add a language, see `src/lang.rs`.
 
-## Send data from the PC
+## Send data from the PC to the device
 
 You need key-based SSH access, without a password.
 
-1. Copy `dock/tablet.example.txt` to `dock/tablet.txt` and write `user@ip`.
-2. Claude: add `dock/hooks.example.json` to `~/.claude/settings.json`, with your path.
-3. Everything else (Windows): `powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File dock\sender.ps1`.
+1. Copy `scripts/tablet.example.txt` to `scripts/tablet.txt` and write `user@ip`.
+2. Claude: add `scripts/hooks.example.json` to `~/.claude/settings.json`, with your path.
+3. Everything else (Windows): `powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File scripts\sender.ps1`.
    For the weather, the widgets button must be visible on the taskbar. For messages, the app
    must show notifications in Windows. `-Messages whatsapp` limits the apps (`''` turns them
    off) and `-NoNames` does not send who they are from.
@@ -93,9 +114,10 @@ there are, and the name and time of the last one: never the text.
 
 ```
 sh build.sh             # one executable per processor, in bin/
+sh build.sh x86_64-pc-windows-gnu   # bin/jogakbo.exe
 sh package.sh           # .tar.gz and .deb, in dist/
 cargo test
-bash dock/install.sh    # from the PC: installs on the device of tablet.txt, logging in as root
+bash scripts/install.sh    # from the PC: installs on the device of tablet.txt, logging in as root
 ```
 
 Fonts: Terminus Font for Latin and GNU Unifont for Korean, both under the SIL Open Font

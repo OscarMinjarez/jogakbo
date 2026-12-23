@@ -104,7 +104,7 @@ impl Music {
         if self.key.as_ref() != Some(&k) { self.key = Some(k); self.start = now; }
         let (mut background, mut tint) = (Img::new(COVER_W, COVER_H, BACKGROUND), ORANGE);
         if let Some(d) = &m.img {
-            for (p, c) in background.px.iter_mut().zip(d.chunks_exact(3)) { *p = u32::from_le_bytes([c[0], c[1], c[2], 255]); }
+            for (p, c) in background.px.iter_mut().zip(d.as_chunks::<3>().0) { *p = u32::from_le_bytes([c[0], c[1], c[2], 255]); }
             // bar color: the most vivid of the cover, lightened so it stands out
             let mut best = (-1, 0);
             for x in 0..COVER_W { for y in 0..COVER_H {
@@ -431,7 +431,7 @@ impl Pc {
     /// Hour of the day where the PC is; the local one if it never sent anything.
     fn hour(&self, now: f64) -> i64 {
         if let Some(u) = self.utc { return (now as i64 + u * 60).rem_euclid(86400) / 3600; }
-        unsafe { let mut t: libc::tm = std::mem::zeroed(); libc::localtime_r(&(now as _), &mut t); t.tm_hour as i64 }
+        crate::sys::local_hour(now)
     }
     pub fn render(&self, now: f64) -> Img {
         let mut l = Img::new(TW, TH, BACKGROUND); let wide = TW - 18;
