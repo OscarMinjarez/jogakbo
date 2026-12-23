@@ -1,0 +1,16 @@
+[Unit]
+Description=Tile dock on the screen
+After=systemd-user-sessions.service rotate-console.service girar-consola.service getty@tty1.service
+
+[Service]
+Group=dock
+RuntimeDirectory=dock
+RuntimeDirectoryMode=0775
+RuntimeDirectoryPreserve=restart
+ExecStart=/opt/dock/dock service
+Restart=on-failure
+RestartSec=3
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

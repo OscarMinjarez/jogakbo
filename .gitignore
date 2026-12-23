@@ -1,0 +1,6 @@
+# data specific to each setup
+dock/tablet.txt
+# generated
+/target/
+/bin/
+dist/

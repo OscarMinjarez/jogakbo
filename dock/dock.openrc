@@ -1,0 +1,10 @@
+#!/sbin/openrc-run
+description="Tile dock on the screen"
+command=/opt/dock/dock
+command_args=service
+supervisor=supervise-daemon
+respawn_delay=3
+error_log=/var/log/dock.log
+
+depend() { after bootmisc localmount modules; }
+start_pre() { checkpath -d -m 0775 -o root:dock /run/dock; }
