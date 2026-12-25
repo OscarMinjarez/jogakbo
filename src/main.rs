@@ -59,7 +59,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
         "service" => service(),
         "send" => send(options.first().map(String::as_str)),
         "update" => update::update(),
-        "claude" => computer::show_claude_hooks(),
+        "claude" => computer::show_hooks("claude"),
+        "hooks" => computer::show_hooks(options.first().map_or("", String::as_str)),
         "simulate" if options.len() >= 2 => dock::simulate(&options[0], &options[1], &options[2..]),
         "states" if options.len() == 1 => dock::states(&options[0]),
         "version" | "--version" => {
@@ -87,10 +88,10 @@ fn service() -> Result<(), String> {
     Err(tr("Only on Linux").into())
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use computer::send;
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn send(_: Option<&str>) -> Result<(), String> {
-    Err(tr("Only on Windows").into())
+    Err(tr("Only on Windows and Linux").into())
 }

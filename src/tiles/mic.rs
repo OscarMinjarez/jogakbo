@@ -1,4 +1,4 @@
-//! The microphone of the PC: whether it is being used and whether it is muted.
+//! The microphone of the PC: whether it is being used, how loud, and whether it is muted.
 //! It shows up when the PC sends it (computer/microphone.rs).
 use super::{draw_footer, load_json, modified, new_tile, seconds};
 use crate::graphics::{font, Font, Image, Pixel, Span, CLEAR, GRAY, GREEN, RED, TEXT, WHITE};
@@ -11,7 +11,11 @@ const EXPIRE_SECONDS: f64 = 30.0;
 const ICON_WIDTH: usize = 16;
 const ICON_SCALE: usize = 6;
 
-/// M: the microphone, S: its shine.
+/// M: the microphone, S: its shine. The first rows are the part that is filled with sound.
+const CAPSULE_ROWS: i32 = 9;
+const MAX_LEVEL: i32 = 10;
+const CAPSULE_X: i32 = 5;
+const CAPSULE_WIDTH: i32 = 6;
 const MICROPHONE: &str = "\
 ......MMMM......
 .....MMMMMM.....
@@ -33,6 +37,8 @@ struct State {
     muted: bool,
     /// Some program is listening.
     in_use: bool,
+    /// How loud it is, from 0 to 10, if the PC says it.
+    level: Option<i32>,
 }
 
 pub struct Mic {
@@ -54,7 +60,8 @@ impl Mic {
         }
         self.stamp = stamp;
         self.state = stamp.and_then(|_| load_json(&path)).and_then(|data| {
-            Some(State { muted: data["muted"].as_bool()?, in_use: data["in_use"].as_bool()? })
+            let level = data["level"].as_i64().map(|level| level as i32);
+            Some(State { muted: data["muted"].as_bool()?, in_use: data["in_use"].as_bool()?, level })
         });
     }
 
@@ -85,7 +92,7 @@ impl Mic {
     }
 }
 
-/// Muted it is crossed out; in use, waves come out of it.
+/// Muted it is crossed out; in use, waves come out of it: as many as the voice is loud.
 fn draw_icon(state: State, color: Pixel, step: i32) -> Image {
     const SIDE: i32 = 4; // room for the waves
     let height = MICROPHONE.lines().count();
@@ -99,13 +106,42 @@ fn draw_icon(state: State, color: Pixel, step: i32) -> Image {
         for i in 0..height as i32 {
             icon.rect(SIDE + i, i, 3, 1, WHITE);
         }
-    } else if state.in_use {
-        for wave in 0..=(step / 2 % 3) - 1 {
-            let (distance, length) = (wave * 2, 4 + wave * 2);
-            let top = 4 - length / 2;
-            icon.rect(SIDE + 1 - distance, top, 1, length, color);
-            icon.rect(SIDE + ICON_WIDTH as i32 - 2 + distance, top, 1, length, color);
+        return icon;
+    }
+    if !state.in_use {
+        return icon;
+    }
+    let waves = match state.level {
+        Some(level) => {
+            // it fills up from the bottom; its outline keeps the shape
+            let empty = CAPSULE_ROWS - (level.clamp(0, MAX_LEVEL) * CAPSULE_ROWS + MAX_LEVEL / 2) / MAX_LEVEL;
+            for y in 0..empty {
+                for x in 0..CAPSULE_WIDTH {
+                    let at = (y as usize) * icon.width + (SIDE + CAPSULE_X + x) as usize;
+                    if icon.pixels[at] != CLEAR {
+                        icon.pixels[at] = GRAY;
+                    }
+                }
+            }
+            (level + 2) / 4
         }
+        None => step / 2 % 3,
+    };
+    for wave in 0..waves {
+        let (distance, length) = (wave * 2, 4 + wave * 2);
+        let top = 4 - length / 2;
+        icon.rect(SIDE + 1 - distance, top, 1, length, color);
+        icon.rect(SIDE + ICON_WIDTH as i32 - 2 + distance, top, 1, length, color);
     }
     icon
+}
+
+#[test]
+fn a_louder_voice_lights_more() {
+    let lit = |level| {
+        let icon = draw_icon(State { muted: false, in_use: true, level: Some(level) }, GREEN, 0);
+        icon.pixels.iter().filter(|&&pixel| pixel == GREEN).count()
+    };
+    assert!((0..MAX_LEVEL).all(|level| lit(level) <= lit(level + 1)));
+    assert!(lit(0) < lit(3) && lit(3) < lit(6) && lit(6) < lit(MAX_LEVEL));
 }

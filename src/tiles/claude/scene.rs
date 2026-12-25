@@ -1,5 +1,6 @@
 //! The drawings of the mascot: 56x54 fat pixels.
 use super::super::hearts::draw_hearts;
+use super::ai::SHADE;
 use super::snowman::SNOWMAN;
 use crate::graphics::{
     rgb, Image, Pixel, ART_HEIGHT, ART_WIDTH, BACKGROUND, BLACK, BORDER, GRAY, GREEN, GROUND, ORANGE, RED,
@@ -7,7 +8,6 @@ use crate::graphics::{
 };
 
 const FLOOR: i32 = 49;
-const SHADE: Pixel = rgb(0xbf694d);
 const EYE: Pixel = BLACK;
 const ICE: Pixel = rgb(0xc2d9ef);
 const BLUE: Pixel = rgb(0x6a9bcc);

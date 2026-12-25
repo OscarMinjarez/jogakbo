@@ -1,7 +1,9 @@
-//! This computer: its folders, its own dock and, on Windows, the data it sends.
-mod claude;
+//! This computer: its folders, its own dock and, on Windows and Linux, the data it sends.
 #[cfg(windows)]
 mod feeder;
+mod hooks;
+#[cfg(target_os = "linux")]
+mod linux;
 mod local;
 #[cfg(windows)]
 mod microphone;
@@ -9,16 +11,18 @@ mod microphone;
 mod mixer;
 #[cfg(windows)]
 mod open;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod repeat;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod send;
 
-pub use claude::show_claude_hooks;
 #[cfg(windows)]
 pub use feeder::NO_WINDOW;
+pub use hooks::show_hooks;
+#[cfg(target_os = "linux")]
+use linux::{feeder, mixer, open};
 pub use local::Local;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub use send::send;
 
 use crate::RUN;
@@ -28,10 +32,12 @@ use std::{env, fs};
 pub const SYSTEM_CONFIG: &str = "/etc/jogakbo.conf";
 
 /// Does in this PC what was touched in the dock.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn obey(command: crate::input::Command, mixer: &mixer::Mixer) {
     match command {
         crate::input::Command::Open(program) => open::open(program),
+        #[cfg(target_os = "linux")]
+        crate::input::Command::Media(action) => linux::players::ask(action),
         command => mixer.ask(command),
     }
 }

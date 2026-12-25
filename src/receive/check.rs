@@ -22,8 +22,7 @@ pub fn check(line: &[u8]) -> Option<(&'static str, Value)> {
         return Some((".volumes", check_volumes(volumes)?));
     }
     if let Some(mic) = data.get("mic") {
-        let state = json!({"muted": mic["muted"].as_bool()?, "in_use": mic["in_use"].as_bool()?});
-        return Some((".mic", state));
+        return Some((".mic", check_mic(mic)?));
     }
     Some((".music", check_music(&data)?))
 }
@@ -77,6 +76,12 @@ fn check_volumes(volumes: &Value) -> Option<Value> {
     };
     let volumes: Vec<_> = volumes.as_array()?.iter().take(MAX_PROGRAMS).filter_map(check_volume).collect();
     Some(json!({"volumes": volumes}))
+}
+
+fn check_mic(mic: &Value) -> Option<Value> {
+    // not every PC says how loud it is
+    let level = mic["level"].as_u64().map(|level| level.min(10));
+    Some(json!({"muted": mic["muted"].as_bool()?, "in_use": mic["in_use"].as_bool()?, "level": level}))
 }
 
 fn check_music(music: &Value) -> Option<Value> {
@@ -150,6 +155,18 @@ mod tests {
             "last": {"app": "whatsapp", "from": "Ana", "age": 3.0},
         });
         assert_eq!(check(line), Some((".messages", expected)));
+    }
+
+    #[test]
+    fn microphone() {
+        for (line, level) in [
+            (r#"{"mic":{"muted":false,"in_use":true,"level":4}}"#, json!(4)),
+            (r#"{"mic":{"muted":false,"in_use":true,"level":99}}"#, json!(10)),
+            (r#"{"mic":{"muted":false,"in_use":true}}"#, Value::Null),
+        ] {
+            let expected = json!({"muted": false, "in_use": true, "level": level});
+            assert_eq!(check(line.as_bytes()), Some((".mic", expected)));
+        }
     }
 
     #[test]

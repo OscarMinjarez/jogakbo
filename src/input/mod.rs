@@ -3,7 +3,7 @@ mod command;
 mod parser;
 
 pub use command::Command;
-#[cfg(all(windows, test))]
+#[cfg(all(any(windows, target_os = "linux"), test))]
 pub use command::PROGRAMS;
 pub use parser::Parser;
 

@@ -1,4 +1,4 @@
-//! claude-in: the hook of Claude Code says what a session is doing.
+//! claude-in: the hook of Claude Code, or of another AI, says what a session is doing.
 use super::store;
 use crate::computer::run_dir;
 use std::fs::{self, File, OpenOptions};
@@ -9,13 +9,14 @@ use std::{io, thread};
 const MAX_LENGTH: usize = 64;
 const LOCK_SECONDS: u64 = 2;
 
-/// claude-in <session> <state> <milliseconds> [previous state]
+/// claude-in <session> <state> <milliseconds> [previous state, or "none"] [AI]
 /// Notices that arrive late are dropped.
 pub fn claude_in(arguments: &[String]) -> Result<(), String> {
     let argument = |i: usize| arguments.get(i).map_or("", String::as_str);
     let (session, state, time, previous) = (argument(0), argument(1), argument(2), argument(3));
+    let ai = Some(argument(4)).filter(|ai| !ai.is_empty()).unwrap_or("claude");
     let time: u64 = time.parse().map_err(|_| "claude-in: bad time")?;
-    if session.is_empty() || state.is_empty() || ![session, state, previous].into_iter().all(is_simple) {
+    if session.is_empty() || state.is_empty() || ![session, state, previous, ai].into_iter().all(is_simple) {
         return Err("claude-in: bad data".into());
     }
     let error = |e: io::Error| format!("claude-in: {e}");
@@ -33,7 +34,12 @@ pub fn claude_in(arguments: &[String]) -> Result<(), String> {
         let _ = fs::remove_file(run.join(session));
         return Ok(());
     }
-    store(&run, session, &format!("{state} {time} {previous}\n")).map_err(error)
+    store(
+        &run,
+        session,
+        &format!("{state} {time} {} {ai}\n", if previous.is_empty() { "none" } else { previous }),
+    )
+    .map_err(error)
 }
 
 /// Only letters and digits: these texts become names of files.

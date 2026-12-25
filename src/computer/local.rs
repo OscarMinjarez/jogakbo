@@ -28,8 +28,9 @@ pub struct Local {
     is_new: bool,
     /// When the animations took their last step.
     last_step: f64,
-    #[cfg(windows)]
-    windows: WindowsData,
+    /// None if the data comes from another PC, to the service of this device.
+    #[cfg(any(windows, target_os = "linux"))]
+    data: Option<OwnData>,
     _mark: Mark,
 }
 
@@ -46,17 +47,19 @@ impl Local {
             dock: None,
             is_new: false,
             last_step: 0.0,
-            #[cfg(windows)]
-            windows: WindowsData::start(&run),
+            #[cfg(any(windows, target_os = "linux"))]
+            data: (run != Path::new(RUN)).then(|| OwnData::start(&run)),
             _mark: Mark::new(&user_dir()),
             run,
         })
     }
 
     fn obey(&mut self, command: Command) {
-        #[cfg(windows)]
-        super::obey(command, &self.windows.mixer);
-        #[cfg(not(windows))]
+        #[cfg(any(windows, target_os = "linux"))]
+        if let Some(data) = &self.data {
+            super::obey(command, &data.mixer);
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
         drop(command); // there is nobody to obey yet
     }
 }
@@ -125,15 +128,15 @@ impl Source for Local {
 }
 
 /// What this PC knows, stored where the dock reads it.
-#[cfg(windows)]
-struct WindowsData {
+#[cfg(any(windows, target_os = "linux"))]
+struct OwnData {
     _feeder: Option<super::feeder::Feeder>,
     mixer: super::mixer::Mixer,
 }
 
-#[cfg(windows)]
-impl WindowsData {
-    fn start(run: &Path) -> WindowsData {
+#[cfg(any(windows, target_os = "linux"))]
+impl OwnData {
+    fn start(run: &Path) -> OwnData {
         use super::{feeder::Feeder, mixer::Mixer};
         use crate::receive::feed;
 
@@ -146,7 +149,7 @@ impl WindowsData {
         let mixer = Mixer::start(move |line| {
             let _ = feed(line.as_bytes(), &run, || true);
         });
-        WindowsData { _feeder: feeder, mixer }
+        OwnData { _feeder: feeder, mixer }
     }
 }
 

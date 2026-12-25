@@ -63,7 +63,7 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "터미널에서 도크를 여세요 (SSH에서는 ssh -t 사용)",
     ),
     ("Already sending", "Ya se están enviando", "이미 보내는 중입니다"),
-    ("Only on Windows", "Solo en Windows", "Windows에서만 가능합니다"),
+    ("Only on Windows and Linux", "Solo en Windows y Linux", "Windows와 리눅스에서만 가능합니다"),
     ("Only on Linux", "Solo en Linux", "리눅스에서만 가능합니다"),
     ("Tiles: {}x{}", "Cuadros: {}x{}", "타일: {}x{}"),
     ("  {}: column {}, row {}", "  {}: columna {}, fila {}", "  {}: {}열 {}행"),
@@ -86,6 +86,12 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     ("The new version was not installed", "No se instaló la versión nueva", "새 버전을 설치하지 못했습니다"),
     // Claude Code
     ("Add this to {}:", "Agrega esto a {}:", "다음을 {}에 추가하세요:"),
+    ("With their own hooks: {}", "Con hooks propios: {}", "자체 훅 지원: {}"),
+    (
+        "Any other program can say what it is doing with this command:",
+        "Cualquier otro programa puede decir qué hace con este comando:",
+        "다른 프로그램은 이 명령으로 작업 상태를 알릴 수 있습니다:",
+    ),
     // errors
     (
         "jogakbo.conf: {} = {} does not fit in {}x{}; using auto",
@@ -121,8 +127,9 @@ jogakbo                    ver el dock en esta terminal (q para salir); --blocks
 jogakbo local              el de esta computadora, aunque haya uno en su pantalla
 jogakbo info               qué pantalla se detecta y cómo quedaría el dock
 jogakbo service            dibujar en la pantalla (lo arranca el sistema)
-jogakbo send usuario@ip    enviar los datos de esta PC (Windows) a otro aparato
-jogakbo claude             qué poner en Claude Code para que salga en el dock
+jogakbo send usuario@ip    enviar los datos de esta PC a otro aparato
+jogakbo hooks IA           qué poner en claude, codex, gemini, copilot, cursor, qwen u otra
+                           para que salga en el dock
 jogakbo update             instalar la versión más nueva
 jogakbo simulate ANCHOxALTO salida.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=CARPETA]
                            imagen de cómo quedaría en otra pantalla
@@ -135,8 +142,9 @@ jogakbo                    이 터미널에서 도크 보기 (q로 종료); --bl
 jogakbo local              화면에 도크가 있어도 이 컴퓨터의 도크 보기
 jogakbo info               감지된 화면과 도크 배치 보기
 jogakbo service            화면에 그리기 (시스템이 실행)
-jogakbo send 사용자@ip     이 PC(Windows)의 데이터를 다른 기기로 보내기
-jogakbo claude             도크에 표시하기 위한 Claude Code 설정 보기
+jogakbo send 사용자@ip     이 PC의 데이터를 다른 기기로 보내기
+jogakbo hooks AI           claude, codex, gemini, copilot, cursor, qwen 등을
+                           도크에 표시하기 위한 설정 보기
 jogakbo update             최신 버전 설치
 jogakbo simulate 너비x높이 출력.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=폴더]
                            다른 화면에서의 모습을 이미지로 저장
@@ -152,8 +160,9 @@ jogakbo                    view the dock in this terminal (q to quit); --blocks:
 jogakbo local              the one of this computer, even if there is one on its screen
 jogakbo info               which screen is detected and how the dock would look
 jogakbo service            draw on the screen (started by the system)
-jogakbo send user@ip       send the data of this PC (Windows) to another device
-jogakbo claude             what to add to Claude Code for it to appear in the dock
+jogakbo send user@ip       send the data of this PC to another device
+jogakbo hooks AI           what to add to claude, codex, gemini, copilot, cursor, qwen
+                           or another one for it to appear in the dock
 jogakbo update             install the latest version
 jogakbo simulate WIDTHxHEIGHT output.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=FOLDER]
                            image of how it would look on another screen

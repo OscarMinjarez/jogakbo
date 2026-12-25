@@ -1,6 +1,6 @@
 //! Asks lrclib.net for the lyrics of a song.
 use super::Song;
-use crate::update::download;
+use crate::update::download::{self, encode};
 use serde_json::Value;
 
 const SITE: &str = "https://lrclib.net/api";
@@ -39,24 +39,10 @@ fn timed_lyrics(song: &Value) -> Option<String> {
     song["syncedLyrics"].as_str().filter(|lyrics| !lyrics.is_empty()).map(String::from)
 }
 
-/// For an address: everything but plain letters and digits becomes %XX.
-fn encode(text: &str) -> String {
-    let encode_byte = |byte: u8| match byte {
-        b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' => char::from(byte).to_string(),
-        _ => format!("%{byte:02X}"),
-    };
-    text.bytes().map(encode_byte).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
-
-    #[test]
-    fn addresses() {
-        assert_eq!(encode("Más & más?"), "M%C3%A1s%20%26%20m%C3%A1s%3F");
-    }
 
     #[test]
     fn only_a_recording_that_lasts_the_same() {

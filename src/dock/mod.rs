@@ -46,7 +46,7 @@ pub struct Dock {
     /// Steps of the animations; that of Claude starts again when its state changes.
     step: i32,
     claude_step: i32,
-    claude_state: Option<claude::State>,
+    activity: Option<claude::Activity>,
     gestures: Gestures,
     /// Tiles that were touched, and in which step.
     pokes: Vec<(Tile, i32)>,
@@ -85,7 +85,7 @@ impl Dock {
             mic: Mic::new(),
             step: 0,
             claude_step: 0,
-            claude_state: None,
+            activity: None,
             gestures: Gestures::default(),
             pokes: vec![],
             is_stale: false,
@@ -139,21 +139,21 @@ impl Dock {
     }
 
     fn draw_claude(&mut self, now: f64, advance: bool) {
-        let (state, sessions) = claude::current_state(&self.run, now);
-        if self.claude_state != Some(state) {
-            self.claude_state = Some(state);
+        let activity = claude::current(&self.run, now);
+        if !self.activity.as_ref().is_some_and(|before| activity.continues(before)) {
             self.claude_step = 1;
         }
         let poked = self.poked(Tile::Claude);
         // asleep, it moves slowly
-        let is_quiet = state.is_asleep() && self.step % 3 != 0 && self.claude_step != 1;
+        let is_quiet = activity.state.is_asleep() && self.step % 3 != 0 && self.claude_step != 1;
         if is_quiet && poked.is_none() && !self.is_stale {
             return;
         }
         if let Some(place) = self.layout.place(Tile::Claude) {
-            let image = claude::render(&self.font, place.span, state, self.claude_step, sessions, poked);
+            let image = claude::render(&self.font, place.span, &activity, self.claude_step, poked);
             self.draw(Tile::Claude, image);
         }
+        self.activity = Some(activity);
         if advance {
             self.claude_step = (self.claude_step + 1) % LAST_STEP;
         }

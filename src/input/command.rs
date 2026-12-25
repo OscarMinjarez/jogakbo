@@ -1,7 +1,7 @@
 //! What the dock asks the PC to do. It travels as a line of JSON.
 
 /// What can be opened in the PC; "tasks" is the task manager.
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 pub const PROGRAMS: [&str; 4] = ["whatsapp", "discord", "spotify", "tasks"];
 
 #[derive(Clone, PartialEq, Debug)]
@@ -33,7 +33,7 @@ impl Command {
         format!("{data}\n")
     }
 
-    #[cfg(any(windows, test))]
+    #[cfg(any(windows, target_os = "linux", test))]
     pub fn from_line(line: &str) -> Option<Command> {
         let data: serde_json::Value = serde_json::from_str(line).ok()?;
         if let Some(action) = data["media"].as_str() {

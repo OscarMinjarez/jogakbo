@@ -4,7 +4,7 @@
 
 Muestra de un vistazo lo que pasa en tu PC. El nombre viene del
 [jogakbo](https://en.wikipedia.org/wiki/Jogakbo) (조각보), la tela coreana hecha de retazos. Es un
-solo programa de alrededor de 1 MB, escrito en Rust, y se puede usar de dos maneras:
+solo programa de alrededor de 2 MB, escrito en Rust, y se puede usar de dos maneras:
 
 - **En una terminal**, en la misma PC. Para verlo en otra pantalla, como una tablet usada de
   monitor extra, arrastra la ventana hasta ahí y ponla en pantalla completa.
@@ -13,16 +13,17 @@ solo programa de alrededor de 1 MB, escrito en Rust, y se puede usar de dos mane
 
 ![Dock en 1280×800](docs/dock-es.png)
 
-- **Claude** (1 cuadro): qué está haciendo Claude Code en la PC.
+- **Claude** (1 cuadro): qué está haciendo Claude Code, [u otra IA](#claude-y-otras-ia), en la PC.
 - **Música** (2×2): portada en píxeles de lo que suena en Spotify o el navegador.
 - **Clima** (1 cuadro): la temperatura y el estado que muestra la barra de tareas de Windows,
-  con icono animado. No se consulta ningún otro servicio.
-- **Mensajes** (1 cuadro): el aviso más reciente de WhatsApp o Discord en Windows: la app, de
+  con icono animado, sin consultar ningún otro servicio. En Linux, el de [tu ciudad](#en-linux).
+- **Mensajes** (1 cuadro): el aviso más reciente de WhatsApp o Discord: la app, de
   quién es y cuántos hay.
 - **PC** (1 cuadro): procesador y memoria en uso.
 - **Volumen** (2×1): una barra para la PC y otra para el programa que suena: Spotify, o el
   navegador con YouTube o Netflix.
-- **Micrófono** (1 cuadro): si algún programa te está oyendo y si está silenciado.
+- **Micrófono** (1 cuadro): si algún programa te está oyendo y si está silenciado. En Linux también
+  se mueve con tu voz.
 - **Mascota** (2×1): un gato que baila con la música, duerme de 22 a 7 h y saca el paraguas
   si llueve.
 
@@ -39,15 +40,16 @@ solo programa de alrededor de 1 MB, escrito en Rust, y se puede usar de dos mane
 | | |
 |---|---|
 | Procesador | ARM de 64 bits, ARMv7 de 32 bits o PC de 64 bits |
-| En una terminal | Windows: todo. Linux: abre, pero por ahora solo funciona Claude. macOS: sin probar |
+| En una terminal | Windows y Linux: todo. macOS: abre, pero solo funciona Claude; sin probar |
 | En toda la pantalla | Linux con `/dev/fb0`, con systemd u OpenRC |
 | Pantalla | Cualquier tamaño y giro, de 16, 24 o 32 bits. La música necesita 380×410 |
 | Idiomas | Inglés, español y coreano |
-| PC que envía | Claude: Windows y Linux. Lo demás: solo Windows |
+| PC que envía | Windows o Linux |
 
 En uso en una Huawei MediaPad T3 8. La versión 0.2 se probó en máquinas virtuales con
 Debian 13 y Alpine 3.22; de los paquetes 0.6 solo se probó instalarlos, actualizarlos y quitarlos en
-contenedores. El envío desde Linux está sin probar. Android no sirve: el aparato tiene que
+contenedores. En Linux, los datos del escritorio se probaron en Ubuntu 26.04 con KDE Plasma
+y PipeWire; el envío a otro aparato, solo con una conexión simulada. Android no sirve: el aparato tiene que
 tener Linux, por ejemplo [postmarketOS](https://postmarketos.org).
 
 ## Instalar
@@ -77,16 +79,48 @@ aparato). Nada se instala solo ni se envía nada sobre ti. Para que no busque: `
 jogakbo          # q para salir
 ```
 
-En Windows, el propio dock lee la música, el clima, los mensajes y el uso mientras está abierto.
-Necesitas una terminal con sixel, como Windows Terminal 1.22 o posterior; con 130×44 se ven todos
+En Windows y Linux, el propio dock lee la música, el clima, los mensajes y el uso mientras está abierto.
+Necesitas una terminal con sixel, como Windows Terminal 1.22 o posterior, o Konsole; con 130×44 se ven todos
 los cuadros y en ventanas más chicas solo los que quepan. En otras terminales sale una versión
 solo con música y Claude, hecha de bloques de color.
 
-Para Claude, `jogakbo claude` muestra qué agregar a `~/.claude/settings.json`; necesita bash, que en
+Para Claude, `jogakbo hooks claude` muestra qué agregar a `~/.claude/settings.json`; necesita bash, que en
 Windows viene con Git. Los ajustes van en `%LOCALAPPDATA%\jogakbo\jogakbo.conf` en Windows y en
 `~/.local/state/jogakbo/jogakbo.conf` en Linux; `scripts/jogakbo.conf` es un ejemplo.
 
-**Letras.** Con `lyrics = yes` en `jogakbo.conf`, la letra de las canciones de Spotify sale sobre
+### Claude y otras IA
+
+`jogakbo hooks NOMBRE` muestra qué agregar, y en qué archivo, para `claude`, `codex`, `gemini`, `copilot`, `cursor` y
+`qwen`. Codex además pide aprobarlos, con `/hooks`. Cada una tiene la mascota de su color; si hay varias a la vez,
+va primero la que te necesita.
+
+Cualquier otro programa puede decir qué hace con un comando; `jogakbo hooks` lo muestra. Por ejemplo, con Aider:
+
+```
+aider --notifications-command "bash ~/.local/state/jogakbo/claude-hook.sh aider waiting"
+```
+
+Solo el de Claude Code se probó con el propio programa; los demás siguen su documentación.
+
+### En Linux
+
+No hay que configurar nada, salvo el clima:
+
+- **Música**: cualquier reproductor que el escritorio pueda controlar (MPRIS), también los navegadores.
+  Las portadas que están en Internet, como las de Spotify, se descargan de ahí.
+- **Volumen y micrófono**: con `pactl`, que sirve con PipeWire y PulseAudio. Si falta, instala
+  `pulseaudio-utils` (`libpulse` en Arch). Para moverse con tu voz, el dock mide el volumen del micrófono,
+  solo mientras otro programa ya lo está usando y no está silenciado. El sonido no se guarda ni se envía.
+- **Mensajes**: los avisos que llegan mientras el dock está abierto, de los programas o de sus páginas
+  en Chrome, Brave y navegadores parecidos. Para encontrarlos, el dock ve todos los avisos del
+  escritorio, y solo guarda la app, el nombre y la hora.
+- **Clima**: escribe `city = Guadalajara`, o `city = 20.67,-103.35`, en `jogakbo.conf`. Viene de
+  [Open-Meteo](https://open-meteo.com), así que se le envía la ciudad; sin ella no se pregunta nada.
+  Para grados Fahrenheit, `fahrenheit = yes`.
+
+### Letras
+
+Con `lyrics = yes` en `jogakbo.conf`, la letra de las canciones de Spotify sale sobre
 la portada, línea por línea, si el cuadro tiene al menos dos filas de alto. Viene de
 [LRCLIB](https://lrclib.net), así que se le envían el título, el artista y la duración de cada
 canción; por eso está apagado hasta que lo enciendas. Lo que suena en el navegador nunca se envía.
@@ -104,7 +138,7 @@ Con el dedo en una pantalla táctil, o con el mouse en una terminal que muestre 
 
 Teclas en la terminal: flechas o `+` y `-` para el volumen, `m` silencia, espacio pausa, `n` y `b`
 cambian de canción. Los lugares y tamaños se guardan en `jogakbo.conf`. La música, el volumen
-y abrir programas solo funcionan con una PC con Windows.
+y abrir programas necesitan una PC con Windows o Linux.
 
 ## Instalar en otro aparato
 
@@ -143,13 +177,13 @@ de la PC; el clima se traduce si no es el mismo del dock. Para añadir un idioma
 Hace falta entrar por SSH con clave, sin contraseña.
 
 1. Escribe `usuario@ip` en `~/.local/state/jogakbo/device.txt` (`%LOCALAPPDATA%\jogakbo` en Windows).
-   En Windows lo hace el paso 2.
-2. Windows: `jogakbo send usuario@ip` (después basta `jogakbo send`); funciona hasta que se cierra.
-   También trae de vuelta lo que se toca allá. Para el clima debe estar visible el botón de
-   widgets en la barra. Para los mensajes, la app debe avisar en Windows.
-3. Claude: `jogakbo claude` muestra qué agregar a `~/.claude/settings.json`.
+   El paso 2 lo hace por ti.
+2. `jogakbo send usuario@ip` (después basta `jogakbo send`); funciona hasta que se cierra.
+   También trae de vuelta lo que se toca allá. En Windows, para el clima debe estar visible
+   el botón de widgets en la barra. Para los mensajes, la app debe mostrar avisos.
+3. Claude y otras IA: [lo mismo](#claude-y-otras-ia) que en una terminal.
 
-Los datos viajan por SSH. De Claude solo se envían un código de sesión, el tipo de actividad y
+Los datos viajan por SSH. De Claude y otras IA solo se envían su nombre, un código de sesión, el tipo de actividad y
 la hora: nunca mensajes, comandos ni archivos. De la música se envían título, artista, avance y
 portada de **cualquier** audio del navegador, no solo de YouTube. De los mensajes, la app,
 cuántos hay, y el nombre y la hora del último: nunca el texto.

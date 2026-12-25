@@ -2,7 +2,7 @@
 use super::{Size, CLEAR_SCREEN};
 use crate::graphics::{Image, Pixel, ART_WIDTH, BACKGROUND, BORDER, EMPTY, GRAY, GROUND, TEXT, WHITE};
 use crate::lang::tr;
-use crate::tiles::claude::{self, State};
+use crate::tiles::claude::{self, Activity};
 use crate::tiles::music::{draw_bars, Artwork, Music, Track, COVER_WIDTH, SPAN};
 use std::path::Path;
 use unicode_width::UnicodeWidthChar;
@@ -21,14 +21,14 @@ pub struct BlockView {
     music: Music,
     /// The lines already in the terminal.
     shown: Vec<String>,
-    state: Option<State>,
+    activity: Option<Activity>,
     claude_step: i32,
     step: i32,
 }
 
 impl BlockView {
     pub fn new() -> BlockView {
-        BlockView { music: Music::without_buttons(), shown: vec![], state: None, claude_step: 0, step: 0 }
+        BlockView { music: Music::without_buttons(), shown: vec![], activity: None, claude_step: 0, step: 0 }
     }
 
     /// Everything will be written again.
@@ -38,10 +38,9 @@ impl BlockView {
 
     /// What must be written to show the current state.
     pub fn draw(&mut self, run: &Path, (columns, rows): Size, now: f64) -> String {
-        let (state, sessions) = claude::current_state(run, now);
+        let activity = claude::current(run, now);
         self.music.load(run, now);
-        if self.state != Some(state) {
-            self.state = Some(state);
+        if !self.activity.as_ref().is_some_and(|before| activity.continues(before)) {
             self.claude_step = 1;
         }
         let (lines, left) = if columns < SMALLEST.0 || rows < SMALLEST.1 {
@@ -49,14 +48,15 @@ impl BlockView {
         } else {
             let reduction = if columns >= FULL.0 && rows >= FULL.1 { 1 } else { 2 };
             let music = self.music_lines(now, reduction);
-            let claude = claude_lines(state, sessions, self.claude_step, reduction);
+            let claude = claude_lines(&activity, self.claude_step, reduction);
             let width = (COVER_WIDTH + ART_WIDTH) / reduction;
             let space = (columns - width).min(40);
             (side_by_side(&music, COVER_WIDTH / reduction, space, &claude), (columns - width - space) / 2)
         };
-        if !state.is_asleep() || self.step % 3 == 0 {
+        if !activity.state.is_asleep() || self.step % 3 == 0 {
             self.claude_step += 1;
         }
+        self.activity = Some(activity);
         self.step += 1;
         self.update(lines, left, rows)
     }
@@ -124,10 +124,10 @@ fn track_lines(
     lines
 }
 
-fn claude_lines(state: State, sessions: usize, step: i32, reduction: usize) -> Vec<String> {
+fn claude_lines(activity: &Activity, step: i32, reduction: usize) -> Vec<String> {
     let width = ART_WIDTH / reduction;
-    let (text, color) = claude::caption(state, sessions);
-    let mut lines = image_lines(&claude::scene(state.name(), step), SCENE_ROWS, reduction);
+    let (text, color) = activity.caption();
+    let mut lines = image_lines(&activity.scene(step), SCENE_ROWS, reduction);
     lines.push(text_line(&centered(&text, width), width, color, GROUND, 0));
     lines
 }

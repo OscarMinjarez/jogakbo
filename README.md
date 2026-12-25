@@ -4,7 +4,7 @@
 
 Shows at a glance what is happening on your PC. The name comes from the
 [jogakbo](https://en.wikipedia.org/wiki/Jogakbo) (조각보), the Korean patchwork cloth. It is a
-single program of about 1 MB, written in Rust, and it can be used in two ways:
+single program of about 2 MB, written in Rust, and it can be used in two ways:
 
 - **In a terminal**, on the same PC. To see it on another screen, such as a tablet used as an
   extra monitor, drag the window there and make it full screen.
@@ -13,16 +13,17 @@ single program of about 1 MB, written in Rust, and it can be used in two ways:
 
 ![Dock on 1280×800](docs/dock.png)
 
-- **Claude** (1 tile): what Claude Code is doing on the PC.
+- **Claude** (1 tile): what Claude Code, [or another AI](#claude-and-other-ais), is doing on the PC.
 - **Music** (2×2): pixelated cover of what is playing in Spotify or the browser.
 - **Weather** (1 tile): the temperature and conditions shown by the Windows taskbar, with
-  an animated icon. No other service is queried.
-- **Messages** (1 tile): the latest WhatsApp or Discord notification in Windows: the app,
+  an animated icon, without asking any other service. On Linux, that of [your city](#on-linux).
+- **Messages** (1 tile): the latest WhatsApp or Discord notification: the app,
   who it is from and how many there are.
 - **PC** (1 tile): CPU and memory in use.
 - **Volume** (2×1): a bar for the PC and another for the program that plays: Spotify, or the
   browser with YouTube or Netflix.
-- **Microphone** (1 tile): whether some program is listening to you and whether it is muted.
+- **Microphone** (1 tile): whether some program is listening to you and whether it is muted. On
+  Linux it also moves with your voice.
 - **Pet** (2×1): a cat that dances to the music, sleeps from 22 to 7 h and opens an umbrella
   when it rains.
 
@@ -39,15 +40,16 @@ single program of about 1 MB, written in Rust, and it can be used in two ways:
 | | |
 |---|---|
 | Processor | 64-bit ARM, 32-bit ARMv7 or 64-bit PC |
-| In a terminal | Windows: everything. Linux: opens, but only Claude works for now. macOS: untested |
+| In a terminal | Windows and Linux: everything. macOS: opens, but only Claude works; untested |
 | On the whole screen | Linux with `/dev/fb0`, with systemd or OpenRC |
 | Screen | Any size and rotation, 16, 24 or 32 bits. Music needs 380×410 |
 | Languages | English, Spanish and Korean |
-| Sending PC | Claude: Windows and Linux. Everything else: Windows only |
+| Sending PC | Windows or Linux |
 
 Used on a Huawei MediaPad T3 8. Version 0.2 was tested in virtual machines with Debian 13
-and Alpine 3.22; the 0.6 packages, only installing, updating and removing them in containers. Sending
-from Linux is untested. Android does not work: the device must run Linux, for example
+and Alpine 3.22; the 0.6 packages, only installing, updating and removing them in containers. On Linux,
+the desktop data was tried on Ubuntu 26.04 with KDE Plasma and PipeWire; sending to a device, only with a
+simulated connection. Android does not work: the device must run Linux, for example
 [postmarketOS](https://postmarketos.org).
 
 ## Install
@@ -77,16 +79,48 @@ in `jogakbo.conf`.
 jogakbo          # q quits
 ```
 
-On Windows, the dock itself reads the music, weather, messages and usage while it is open. You
-need a terminal with sixel, such as Windows Terminal 1.22 or later; 130×44 shows all the tiles
+On Windows and Linux, the dock itself reads the music, weather, messages and usage while it is open. You
+need a terminal with sixel, such as Windows Terminal 1.22 or later, or Konsole; 130×44 shows all the tiles
 and in smaller windows only those that fit are shown. Other terminals get a version with only
 music and Claude, made of colored blocks.
 
-For Claude, `jogakbo claude` shows what to add to `~/.claude/settings.json`; it needs bash, which on
+For Claude, `jogakbo hooks claude` shows what to add to `~/.claude/settings.json`; it needs bash, which on
 Windows comes with Git. The settings go in `%LOCALAPPDATA%\jogakbo\jogakbo.conf` on Windows and
 `~/.local/state/jogakbo/jogakbo.conf` on Linux; `scripts/jogakbo.conf` is an example.
 
-**Lyrics.** With `lyrics = yes` in `jogakbo.conf`, the lyrics of the songs of Spotify go over the
+### Claude and other AIs
+
+`jogakbo hooks NAME` shows what to add, and to which file, for `claude`, `codex`, `gemini`, `copilot`, `cursor` and
+`qwen`. Codex also asks you to approve them, with `/hooks`. Each one has the mascot in its own color; with several at
+the same time, the one that needs you goes first.
+
+Any other program can say what it is doing with a command; `jogakbo hooks` shows it. For example, with Aider:
+
+```
+aider --notifications-command "bash ~/.local/state/jogakbo/claude-hook.sh aider waiting"
+```
+
+Only that of Claude Code was tried with the program itself; the others follow their documentation.
+
+### On Linux
+
+Nothing has to be configured except the weather:
+
+- **Music**: any player that the desktop can control (MPRIS), browsers included. The covers that are
+  on the Internet, such as those of Spotify, are downloaded from there.
+- **Volume and microphone**: with `pactl`, which works with PipeWire and PulseAudio. If it is missing, install
+  `pulseaudio-utils` (`libpulse` on Arch). To move with your voice, the dock measures how loud the microphone
+  is, only while another program is already listening and it is not muted. The sound is not stored or sent.
+- **Messages**: the notifications that arrive while the dock is open, from the programs or from their
+  pages in Chrome, Brave and similar browsers. The dock sees all the notifications of the desktop to find
+  them, and only keeps the app, the name and the time.
+- **Weather**: write `city = Guadalajara`, or `city = 20.67,-103.35`, in `jogakbo.conf`. It comes from
+  [Open-Meteo](https://open-meteo.com), so the city is sent there; without it, nothing is asked. For
+  Fahrenheit, `fahrenheit = yes`.
+
+### Lyrics
+
+With `lyrics = yes` in `jogakbo.conf`, the lyrics of the songs of Spotify go over the
 cover, line by line, if the tile is at least two rows high. They come from
 [LRCLIB](https://lrclib.net), so the title, the artist and the length of each song are sent there;
 that is why they are off unless you turn them on. What plays in the browser is never sent.
@@ -104,7 +138,7 @@ With a finger on a touch screen, or with the mouse in a terminal that shows imag
 
 Keys in the terminal: arrows or `+` and `-` for the volume, `m` mutes, space pauses, `n` and `b`
 change the song. Places and sizes are saved in `jogakbo.conf`. Music, volume and
-opening programs only work with a Windows PC.
+opening programs need a PC with Windows or Linux.
 
 ## Install on another device
 
@@ -143,13 +177,13 @@ To add a language, see `src/lang/texts.rs`.
 You need key-based SSH access, without a password.
 
 1. Write `user@ip` in `~/.local/state/jogakbo/device.txt` (`%LOCALAPPDATA%\jogakbo` on Windows).
-   On Windows step 2 does it for you.
-2. Windows: `jogakbo send user@ip` (later, `jogakbo send` is enough); it runs until it is closed. It
-   also brings back what is touched there. For the weather, the widgets button must be visible on
-   the taskbar. For messages, the app must show notifications in Windows.
-3. Claude: `jogakbo claude` shows what to add to `~/.claude/settings.json`.
+   Step 2 does it for you.
+2. `jogakbo send user@ip` (later, `jogakbo send` is enough); it runs until it is closed. It
+   also brings back what is touched there. On Windows, the widgets button must be visible on
+   the taskbar for the weather. For messages, the app must show notifications.
+3. Claude and other AIs: [the same](#claude-and-other-ais) as in a terminal.
 
-Data travels over SSH. From Claude only a session code, the kind of activity and the time are
+Data travels over SSH. From Claude and other AIs only their name, a session code, the kind of activity and the time are
 sent: never messages, commands or files. From music, the title, artist, progress and cover of
 **any** audio in the browser are sent, not just YouTube. From messages, the app, how many
 there are, and the name and time of the last one: never the text.

@@ -6,7 +6,7 @@ mod claude;
 mod feed;
 
 pub use claude::claude_in;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub use feed::feed;
 pub use feed::feed_in;
 

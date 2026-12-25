@@ -9,14 +9,27 @@ const CURL_OPTIONS: [&str; 7] = ["-fsSL", "--max-time", "30", "--proto-redir", "
 
 /// A small text; None if it cannot be downloaded.
 pub fn text(url: &str) -> Option<String> {
+    String::from_utf8(bytes(url)?).ok()
+}
+
+/// The same with something that is not text.
+pub fn bytes(url: &str) -> Option<Vec<u8>> {
     downloaders().into_iter().find_map(|(program, options)| {
         let mut command = Command::new(program);
         command.args(options).arg(url).stdin(Stdio::null()).stderr(Stdio::null());
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut command, crate::computer::NO_WINDOW);
-        let output = command.output().ok().filter(|output| output.status.success())?;
-        String::from_utf8(output.stdout).ok()
+        command.output().ok().filter(|output| output.status.success()).map(|output| output.stdout)
     })
+}
+
+/// For an address: everything but plain letters and digits becomes %XX.
+pub fn encode(text: &str) -> String {
+    let encode_byte = |byte: u8| match byte {
+        b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' => char::from(byte).to_string(),
+        _ => format!("%{byte:02X}"),
+    };
+    text.bytes().map(encode_byte).collect()
 }
 
 /// Programs that write to their output what they download, in order of preference.
@@ -69,4 +82,9 @@ fn installer() -> std::io::Result<Command> {
 fn plain(path: &std::path::Path) -> String {
     let text = path.display().to_string();
     text.strip_prefix(r"\\?\").unwrap_or(&text).to_string()
+}
+
+#[test]
+fn addresses() {
+    assert_eq!(encode("Más & más?"), "M%C3%A1s%20%26%20m%C3%A1s%3F");
 }

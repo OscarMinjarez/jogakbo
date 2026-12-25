@@ -1,4 +1,4 @@
-//! Reads base64.
+//! Reads and, on Linux, writes base64.
 
 /// None if there is anything strange in the text.
 pub fn decode(text: &str) -> Option<Vec<u8>> {
@@ -21,6 +21,29 @@ pub fn decode(text: &str) -> Option<Vec<u8>> {
         }
     }
     Some(bytes)
+}
+
+#[cfg(target_os = "linux")]
+pub fn encode(bytes: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for group in bytes.chunks(3) {
+        let byte = |i: usize| u32::from(group.get(i).copied().unwrap_or(0));
+        let buffer = byte(0) << 16 | byte(1) << 8 | byte(2);
+        for i in 0..4 {
+            let letter = LETTERS[(buffer >> (18 - 6 * i)) as usize & 63];
+            text.push(if i <= group.len() { letter.into() } else { '=' });
+        }
+    }
+    text
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn encoding() {
+    for (bytes, text) in [(&[0, 1, 2, 255][..], "AAEC/w=="), (b"abc", "YWJj"), (b"ab", "YWI="), (b"", "")] {
+        assert_eq!(encode(bytes), text);
+    }
 }
 
 #[test]

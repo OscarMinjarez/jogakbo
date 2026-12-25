@@ -41,7 +41,8 @@ pub fn states(file: &str) -> Result<(), String> {
     let (font, span) = (font::small(), Span::new(1, 1));
     let mut sheet = Image::new((span.width() + SPACE) * claude::STATES.len(), span.height(), BLACK);
     for (i, state) in claude::State::all().enumerate() {
-        let tile = claude::render(&font, span, state, 9 + i as i32, 1, None);
+        let activity = claude::Activity { state, sessions: 1, ..Default::default() };
+        let tile = claude::render(&font, span, &activity, 9 + i as i32, None);
         sheet.paste(&tile, i * (span.width() + SPACE), 0);
     }
     write(file, sheet.png())

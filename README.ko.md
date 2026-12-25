@@ -3,7 +3,7 @@
 [English](README.md) · [Español](README.es.md) · [한국어](README.ko.md)
 
 PC에서 일어나는 일을 한눈에 보여 줍니다. 이름은 조각보에서 따왔습니다.
-Rust로 만든 약 1MB짜리 프로그램 하나이며, 두 가지 방법으로 쓸 수 있습니다.
+Rust로 만든 약 2MB짜리 프로그램 하나이며, 두 가지 방법으로 쓸 수 있습니다.
 
 - **터미널에서**: 같은 PC에서 실행합니다. 보조 모니터로 쓰는 태블릿 같은 다른 화면에서 보려면
   창을 그 화면으로 옮겨 전체 화면으로 만드세요.
@@ -12,14 +12,14 @@ Rust로 만든 약 1MB짜리 프로그램 하나이며, 두 가지 방법으로 
 
 ![1280×800 화면의 도크](docs/dock-ko.png)
 
-- **Claude** (타일 1개): PC에서 Claude Code가 하고 있는 작업.
+- **Claude** (타일 1개): PC에서 Claude Code나 [다른 AI](#claude와-다른-ai)가 하고 있는 작업.
 - **음악** (2×2): Spotify나 브라우저에서 재생 중인 곡의 픽셀 커버.
 - **날씨** (타일 1개): Windows 작업 표시줄에 나오는 기온과 날씨를 움직이는 아이콘으로 표시.
-  다른 서비스에는 접속하지 않습니다.
-- **메시지** (타일 1개): Windows에 온 가장 최근의 WhatsApp 또는 Discord 알림(앱, 보낸 사람, 개수).
+  다른 서비스에는 접속하지 않습니다. 리눅스에서는 [설정한 도시](#리눅스에서)의 날씨.
+- **메시지** (타일 1개): 가장 최근의 WhatsApp 또는 Discord 알림(앱, 보낸 사람, 개수).
 - **PC** (타일 1개): CPU와 메모리 사용량.
 - **음량** (2×1): PC 음량과 재생 중인 프로그램(Spotify, 또는 YouTube나 Netflix를 튼 브라우저)의 음량.
-- **마이크** (타일 1개): 프로그램이 듣고 있는지, 음소거 상태인지 표시합니다.
+- **마이크** (타일 1개): 프로그램이 듣고 있는지, 음소거 상태인지 표시합니다. 리눅스에서는 목소리에 맞춰 움직입니다.
 - **고양이** (2×1): 음악에 맞춰 춤추고, 22시부터 7시까지 자고, 비가 오면 우산을 씁니다.
 
 ![Claude 상태](docs/claude.png)
@@ -35,15 +35,16 @@ Rust로 만든 약 1MB짜리 프로그램 하나이며, 두 가지 방법으로 
 | | |
 |---|---|
 | 프로세서 | 64비트 ARM, 32비트 ARMv7, 64비트 PC |
-| 터미널에서 | Windows: 모두 지원. 리눅스: 열리지만 아직 Claude만 작동. macOS: 시험하지 않음 |
+| 터미널에서 | Windows와 리눅스: 모두 지원. macOS: 열리지만 Claude만 작동, 시험하지 않음 |
 | 전체 화면에서 | `/dev/fb0`이 있는 리눅스, systemd 또는 OpenRC |
 | 화면 | 모든 크기와 회전, 16·24·32비트. 음악 타일은 380×410 필요 |
 | 언어 | 영어, 스페인어, 한국어 |
-| 데이터를 보내는 PC | Claude: Windows와 리눅스. 나머지: Windows만 |
+| 데이터를 보내는 PC | Windows 또는 리눅스 |
 
 Huawei MediaPad T3 8에서 사용 중입니다. 0.2 버전은 Debian 13과 Alpine 3.22 가상 머신에서
-시험했고, 0.6 패키지는 컨테이너에서 설치, 업데이트, 제거만 시험했습니다. 리눅스에서 보내는 기능은
-시험하지 않았습니다. 안드로이드에서는 동작하지 않으며, [postmarketOS](https://postmarketos.org)
+시험했고, 0.6 패키지는 컨테이너에서 설치, 업데이트, 제거만 시험했습니다. 리눅스 데스크톱의
+데이터는 KDE Plasma와 PipeWire를 쓰는 Ubuntu 26.04에서 시험했고, 다른 기기로 보내는 기능은 모의
+연결로만 시험했습니다. 안드로이드에서는 동작하지 않으며, [postmarketOS](https://postmarketos.org)
 같은 리눅스가 설치되어 있어야 합니다.
 
 ## 설치
@@ -73,15 +74,46 @@ curl -fsSL https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.
 jogakbo          # q로 종료
 ```
 
-Windows에서는 도크가 열려 있는 동안 음악, 날씨, 메시지, 사용량을 직접 읽습니다. Windows Terminal
-1.22 이상처럼 sixel을 지원하는 터미널이 필요합니다. 130×44이면 모든 타일이 보이고, 더 작은 창에서는
+Windows와 리눅스에서는 도크가 열려 있는 동안 음악, 날씨, 메시지, 사용량을 직접 읽습니다. Windows Terminal
+1.22 이상이나 Konsole처럼 sixel을 지원하는 터미널이 필요합니다. 130×44이면 모든 타일이 보이고, 더 작은 창에서는
 들어가는 타일만 보입니다. 다른 터미널에서는 음악과 Claude만 색 블록으로 표시됩니다.
 
-Claude 타일을 쓰려면 `jogakbo claude`가 보여 주는 내용을 `~/.claude/settings.json`에 추가하세요.
+Claude 타일을 쓰려면 `jogakbo hooks claude`가 보여 주는 내용을 `~/.claude/settings.json`에 추가하세요.
 bash가 필요하며, Windows에서는 Git에 들어 있습니다. 설정 파일은 Windows에서는 `%LOCALAPPDATA%\jogakbo\jogakbo.conf`, 리눅스에서는
 `~/.local/state/jogakbo/jogakbo.conf`이며, `scripts/jogakbo.conf`가 예시입니다.
 
-**가사.** `jogakbo.conf`에 `lyrics = yes`를 적으면 Spotify 노래의 가사가 커버 위에 한 줄씩
+### Claude와 다른 AI
+
+`jogakbo hooks 이름`은 `claude`, `codex`, `gemini`, `copilot`, `cursor`, `qwen`에 무엇을 어느 파일에 추가할지 보여
+줍니다. Codex는 `/hooks`로 승인도 해야 합니다. AI마다 마스코트 색이 다르고, 여러 개가 동시에 있으면 확인이
+필요한 것이 먼저 나옵니다.
+
+다른 프로그램도 명령 하나로 작업 상태를 알릴 수 있으며, `jogakbo hooks`가 그 명령을 보여 줍니다. 예를 들어 Aider:
+
+```
+aider --notifications-command "bash ~/.local/state/jogakbo/claude-hook.sh aider waiting"
+```
+
+실제 프로그램으로 시험한 것은 Claude Code뿐이며, 나머지는 각 문서를 따랐습니다.
+
+### 리눅스에서
+
+날씨 말고는 설정할 것이 없습니다.
+
+- **음악**: 브라우저를 포함해 데스크톱에서 제어할 수 있는(MPRIS) 모든 플레이어. Spotify처럼 인터넷에
+  있는 커버는 그곳에서 내려받습니다.
+- **음량과 마이크**: PipeWire와 PulseAudio에서 모두 되는 `pactl`을 씁니다. 없으면
+  `pulseaudio-utils`(Arch는 `libpulse`)를 설치하세요. 목소리에 맞춰 움직이도록 마이크 음량을 재지만, 다른
+  프로그램이 이미 듣고 있고 음소거가 아닐 때만 잽니다. 소리는 저장하거나 보내지 않습니다.
+- **메시지**: 도크가 열려 있는 동안 프로그램이나 Chrome, Brave 같은 브라우저의 웹 페이지에서 온 알림.
+  이를 찾으려고 데스크톱의 모든 알림을 보지만, 앱, 이름, 시각만 저장합니다.
+- **날씨**: `jogakbo.conf`에 `city = Seoul` 또는 `city = 37.57,126.98`을 적습니다.
+  [Open-Meteo](https://open-meteo.com)에서 가져오며 이때 도시를 보냅니다. 적지 않으면 아무것도 묻지
+  않습니다. 화씨는 `fahrenheit = yes`.
+
+### 가사
+
+`jogakbo.conf`에 `lyrics = yes`를 적으면 Spotify 노래의 가사가 커버 위에 한 줄씩
 나옵니다. 타일 높이가 두 칸 이상이어야 합니다. 가사는 [LRCLIB](https://lrclib.net)에서 가져오며, 이때
 노래의 제목, 가수, 길이를 보냅니다. 그래서 직접 켜기 전에는 꺼져 있습니다. 브라우저에서 재생하는
 내용은 보내지 않습니다.
@@ -98,7 +130,7 @@ bash가 필요하며, Windows에서는 Git에 들어 있습니다. 설정 파일
 | 움직이지 않고 0.5초 누르기 | 테두리가 나타납니다. 변이나 모서리를 끌어 크기를 바꾸고, 바깥을 누르면 끝납니다 |
 
 터미널 키: 화살표 또는 `+`와 `-`는 음량, `m`은 음소거, 스페이스는 일시정지, `n`과 `b`는 곡 변경.
-위치와 크기는 `jogakbo.conf`에 저장됩니다. 음악, 음량, 프로그램 열기는 Windows PC에서만 됩니다.
+위치와 크기는 `jogakbo.conf`에 저장됩니다. 음악, 음량, 프로그램 열기는 Windows나 리눅스 PC가 필요합니다.
 
 ## 다른 기기에 설치하기
 
@@ -135,12 +167,12 @@ sixel을 지원하는 터미널(Windows Terminal 1.22 이상)에서는 창이 �
 비밀번호 없이 키로 SSH 접속이 되어야 합니다.
 
 1. `~/.local/state/jogakbo/device.txt`(Windows는 `%LOCALAPPDATA%\jogakbo`)에 `user@ip`를 적습니다.
-   Windows에서는 2번이 대신 해 줍니다.
-2. Windows: `jogakbo send user@ip`(다음부터는 `jogakbo send`만). 닫을 때까지 실행되며,
-   기기에서 누른 것도 PC로 전달합니다. 날씨는 작업 표시줄에 위젯 버튼이 보여야 하고, 메시지는 앱이 Windows 알림을 띄워야 합니다.
-3. Claude: `jogakbo claude`가 보여 주는 내용을 `~/.claude/settings.json`에 추가합니다.
+   2번이 대신 해 줍니다.
+2. `jogakbo send user@ip`(다음부터는 `jogakbo send`만). 닫을 때까지 실행되며,
+   기기에서 누른 것도 PC로 전달합니다. Windows에서 날씨를 보내려면 작업 표시줄에 위젯 버튼이 보여야 하고, 메시지는 앱이 알림을 띄워야 합니다.
+3. Claude와 다른 AI: 터미널에서와 [같습니다](#claude와-다른-ai).
 
-데이터는 SSH로 전송됩니다. Claude는 세션 코드, 활동 종류, 시각만 보내며 메시지, 명령, 파일은
+데이터는 SSH로 전송됩니다. Claude와 다른 AI는 이름, 세션 코드, 활동 종류, 시각만 보내며 메시지, 명령, 파일은
 절대 보내지 않습니다. 음악은 YouTube뿐 아니라 브라우저의 **모든** 오디오의 제목, 아티스트, 진행
 상황, 커버를 보냅니다. 메시지는 앱, 개수, 마지막 메시지의 이름과 시각만 보내며 내용은 절대
 보내지 않습니다.

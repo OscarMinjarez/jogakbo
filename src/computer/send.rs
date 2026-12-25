@@ -1,24 +1,22 @@
 //! send: the data of this PC goes to the dock of another device over SSH, and what is touched
 //! there comes back.
-use super::feeder::{Feeder, NO_WINDOW};
+use super::feeder::Feeder;
 use super::mixer::Mixer;
 use super::user_dir;
 use crate::lang::tr;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
+use std::thread;
 use std::time::{Duration, Instant};
-use std::{env, thread};
 
 const RETRY: Duration = Duration::from_secs(15);
 const CHECK: Duration = Duration::from_secs(5);
 const KINDS: [&str; 5] = ["weather", "pc", "messages", "volumes", "mic"];
-const SSH: &str = r"System32\OpenSSH\ssh.exe";
 const SSH_OPTIONS: [&str; 9] = [
     "-T",
     "-o",
@@ -135,14 +133,12 @@ impl Sending {
     }
 
     fn connect(&self) -> Option<Child> {
-        let ssh = Path::new(&env::var_os("SystemRoot")?).join(SSH);
-        let mut ssh = Command::new(ssh)
+        let mut ssh = ssh()?
             .args(SSH_OPTIONS)
             .args([&self.device, REMOTE_PROGRAM])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .creation_flags(NO_WINDOW)
             .spawn()
             .ok()?;
         let mixer = self.mixer.clone();
@@ -164,6 +160,19 @@ impl Sending {
             self.connection = None;
         }
     }
+}
+
+#[cfg(windows)]
+fn ssh() -> Option<Command> {
+    let program = Path::new(&std::env::var_os("SystemRoot")?).join(r"System32\OpenSSH\ssh.exe");
+    let mut ssh = Command::new(program);
+    std::os::windows::process::CommandExt::creation_flags(&mut ssh, super::NO_WINDOW);
+    Some(ssh)
+}
+
+#[cfg(target_os = "linux")]
+fn ssh() -> Option<Command> {
+    Some(Command::new("ssh"))
 }
 
 /// What a line is about. Music has no name of its own.

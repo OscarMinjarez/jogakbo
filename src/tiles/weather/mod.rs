@@ -1,4 +1,4 @@
-//! The weather shown by the Windows taskbar.
+//! The weather: the one shown by the Windows taskbar or, on Linux, that of the chosen city.
 pub mod sky;
 mod words;
 

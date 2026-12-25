@@ -1,9 +1,10 @@
-//! What Claude Code is doing, acted out by its mascot.
+//! What Claude Code, or another AI, is doing, acted out by its mascot.
+mod ai;
 mod scene;
 mod snowman;
 
-pub use scene::scene;
-use scene::{happy_scene, on_wide_floor};
+pub use ai::Ai;
+use scene::{happy_scene, on_wide_floor, scene};
 
 use super::{draw_footer, modified, new_tile, seconds};
 use crate::graphics::{Font, Image, Pixel, Span, GREEN, RED, TEXT, YELLOW};
@@ -36,8 +37,14 @@ pub const STATES: [(&str, &str); 13] = [
 ];
 
 /// Position in STATES.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct State(usize);
+
+impl Default for State {
+    fn default() -> State {
+        State::ASLEEP
+    }
+}
 
 impl State {
     const ASLEEP: State = State(STATES.len() - 1);
@@ -67,31 +74,55 @@ fn is_action(name: &str) -> bool {
     matches!(name, "writing" | "reading" | "running" | "web" | "agents" | "working")
 }
 
-/// The most important state among all open sessions, and how many are active.
-pub fn current_state(run: &Path, now: f64) -> (State, usize) {
-    let mut states = vec![];
-    for entry in fs::read_dir(run).into_iter().flatten().flatten() {
-        if !entry.file_name().as_encoded_bytes().starts_with(b".") {
-            states.extend(session_state(&entry.path(), now));
-        }
-    }
-    let active = states.iter().filter(|state| state.is_active()).count();
-    (states.into_iter().min().unwrap_or(State::ASLEEP), active)
+/// What is shown of all the open sessions.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Activity {
+    pub state: State,
+    /// How many are active.
+    pub sessions: usize,
+    /// Whose session it is.
+    pub ai: Ai,
 }
 
-/// Each session has a file: state, time and the action before it.
-fn session_state(path: &Path, now: f64) -> Option<State> {
+/// One session: its state, and seconds since it changed.
+struct Session {
+    state: State,
+    age: f64,
+    ai: Ai,
+}
+
+/// The most important state and, of several that are the same, the latest one.
+pub fn current(run: &Path, now: f64) -> Activity {
+    let mut sessions = vec![];
+    for entry in fs::read_dir(run).into_iter().flatten().flatten() {
+        if !entry.file_name().as_encoded_bytes().starts_with(b".") {
+            sessions.extend(read_session(&entry.path(), now));
+        }
+    }
+    let active = sessions.iter().filter(|session| session.state.is_active()).count();
+    let order = |a: &Session, b: &Session| a.state.cmp(&b.state).then(a.age.total_cmp(&b.age));
+    let shown = sessions.into_iter().min_by(order);
+    shown.map_or(Activity::default(), |shown| Activity { state: shown.state, sessions: active, ai: shown.ai })
+}
+
+/// Each session has a file.
+fn read_session(path: &Path, now: f64) -> Option<Session> {
     let text = fs::read_to_string(path).ok()?;
-    let mut age = now - seconds(modified(path)?);
-    let mut words = text.split_whitespace();
-    let mut name = words.next()?;
+    let age = now - seconds(modified(path)?);
     if age > FORGET_SECONDS {
         let _ = fs::remove_file(path);
         return None;
     }
+    parse_session(&text, age)
+}
+
+/// State, time, the action before it and whose it is.
+fn parse_session(text: &str, mut age: f64) -> Option<Session> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut name = *words.first()?;
     State::from_name(name)?;
     if name == "thinking" && age < ACTION_SECONDS {
-        name = words.nth(1).filter(|previous| is_action(previous)).unwrap_or(name);
+        name = words.get(2).copied().filter(|previous| is_action(previous)).unwrap_or(name);
     }
     if matches!(name, "done" | "error") && age > RESULT_SECONDS {
         name = "ready";
@@ -102,38 +133,79 @@ fn session_state(path: &Path, now: f64) -> Option<State> {
     if name == "ready" && age > SLEEP_SECONDS {
         name = "asleep";
     }
-    State::from_name(name)
+    Some(Session {
+        state: State::from_name(name)?,
+        age,
+        ai: words.get(3).map_or(Ai::default(), |ai| Ai::new(ai)),
+    })
 }
 
-pub fn caption(state: State, sessions: usize) -> (String, Pixel) {
-    let text = tr(STATES[state.0].1);
-    let color = match state.name() {
-        "waiting" => YELLOW,
-        "done" => GREEN,
-        "error" => RED,
-        _ => TEXT,
-    };
-    let text = if sessions > 1 { format!("{text} ({sessions})") } else { text.to_string() };
-    (text, color)
+impl Activity {
+    /// Whether the animation goes on from the previous one.
+    pub fn continues(&self, before: &Activity) -> bool {
+        self.state == before.state && self.ai == before.ai
+    }
+
+    /// With its name if it is not Claude.
+    pub fn caption(&self) -> (String, Pixel) {
+        let mut text = tr(STATES[self.state.0].1).to_string();
+        let color = match self.state.name() {
+            "waiting" => YELLOW,
+            "done" => GREEN,
+            "error" => RED,
+            _ => TEXT,
+        };
+        if !self.ai.is_claude() {
+            text = format!("{}: {text}", self.ai.name());
+        }
+        if self.sessions > 1 {
+            text += &format!(" ({})", self.sessions);
+        }
+        (text, color)
+    }
+
+    pub fn scene(&self, step: i32) -> Image {
+        self.ai.paint(scene(self.state.name(), step))
+    }
 }
 
 /// poked: steps since it was touched.
-pub fn render(
-    font: &Font,
-    span: Span,
-    state: State,
-    step: i32,
-    sessions: usize,
-    poked: Option<i32>,
-) -> Image {
+pub fn render(font: &Font, span: Span, activity: &Activity, step: i32, poked: Option<i32>) -> Image {
     let mut tile = new_tile(span);
     let size = span.art(1);
     let art = match poked {
-        Some(poked) => happy_scene(poked),
-        None => scene(state.name(), step),
+        Some(poked) => activity.ai.paint(happy_scene(poked)),
+        None => activity.scene(step),
     };
     tile.paste(&on_wide_floor(&art, size.width, size.height).upscale(size.scale), 0, 0);
-    let (text, color) = caption(state, sessions);
+    let (text, color) = activity.caption();
     draw_footer(&mut tile, font, &text, color);
     tile
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sessions() {
+        for (text, age, state, ai) in [
+            ("writing 1 none codex", 0.0, "writing", "Codex"),
+            ("thinking 1 running", 1.0, "running", "Claude"),
+            ("thinking 1 none gemini", 1.0, "thinking", "Gemini"),
+            ("done 1", 100.0, "ready", "Claude"),
+        ] {
+            let session = parse_session(text, age).unwrap();
+            assert_eq!((session.state.name(), session.ai.name().as_str()), (state, ai), "{text}");
+        }
+        assert!(parse_session("dancing 1", 0.0).is_none() && parse_session("", 0.0).is_none());
+    }
+
+    #[test]
+    fn captions() {
+        let state = State::from_name("writing").unwrap();
+        let caption = |ai: &str, sessions| Activity { state, sessions, ai: Ai::new(ai) }.caption().0;
+        assert_eq!(caption("claude", 1), tr("Coding"));
+        assert_eq!(caption("codex", 2), format!("Codex: {} (2)", tr("Coding")));
+    }
 }

@@ -71,10 +71,21 @@ pub fn read_keys(milliseconds: u64) -> Option<Vec<u8>> {
 }
 
 pub fn local_hour(now: f64) -> i64 {
+    local_time(now).tm_hour as i64
+}
+
+/// Seconds of difference with UTC.
+#[cfg(target_os = "linux")]
+pub fn utc_offset(now: f64) -> i64 {
+    #[allow(clippy::useless_conversion)] // on 32 bits it is shorter
+    i64::from(local_time(now).tm_gmtoff)
+}
+
+fn local_time(now: f64) -> libc::tm {
     unsafe {
         let mut time: libc::tm = std::mem::zeroed();
         libc::localtime_r(&(now as _), &mut time);
-        time.tm_hour as i64
+        time
     }
 }
 
