@@ -2,6 +2,7 @@
 mod console;
 mod framebuffer;
 pub mod pipes;
+mod placement;
 mod service;
 mod touch;
 
@@ -17,6 +18,8 @@ pub fn info() -> Result<(), String> {
     let config = Config::load();
     let screen = Framebuffer::open(&config)?;
     println!("{}", screen.description);
-    print_layout(&config, &Grid::new(screen.width, screen.height));
+    let (width, height) =
+        config.grid().map_or((screen.width, screen.height), |(columns, rows)| Grid::size_for(columns, rows));
+    print_layout(&config, std::path::Path::new(crate::computer::SYSTEM_TILES), &Grid::new(width, height));
     Ok(())
 }

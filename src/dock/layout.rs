@@ -2,13 +2,14 @@
 use crate::config::Config;
 use crate::graphics::{Grid, Span};
 use crate::lang::fill;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
+use std::sync::Mutex;
 
 /// Column and row, from 0.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Cell(pub usize, pub usize);
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Tile {
     Music,
     Claude,
@@ -18,10 +19,15 @@ pub enum Tile {
     Pet,
     Volume,
     Mic,
+    /// One made by the person, with its name in jogakbo.conf.
+    Custom(&'static str),
 }
 
+/// Before the name of the tiles made by the person, so that it is never that of a setting.
+const CUSTOM_PREFIX: &str = "tile.";
+
 impl Tile {
-    /// In the order in which they take their place.
+    /// Those of the program, in the order in which they take their place.
     pub const ALL: [Tile; 8] = [
         Tile::Music,
         Tile::Claude,
@@ -32,6 +38,27 @@ impl Tile {
         Tile::Volume,
         Tile::Mic,
     ];
+
+    pub fn custom(name: &str) -> Tile {
+        // each name is kept only once, and there are few: this way a tile can be copied
+        static NAMES: Mutex<Vec<&str>> = Mutex::new(vec![]);
+        let name = format!("{CUSTOM_PREFIX}{name}");
+        let mut names = NAMES.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let known = names.iter().copied().find(|known| *known == name);
+        Tile::Custom(known.unwrap_or_else(|| {
+            let name: &'static str = Box::leak(name.into_boxed_str());
+            names.push(name);
+            name
+        }))
+    }
+
+    /// The name of its file, if the person made it.
+    pub fn custom_name(self) -> Option<&'static str> {
+        match self {
+            Tile::Custom(name) => name.strip_prefix(CUSTOM_PREFIX),
+            _ => None,
+        }
+    }
 
     /// Name in jogakbo.conf.
     pub fn name(self) -> &'static str {
@@ -44,6 +71,7 @@ impl Tile {
             Tile::Pet => "pet",
             Tile::Volume => "volume",
             Tile::Mic => "mic",
+            Tile::Custom(name) => name,
         }
     }
 
@@ -100,14 +128,14 @@ impl Place {
 
 /// The place of each tile; the ones that are not shown have none.
 #[derive(Clone, Default, PartialEq, Debug)]
-pub struct Layout([Option<Place>; Tile::ALL.len()]);
+pub struct Layout(BTreeMap<Tile, Place>);
 
 impl Layout {
     /// The configured places and, for the rest, the first free one where each tile fits.
-    pub fn from_config(config: &Config, grid: &Grid, warn: bool) -> Layout {
+    pub fn from_config(config: &Config, custom: &[Tile], grid: &Grid, warn: bool) -> Layout {
         let mut layout = Layout::default();
         let mut automatic = vec![];
-        for tile in Tile::ALL {
+        for &tile in Tile::ALL.iter().chain(custom) {
             let value = config.get(tile.name()).unwrap_or("auto");
             if value == "no" {
                 continue;
@@ -122,20 +150,47 @@ impl Layout {
             automatic.push(tile);
         }
         for tile in automatic {
-            let mut cells = all_cells(grid);
-            layout.sort_by_preference(tile, grid, &mut cells);
-            layout.put_in_first(tile, tile.usual_span(), &cells, grid);
+            layout.add(tile, grid);
         }
         layout
     }
 
+    /// Puts a tile in the first free place, if there is one.
+    pub fn add(&mut self, tile: Tile, grid: &Grid) {
+        let mut cells = all_cells(grid);
+        self.sort_by_preference(tile, grid, &mut cells);
+        self.put_in_first(tile, tile.usual_span(), &cells, grid);
+    }
+
+    /// Puts a tile over a free cell, with its usual size if there is room. False if it is taken.
+    pub fn add_at(&mut self, tile: Tile, Cell(column, row): Cell, grid: &Grid) -> bool {
+        let span = tile.usual_span();
+        let corners = (0..span.rows).flat_map(|up| (0..span.columns).map(move |left| (left, up)));
+        let mut cells =
+            corners.filter_map(|(left, up)| Some(Cell(column.checked_sub(left)?, row.checked_sub(up)?)));
+        cells.any(|cell| self.put(tile, Place { cell, span }, grid))
+            || self.put(tile, Place { cell: Cell(column, row), span: Span::new(1, 1) }, grid)
+    }
+
+    pub fn remove(&mut self, tile: Tile) {
+        self.0.remove(&tile);
+    }
+
+    pub fn is_free(&self, cell: Cell) -> bool {
+        self.tiles().all(|(_, place)| place.cells().all(|taken| taken != cell))
+    }
+
+    pub fn first_free(&self, grid: &Grid) -> Option<Cell> {
+        all_cells(grid).into_iter().find(|&cell| self.is_free(cell))
+    }
+
     pub fn place(&self, tile: Tile) -> Option<Place> {
-        self.0[tile as usize]
+        self.0.get(&tile).copied()
     }
 
     /// The tiles that are shown, with their places.
     pub fn tiles(&self) -> impl Iterator<Item = (Tile, Place)> + '_ {
-        Tile::ALL.into_iter().filter_map(|tile| Some((tile, self.place(tile)?)))
+        self.0.iter().map(|(&tile, &place)| (tile, place))
     }
 
     /// The layout as values of jogakbo.conf.
@@ -195,7 +250,7 @@ impl Layout {
         if !place.fits(grid) || place.cells().any(|cell| taken.contains(&cell)) {
             return false;
         }
-        self.0[tile as usize] = Some(place);
+        self.0.insert(tile, place);
         true
     }
 }
@@ -211,12 +266,13 @@ mod tests {
     use super::*;
 
     fn layout(config: &str, width: usize, height: usize) -> Layout {
-        Layout::from_config(&Config::from_text(config), &Grid::new(width, height), false)
+        Layout::from_config(&Config::from_text(config), &[], &Grid::new(width, height), false)
     }
 
     /// In the order of Tile::ALL.
     fn cells(config: &str, width: usize, height: usize) -> [Option<(usize, usize)>; Tile::ALL.len()] {
-        layout(config, width, height).0.map(|place| place.map(|place| (place.cell.0, place.cell.1)))
+        let layout = layout(config, width, height);
+        Tile::ALL.map(|tile| layout.place(tile).map(|place| (place.cell.0, place.cell.1)))
     }
 
     fn moved(layout: &Layout, grid: &Grid, tile: Tile, cell: Cell) -> Option<Layout> {
@@ -269,6 +325,28 @@ mod tests {
         assert_eq!(layout.place(Tile::Music), Some(Place { cell: Cell(0, 0), span: Span::new(2, 2) }));
         let values = layout.to_config();
         assert!(values.contains(&("claude", "3,2 2x3".into())) && values.contains(&("music", "1,1".into())));
+    }
+
+    #[test]
+    fn tiles_of_the_person() {
+        let grid = Grid::new(1280, 800);
+        let (disk, clock) = (Tile::custom("disk"), Tile::custom("clock"));
+        assert!(disk == Tile::custom("disk") && disk.custom_name() == Some("disk"));
+        let config = Config::from_text("tile.disk = 4,4\ntile.clock = no");
+        let mut layout = Layout::from_config(&config, &[clock, disk], &grid, false);
+        assert_eq!(layout.place(disk).unwrap().cell, Cell(3, 3));
+        assert_eq!(layout.place(clock), None);
+        assert!(layout.to_config().contains(&("tile.disk", "4,4".into())));
+
+        assert!(!layout.add_at(clock, Cell(3, 3), &grid));
+        layout.remove(disk);
+        assert!(layout.is_free(Cell(3, 3)) && layout.add_at(clock, Cell(3, 3), &grid));
+        // the volume is of two columns: at the edge, it covers the cell from the one before
+        layout.remove(Tile::Volume);
+        layout.remove(Tile::Pc);
+        assert!(layout.add_at(Tile::Volume, Cell(6, 3), &grid));
+        assert_eq!(layout.place(Tile::Volume).unwrap().cell, Cell(5, 3));
+        assert_nothing_overlaps(&layout, &grid);
     }
 
     #[test]

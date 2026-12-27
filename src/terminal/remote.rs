@@ -1,5 +1,5 @@
 //! The screen of this device: its service leaves a copy of the image in a file.
-use super::{Size, Source};
+use super::{Frame, Size, Source};
 use crate::device::pipes::{open_for_writing, TOUCHES};
 use crate::graphics::{Grid, Pixel};
 use crate::input::Input;
@@ -25,11 +25,12 @@ impl Remote {
 }
 
 impl Source for Remote {
-    fn grid(&mut self, _: Size, _: Size) -> Option<Grid> {
+    fn frame(&mut self, _: Size, _: Size) -> Option<Frame> {
         let text = fs::read_to_string(format!("{PUBLIC}/size")).ok()?;
         let (width, height) = text.trim().split_once(' ')?;
-        self.grid = Some(Grid::new(width.parse().ok()?, height.parse().ok()?));
-        self.grid
+        let grid = Grid::new(width.parse().ok()?, height.parse().ok()?);
+        self.grid = Some(grid);
+        Some(Frame::new(&grid))
     }
 
     fn load(&mut self) -> Option<(Vec<Pixel>, bool)> {

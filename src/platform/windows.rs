@@ -50,6 +50,7 @@ extern "system" {
     fn WaitForSingleObject(object: Handle, milliseconds: u32) -> u32;
     fn ReadConsoleInputW(console: Handle, records: *mut InputRecord, count: u32, read: *mut u32) -> i32;
     fn SetConsoleCtrlHandler(handler: extern "system" fn(u32) -> i32, add: i32) -> i32;
+    fn GetDiskFreeSpaceExW(folder: *const u16, free: *mut u64, total: *mut u64, all: *mut u64) -> i32;
     fn GetLocalTime(time: *mut [u16; 8]);
     fn GetUserDefaultLocaleName(name: *mut u16, length: i32) -> i32;
 }
@@ -155,13 +156,24 @@ fn read_records() -> Option<Vec<u16>> {
     Some(keys.map(|record| record.character).filter(|&character| character != 0).collect())
 }
 
-pub fn local_hour(_: f64) -> i64 {
+/// Day of the week, from Sunday, and minutes of the day.
+pub fn local_clock(_: f64) -> (i64, i64) {
+    const WEEKDAY: usize = 2;
     const HOUR: usize = 4;
+    const MINUTE: usize = 5;
     let mut time = [0; 8];
     unsafe {
         GetLocalTime(&mut time);
     }
-    time[HOUR] as i64
+    (time[WEEKDAY] as i64, time[HOUR] as i64 * 60 + time[MINUTE] as i64)
+}
+
+/// Free and total bytes of the disk of a folder.
+pub fn disk_space(folder: &str) -> Option<(u64, u64)> {
+    let folder: Vec<u16> = folder.encode_utf16().chain([0]).collect();
+    let (mut free, mut total) = (0, 0);
+    let result = unsafe { GetDiskFreeSpaceExW(folder.as_ptr(), &mut free, &mut total, std::ptr::null_mut()) };
+    (result != 0).then_some((free, total))
 }
 
 /// For example "es-MX".

@@ -55,6 +55,98 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     ("Strolling", "Paseando", "산책 중"),
     ("Resting", "Descansando", "쉬는 중"),
     ("Purring", "Ronroneando", "가르랑거리는 중"),
+    // tiles made by the person
+    ("What do you want here?", "¿Qué quieres poner aquí?", "여기에 무엇을 둘까요?"),
+    ("This is how it looks", "Así se ve", "미리 보기"),
+    ("It will run when added", "Correrá al agregarlo", "추가하면 실행됩니다"),
+    ("Whatever you want", "Lo que tú quieras", "원하는 무엇이든"),
+    ("Add", "Agregar", "추가"),
+    ("Something is not written yet", "Falta escribir algo", "아직 입력하지 않은 항목이 있습니다"),
+    (
+        "Arrows: move   Enter: add   Esc: back",
+        "Flechas: moverte   Enter: agregar   Esc: volver",
+        "화살표: 이동   Enter: 추가   Esc: 뒤로",
+    ),
+    (
+        "Up and down: move   Left and right: change   Esc: back",
+        "Arriba y abajo: moverte   Izquierda y derecha: cambiar   Esc: volver",
+        "위아래: 이동   좌우: 변경   Esc: 뒤로",
+    ),
+    ("How many tiles?", "¿Cuántos cuadros?", "타일을 몇 개 둘까요?"),
+    ("Columns", "Columnas", "열"),
+    ("Rows", "Filas", "행"),
+    ("Always {} x {}", "Siempre {} x {}", "항상 {} x {}"),
+    ("As many as fit", "Los que quepan", "들어가는 만큼"),
+    ("More or fewer places", "Más o menos lugares", "자리 늘리기/줄이기"),
+    ("Button", "Botón", "버튼"),
+    ("Image", "Imagen", "이미지"),
+    ("Choose an image", "Elige una imagen", "이미지 선택"),
+    ("None", "Ninguna", "없음"),
+    ("No image", "Sin imagen", "이미지 없음"),
+    (
+        "Drop a PNG here, or copy it to {}",
+        "Suelta aquí un PNG, o cópialo en {}",
+        "PNG를 여기에 놓거나 {}에 복사하세요",
+    ),
+    ("Frames", "Fotogramas", "프레임"),
+    ("Automatic", "Automático", "자동"),
+    ("Speed", "Velocidad", "속도"),
+    ("Slow", "Lenta", "느리게"),
+    ("Normal", "Normal", "보통"),
+    ("Fast", "Rápida", "빠르게"),
+    ("It moves", "Se mueve", "움직임"),
+    ("Always", "Siempre", "항상"),
+    ("When touched", "Al tocarlo", "누를 때"),
+    ("Pressed image", "Imagen presionada", "눌린 이미지"),
+    ("The same one", "La misma", "같은 이미지"),
+    ("Nothing", "Nada", "없음"),
+    ("Open", "Abrir", "열기"),
+    ("What to open", "Qué abrir", "열 대상"),
+    ("Pause", "Pausa", "일시정지"),
+    ("Next", "Siguiente", "다음"),
+    ("Previous", "Anterior", "이전"),
+    ("Ask first", "Confirmar", "먼저 확인"),
+    ("Yes", "Sí", "예"),
+    ("No", "No", "아니요"),
+    ("Again to confirm", "Otra vez: confirmar", "확인: 한 번 더"),
+    ("It did not work", "No funcionó", "실패했습니다"),
+    ("New tile", "Cuadro nuevo", "새 타일"),
+    ("Change tile", "Cambiar cuadro", "타일 수정"),
+    ("Title", "Título", "제목"),
+    ("Time", "Tiempo", "시간"),
+    ("Command", "Comando", "명령"),
+    ("Folder", "Carpeta", "폴더"),
+    ("Every", "Cada", "주기"),
+    ("Show", "Mostrar", "표시"),
+    ("Number", "Número", "숫자"),
+    ("Number and bar", "Número y barra", "숫자와 막대"),
+    ("Color", "Color", "색"),
+    ("Save", "Guardar", "저장"),
+    ("Delete", "Borrar", "삭제"),
+    ("Press again to delete it", "Toca otra vez para borrarlo", "삭제하려면 다시 누르세요"),
+    ("Cannot save: {}", "No se pudo guardar: {}", "저장할 수 없음: {}"),
+    ("{} s", "{} s", "{}초"),
+    ("Music", "Música", "음악"),
+    ("Weather", "Clima", "날씨"),
+    ("Messages", "Mensajes", "메시지"),
+    ("Pet", "Mascota", "고양이"),
+    ("Microphone", "Micrófono", "마이크"),
+    ("Clock", "Reloj", "시계"),
+    ("Timer", "Temporizador", "타이머"),
+    ("Disk", "Disco", "디스크"),
+    ("Your command", "Comando propio", "내 명령"),
+    ("free of {} GB", "libres de {} GB", "/ {} GB 남음"),
+    ("Tap to start", "Toca para empezar", "눌러서 시작"),
+    ("Time is up", "Se acabó el tiempo", "시간 종료"),
+    ("Failed: code {}", "Falló: código {}", "실패: 코드 {}"),
+    ("Took too long", "Tardó demasiado", "시간 초과"),
+    ("Sunday", "Domingo", "일요일"),
+    ("Monday", "Lunes", "월요일"),
+    ("Tuesday", "Martes", "화요일"),
+    ("Wednesday", "Miércoles", "수요일"),
+    ("Thursday", "Jueves", "목요일"),
+    ("Friday", "Viernes", "금요일"),
+    ("Saturday", "Sábado", "토요일"),
     // terminal
     ("Enlarge the window", "Agranda la ventana", "창을 키워 주세요"),
     (
@@ -123,7 +215,9 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
 jogakbo                    ver el dock en esta terminal (q para salir); --blocks: sin imágenes
                            volumen: flechas o + y -; m silencia. Música: espacio, n, b
                            con el mouse o el dedo: toca un cuadro, arrástralo para moverlo
-                           o déjalo presionado sin mover para cambiar su tamaño
+                           o déjalo presionado sin mover para cambiar su tamaño o quitarlo;
+                           toca un lugar vacío, o la tecla a, para agregar otro;
+                           g: cuántos cuadros hay
 jogakbo local              el de esta computadora, aunque haya uno en su pantalla
 jogakbo info               qué pantalla se detecta y cómo quedaría el dock
 jogakbo service            dibujar en la pantalla (lo arranca el sistema)
@@ -138,7 +232,9 @@ jogakbo states salida.png  hoja con todos los estados de Claude",
 jogakbo                    이 터미널에서 도크 보기 (q로 종료); --blocks: 이미지 없이
                            음량: 화살표 또는 + 와 -, m은 음소거. 음악: 스페이스, n, b
                            마우스나 손가락으로 타일 누르기, 끌어서 옮기기,
-                           움직이지 않고 길게 눌러 크기 바꾸기
+                           움직이지 않고 길게 눌러 크기를 바꾸거나 없애기,
+                           빈 곳을 누르거나 a 키로 타일 추가,
+                           g: 타일 개수
 jogakbo local              화면에 도크가 있어도 이 컴퓨터의 도크 보기
 jogakbo info               감지된 화면과 도크 배치 보기
 jogakbo service            화면에 그리기 (시스템이 실행)
@@ -156,7 +252,9 @@ pub const HELP: &str = "\
 jogakbo                    view the dock in this terminal (q to quit); --blocks: without images
                            volume: arrows or + and -; m mutes. Music: space, n, b
                            with the mouse or a finger: tap a tile, drag it to move it,
-                           or hold it still to change its size
+                           or hold it still to change its size or remove it;
+                           tap an empty place, or press a, to add another one;
+                           g: how many tiles there are
 jogakbo local              the one of this computer, even if there is one on its screen
 jogakbo info               which screen is detected and how the dock would look
 jogakbo service            draw on the screen (started by the system)

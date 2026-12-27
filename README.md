@@ -134,11 +134,75 @@ With a finger on a touch screen, or with the mouse in a terminal that shows imag
 | Tap | The cat, the weather and Claude react. Music: the buttons go to the previous song, pause or go to the next one, and the cover opens Spotify (or pauses the browser). Messages: opens WhatsApp or Discord. PC: opens the task manager. Volume: the percentage mutes. Microphone: mutes it for every program, or opens it |
 | Slide on a volume bar | Changes the volume |
 | Drag a tile | Moves it; the ones in its way make room |
-| Hold it still for half a second | A border appears: drag a side or a corner to change its size. Touch outside to finish |
+| Hold it still for half a second | A border appears: drag a side or a corner to change its size, or press the X to remove it. Touch outside to finish |
+| Tap an empty place | Choose what goes there: a tile that was removed or [one of yours](#your-own-tiles) |
 
-Keys in the terminal: arrows or `+` and `-` for the volume, `m` mutes, space pauses, `n` and `b`
+Keys in the terminal: `a` adds a tile, `g` chooses how many there are, arrows or `+` and `-` for the volume, `m` mutes, space pauses, `n` and `b`
 change the song. Places and sizes are saved in `jogakbo.conf`. Music, volume and
 opening programs need a PC with Windows or Linux.
+
+### How many tiles
+
+By default there are as many as fit. To always have the same ones, press `g`, or hold a tile and touch the
+grid in its corner, and choose the columns and rows: the dock grows or shrinks to fill the window or
+the screen. It is saved as `grid = 7x4` (columns x rows) in `jogakbo.conf`. With fewer places, the tiles
+that do not fit are hidden, and they come back when there is room.
+
+### Your own tiles
+
+Tap an empty place, or press `a`, and choose a clock, a timer, the free space of a disk or a command of your
+own: it is added at once, and its pencil changes its options. Holding the tile shows the pencil again. The X only hides a tile: it can be put back
+from any empty place. Each one is a file in the folder `tiles`, next to `jogakbo.conf`,
+which can also be written by hand; the dock notices it by itself:
+
+```
+title = Disk
+source = disk /
+show = bar
+color = green
+every = 60
+```
+
+`source` is `clock`, `timer MINUTES`, `disk FOLDER` or `script COMMAND`; `show` is `number` or `bar`; the colors are
+`white`, `green`, `yellow`, `orange` and `red`; `every` is in seconds and only for scripts.
+
+A **script** is any command: what it writes is what the tile shows. A line of text is enough
+(`echo 42`), and a second one goes below. With JSON it can say more, and everything is optional:
+
+```
+{"value": "3/3", "detail": "All good", "bar": 100, "color": "green", "title": "Tests"}
+```
+
+It starts in the folder `tiles`, and touching its tile runs it again. It only runs while its tile is seen, for
+10 seconds at most, and never twice at once. Scripts run with your permissions: read those of others
+before using them. [`scripts/tiles/github.sh`](scripts/tiles/github.sh) is an example.
+
+On the screen of another device there are no scripts and no buttons that open or run something, and titles cannot be written; the rest works.
+
+### Your own buttons
+
+Choose **Button** in an empty place: an image, and what happens when it is touched.
+
+- **Image**: one of the icons, or a PNG of yours. Drop the file on the terminal while you choose, or copy it to
+  `tiles/images`. A strip of squares is taken as an animation, which moves always or only when touched.
+- **Pressed image**: another one while it is touched and until what it does has ended. Without it, the button sinks.
+- **When touched**: opens a page, a file or a program, runs a command, or controls the music. The border turns
+  green if it went well and red if it failed. **Ask first** needs a second touch, for things like turning off the PC.
+
+```
+title =
+source = button
+image = lamp.png
+pressed = lamp-on.png
+tap = run ~/bin/lamp.sh
+```
+
+`image` is a file or `icon NAME`; `frames` is how many there are (`8`, or `4x2` in columns and rows); `speed`, from 1 to 5
+for each second; `play` is `always` or `touch`; `tap` is `open ADDRESS`, `run COMMAND` or `music play`, `next` or
+`previous`; and `confirm = yes`. Without a title, the image fills the tile.
+
+Other tiles can have a `tap` too, except timers. A script can also choose its image, for example to show whether a lamp is on:
+`{"value": "On", "image": "lamp.png", "frame": 1}`. It runs again when the `tap` ends.
 
 ## Install on another device
 

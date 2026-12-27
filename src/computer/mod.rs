@@ -2,6 +2,7 @@
 #[cfg(windows)]
 mod feeder;
 mod hooks;
+mod launch;
 #[cfg(target_os = "linux")]
 mod linux;
 mod local;
@@ -13,6 +14,7 @@ mod mixer;
 mod open;
 #[cfg(any(windows, target_os = "linux"))]
 mod repeat;
+mod scripts;
 #[cfg(any(windows, target_os = "linux"))]
 mod send;
 
@@ -30,6 +32,8 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 pub const SYSTEM_CONFIG: &str = "/etc/jogakbo.conf";
+/// Tiles made on the screen of a device.
+pub const SYSTEM_TILES: &str = "/etc/jogakbo/tiles";
 
 /// Does in this PC what was touched in the dock.
 #[cfg(any(windows, target_os = "linux"))]

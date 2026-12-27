@@ -72,9 +72,19 @@ impl Pc {
 
     /// Hour of the day where the PC is; the local one if it never sent anything.
     pub fn hour(&self, now: f64) -> i64 {
+        self.clock(now).1 / 60
+    }
+
+    /// The same as day of the week, from Sunday, and minutes of the day.
+    pub fn clock(&self, now: f64) -> (i64, i64) {
+        const THURSDAY: i64 = 4; // the first day of 1970
         match self.utc_offset {
-            Some(minutes) => (now as i64 + minutes * 60).rem_euclid(86400) / 3600,
-            None => crate::platform::local_hour(now),
+            Some(offset) => {
+                let minutes = (now as i64).div_euclid(60) + offset;
+                let day = minutes.div_euclid(24 * 60);
+                ((day + THURSDAY).rem_euclid(7), minutes.rem_euclid(24 * 60))
+            }
+            None => crate::platform::local_clock(now),
         }
     }
 
@@ -111,11 +121,7 @@ impl Pc {
         let text = self.font.line(&text, LINE_HEIGHT, WHITE, CLEAR);
         tile.paste(&self.font.line(name, LINE_HEIGHT, TEXT, CLEAR), MARGIN, y);
         tile.paste(&text, MARGIN + count * SEGMENT_WIDTH - text.width, y);
-        for i in 0..count {
-            let lit = percent.filter(|percent| *percent >= (i as f64 + 0.5) * 100.0 / count as f64);
-            let x = (MARGIN + i * SEGMENT_WIDTH) as i32;
-            tile.rect(x, y as i32 + 26, SEGMENT_WIDTH as i32 - 1, 12, lit.map_or(GROUND, load_color));
-        }
+        draw_bar(tile, percent, y + 26, load_color);
     }
 
     /// The latest CPU usage, with the newest on the right.
@@ -128,6 +134,16 @@ impl Pc {
             let x = (MARGIN + (count - 1 - i) * SEGMENT_WIDTH) as i32;
             tile.rect(x, bottom - height, SEGMENT_WIDTH as i32 - 1, height, load_color(cpu));
         }
+    }
+}
+
+/// A bar with segments, from side to side.
+pub fn draw_bar(tile: &mut Image, percent: Option<f64>, y: usize, color: impl Fn(f64) -> Pixel) {
+    let count = segments(tile);
+    for i in 0..count {
+        let lit = percent.filter(|percent| *percent >= (i as f64 + 0.5) * 100.0 / count as f64);
+        let x = (MARGIN + i * SEGMENT_WIDTH) as i32;
+        tile.rect(x, y as i32, SEGMENT_WIDTH as i32 - 1, 12, lit.map_or(GROUND, &color));
     }
 }
 
@@ -153,5 +169,7 @@ mod tests {
         pc.utc_offset = Some(-420);
         assert_eq!(pc.hour(1_700_000_000.0), 15);
         assert_eq!(pc.hour(3600.0), 18);
+        assert_eq!(pc.clock(3600.0), (3, 18 * 60)); // still Wednesday there
+        assert_eq!(pc.clock(1_700_000_000.0), (2, 15 * 60 + 13));
     }
 }

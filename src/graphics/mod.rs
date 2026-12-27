@@ -5,13 +5,15 @@ mod image;
 mod mode;
 mod palette;
 mod png;
+mod scale;
 mod span;
 
 pub use font::Font;
-pub use grid::Grid;
+pub use grid::{Grid, MAX_COLUMNS, MAX_ROWS};
 pub use image::Image;
 pub use mode::Mode;
 pub use palette::*;
+pub use scale::Scaler;
 pub use span::Span;
 
 /// Size of a tile, in pixels.

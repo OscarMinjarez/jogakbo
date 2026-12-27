@@ -4,6 +4,8 @@ use super::{Input, Key};
 const ESCAPE: u8 = 0x1b;
 const CTRL_C: u8 = 3;
 const CTRL_D: u8 = 4;
+const BACKSPACE: u8 = 8;
+const DELETE: u8 = 0x7f;
 /// No sequence that matters is this long.
 const MAX_SEQUENCE: usize = 40;
 
@@ -22,8 +24,12 @@ impl Parser {
         while let Some(&first) = rest.first() {
             let starts_sequence = first == ESCAPE && matches!(rest.get(1), None | Some(b'[' | b'O'));
             if !starts_sequence {
-                inputs.extend(parse_letter(first));
-                rest = &rest[1..];
+                let Some((input, length)) = parse_letter(rest) else {
+                    self.pending = rest.to_vec();
+                    break;
+                };
+                inputs.extend(input);
+                rest = &rest[length..];
                 continue;
             }
             let Some(length) = sequence_length(rest) else {
@@ -37,6 +43,15 @@ impl Parser {
         }
         inputs
     }
+
+    /// Nothing else came for a while: if there was an ESC, it was the key and not a sequence.
+    pub fn finish(&mut self) -> Option<Input> {
+        let is_key = self.pending == [ESCAPE];
+        is_key.then(|| {
+            self.pending.clear();
+            Input::Key(Key::Escape)
+        })
+    }
 }
 
 /// ESC, [ or O, and then until a letter. None if it is not complete.
@@ -44,18 +59,28 @@ fn sequence_length(bytes: &[u8]) -> Option<usize> {
     bytes.iter().skip(2).position(|byte| (0x40..=0x7e).contains(byte)).map(|i| i + 3)
 }
 
-fn parse_letter(letter: u8) -> Option<Input> {
-    let key = match letter.to_ascii_lowercase() {
-        b'q' | CTRL_C | CTRL_D => return Some(Input::Quit),
-        b'+' | b'=' => Key::More,
-        b'-' | b'_' => Key::Less,
-        b'm' => Key::Mute,
-        b' ' => Key::Play,
-        b'n' => Key::Next,
-        b'b' => Key::Previous,
-        _ => return None,
+/// A letter or a control key, and how many bytes it takes. None if it is not complete.
+fn parse_letter(bytes: &[u8]) -> Option<(Option<Input>, usize)> {
+    let input = match bytes[0] {
+        CTRL_C | CTRL_D => Input::Quit,
+        ESCAPE => Input::Key(Key::Escape),
+        b'\r' | b'\n' => Input::Key(Key::Enter),
+        b'\t' => Input::Key(Key::Down),
+        BACKSPACE | DELETE => Input::Key(Key::Erase),
+        first => {
+            let length = match first {
+                0xc2..=0xdf => 2,
+                0xe0..=0xef => 3,
+                0xf0..=0xf4 => 4,
+                _ => 1,
+            };
+            let letter = std::str::from_utf8(bytes.get(..length)?).ok();
+            let letter = letter.and_then(|text| text.chars().next()).filter(|letter| !letter.is_control());
+            // a broken one is skipped byte by byte
+            return Some((letter.map(Input::Char), if letter.is_some() { length } else { 1 }));
+        }
     };
-    Some(Input::Key(key))
+    Some((Some(input), 1))
 }
 
 fn parse_sequence(sequence: &[u8]) -> Option<Input> {
@@ -96,14 +121,15 @@ mod tests {
     #[test]
     fn keys() {
         let expected = [Key::Up, Key::More, Key::More, Key::Less, Key::Mute].map(Input::Key);
-        assert_eq!(Parser::default().read(b"\x1b[A\x1bOC+-m\x1b[5~x"), expected);
+        let inputs = Parser::default().read(b"\x1b[A\x1bOC+-m\x1b[5~x");
+        assert_eq!(inputs.into_iter().filter_map(Input::shortcut).collect::<Vec<_>>(), expected);
     }
 
     #[test]
     fn mouse_cut_in_half() {
         let mut parser = Parser::default();
         assert_eq!(parser.read(b"\x1b[<0;12;3M\x1b[<32;13"), [Input::Press(12, 3)]);
-        let expected = [Input::Drag(13, 4), Input::Release(13, 4), Input::Key(Key::Less), Input::Quit];
+        let expected = [Input::Drag(13, 4), Input::Release(13, 4), Input::Key(Key::Less), Input::Char('q')];
         assert_eq!(parser.read(b";4M\x1b[<0;13;4m\x1b[<2;1;1M\x1b[<65;1;1Mq"), expected);
     }
 
@@ -111,6 +137,17 @@ mod tests {
     fn escape_alone() {
         let mut parser = Parser::default();
         assert_eq!(parser.read(b"\x1b"), []);
-        assert_eq!(parser.read(b"q"), [Input::Quit]);
+        assert_eq!(parser.read(b"q"), [Input::Key(Key::Escape), Input::Char('q')]);
+        assert_eq!((parser.finish(), parser.read(b"\x1b")), (None, vec![]));
+        assert_eq!((parser.finish(), parser.finish()), (Some(Input::Key(Key::Escape)), None));
+    }
+
+    #[test]
+    fn writing() {
+        let mut parser = Parser::default();
+        assert_eq!(parser.read("ñ가".as_bytes().split_last().unwrap().1), [Input::Char('ñ')]);
+        assert_eq!(parser.read(&["가".as_bytes()[2]]), [Input::Char('가')]);
+        let expected = [Input::Key(Key::Enter), Input::Key(Key::Erase), Input::Char('a'), Input::Quit];
+        assert_eq!(parser.read(b"\r\x7f\xffa\x03"), expected);
     }
 }

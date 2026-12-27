@@ -1,5 +1,6 @@
 //! The tiles. Each one reads its data from a file and draws itself in the size it is asked for.
 pub mod claude;
+pub mod custom;
 mod hearts;
 pub mod messages;
 mod mic;
@@ -9,6 +10,7 @@ mod pet;
 mod volume;
 mod weather;
 
+pub use custom::Custom;
 pub use messages::Messages;
 pub use mic::Mic;
 pub use music::Music;

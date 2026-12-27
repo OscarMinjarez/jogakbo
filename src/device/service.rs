@@ -2,11 +2,12 @@
 use super::console::Console;
 use super::framebuffer::Framebuffer;
 use super::pipes::{self, TOUCHES};
+use super::placement::{Area, Placement};
 use super::touch::TouchScreen;
-use crate::computer::SYSTEM_CONFIG;
+use crate::computer::{SYSTEM_CONFIG, SYSTEM_TILES};
 use crate::config::{self, Config};
-use crate::dock::{to_bytes, Dock, Output};
-use crate::graphics::Image;
+use crate::dock::{grid_to_config, to_bytes, Dock, Output};
+use crate::graphics::{Grid, Image};
 use crate::input::Input;
 use crate::lang::fill;
 use crate::tiles::seconds;
@@ -36,19 +37,14 @@ extern "C" fn on_signal(_: libc::c_int) {
 }
 
 pub fn service() -> Result<(), String> {
-    let config = Config::load();
-    let screen = Rc::new(Framebuffer::open(&config)?);
-    eprintln!("{}", screen.description);
+    let mut config = Config::load();
+    let (mut dock, mut touches) = open_dock(&config)?;
     for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
         unsafe {
             libc::signal(signal, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
         }
     }
-    let copy = create_copy(&screen).map_err(|e| format!("{PUBLIC}: {e}"))?;
     let _console = Console::open(config.number("tty", 1, 63).unwrap_or(USUAL_CONSOLE) as i32)?;
-    let output = Box::new(Panel { screen: screen.clone(), copy });
-    let mut dock = Dock::new(Path::new(RUN), screen.width, screen.height, Some(output), &config);
-    let mut touches = Touches::new(screen);
     let updates = Checker::start(&config);
 
     while !STOP.load(Ordering::Relaxed) {
@@ -64,11 +60,47 @@ pub fn service() -> Result<(), String> {
                 continue;
             }
             attend(&mut dock);
+            if let Some(grid) = dock.new_grid.take() {
+                let (name, value) = grid_to_config(grid);
+                config = with_saved_places(&config);
+                config.set(name, &value);
+                save(&[(name, value)]);
+                let timers = std::mem::take(&mut dock.custom.timers);
+                (dock, touches) = open_dock(&config)?;
+                dock.custom.timers = timers;
+                break;
+            }
             dock.paint_touched(now()).map_err(|e| fill("Cannot draw: {}", &[&e]))?;
             thread::sleep(TOUCH_PAUSE);
         }
     }
     Ok(())
+}
+
+/// Tiles may have been moved since the service started.
+fn with_saved_places(config: &Config) -> Config {
+    let mut new = Config::load();
+    // these are only read when it starts
+    for name in ["language", "rotation", "screen", "tty"] {
+        new.set(name, config.get(name).unwrap_or("auto"));
+    }
+    new
+}
+
+/// The dock on the screen, and what is touched on it.
+fn open_dock(config: &Config) -> Result<(Dock, Touches), String> {
+    let screen = Rc::new(Framebuffer::open(config)?);
+    eprintln!("{}", screen.description);
+    let on_screen = (screen.width, screen.height);
+    let chosen = config.grid().map(|(columns, rows)| Grid::size_for(columns, rows));
+    let placement = chosen.map(|size| Rc::new(Placement::new(size, on_screen)));
+    let size = chosen.unwrap_or(on_screen);
+    let copy = create_copy(size).map_err(|e| format!("{PUBLIC}: {e}"))?;
+    let scaled = placement.clone().map(|placement| (placement.blank(), placement));
+    let output = Box::new(Panel { screen: screen.clone(), scaled, copy });
+    let folders = (Path::new(RUN), Path::new(SYSTEM_TILES));
+    let dock = Dock::new(folders, size.0, size.1, Some(output), config);
+    Ok((dock, Touches::new(screen, placement)))
 }
 
 fn now() -> f64 {
@@ -78,16 +110,22 @@ fn now() -> f64 {
 /// What the dock wants after a touch.
 fn attend(dock: &mut Dock) {
     if let Some(places) = dock.new_places.take() {
-        if let Err(e) = config::save(Path::new(SYSTEM_CONFIG), &places) {
-            eprintln!("{SYSTEM_CONFIG}: {e}");
-        }
+        save(&places);
     }
     pipes::ask_the_pc(std::mem::take(&mut dock.commands));
+}
+
+fn save(values: &[(&str, String)]) {
+    if let Err(e) = config::save(Path::new(SYSTEM_CONFIG), values) {
+        eprintln!("{SYSTEM_CONFIG}: {e}");
+    }
 }
 
 /// The screen, plus a copy of the image for whoever watches from a terminal.
 struct Panel {
     screen: Rc<Framebuffer>,
+    /// What the screen shows, if it does not have the size of the dock.
+    scaled: Option<(Image, Rc<Placement>)>,
     copy: File,
 }
 
@@ -97,29 +135,48 @@ impl Output for Panel {
             let start = row * image.width + x;
             self.copy.write_all_at(&to_bytes(&image.pixels[start..start + width]), start as u64 * 4)?;
         }
-        self.screen.draw(image, x, y, width, height)
+        self.draw(image, (x, y, width, height))
     }
 
     fn refresh(&mut self, image: &Image) -> io::Result<()> {
         self.copy.write_all_at(&to_bytes(&image.pixels), 0)?;
-        self.screen.draw(image, 0, 0, image.width, image.height)
+        self.draw(image, (0, 0, image.width, image.height))?;
+        match &self.scaled {
+            // also what is around the dock
+            Some((whole, _)) => self.screen.draw(whole, 0, 0, whole.width, whole.height),
+            None => Ok(()),
+        }
+    }
+}
+
+impl Panel {
+    fn draw(&mut self, image: &Image, area: Area) -> io::Result<()> {
+        let (image, (x, y, width, height)) = match &mut self.scaled {
+            Some((whole, placement)) => {
+                let area = placement.update(image, area, whole);
+                (&*whole, area)
+            }
+            None => (image, area),
+        };
+        self.screen.draw(image, x, y, width, height)
     }
 }
 
 /// A new file each time: whoever watches may still have the old one open.
-fn create_copy(screen: &Framebuffer) -> io::Result<File> {
+fn create_copy((width, height): (usize, usize)) -> io::Result<File> {
     DirBuilder::new().recursive(true).mode(0o755).create(PUBLIC)?;
     let path = format!("{PUBLIC}/canvas");
     let _ = fs::remove_file(&path);
-    fs::write(format!("{PUBLIC}/size"), format!("{} {}\n", screen.width, screen.height))?;
+    fs::write(format!("{PUBLIC}/size"), format!("{width} {height}\n"))?;
     let copy = OpenOptions::new().write(true).create_new(true).mode(0o644).open(&path)?;
-    copy.set_len((screen.width * screen.height * 4) as u64)?;
+    copy.set_len((width * height * 4) as u64)?;
     Ok(copy)
 }
 
 /// The fingers on the screen, and what is touched in a terminal that shows it.
 struct Touches {
     screen: Rc<Framebuffer>,
+    placement: Option<Rc<Placement>>,
     touch_screen: Option<TouchScreen>,
     find_at: Instant,
     terminal: Option<File>,
@@ -128,9 +185,10 @@ struct Touches {
 }
 
 impl Touches {
-    fn new(screen: Rc<Framebuffer>) -> Touches {
+    fn new(screen: Rc<Framebuffer>, placement: Option<Rc<Placement>>) -> Touches {
         Touches {
             screen,
+            placement,
             touch_screen: None,
             find_at: Instant::now(),
             terminal: pipes::open_for_reading(TOUCHES, libc::O_NONBLOCK),
@@ -161,7 +219,11 @@ impl Touches {
         let mut inputs = vec![];
         if files[0].revents != 0 {
             match self.touch_screen.as_mut().and_then(|touch_screen| touch_screen.read(&self.screen)) {
-                Some(touched) => inputs.extend(touched),
+                Some(touched) => {
+                    let placement = self.placement.as_ref();
+                    let convert = |x, y| Some(placement.map_or((x, y), |place| place.point((x, y))));
+                    inputs.extend(touched.into_iter().filter_map(|input| input.map_position(convert)));
+                }
                 None => self.touch_screen = None,
             }
         }

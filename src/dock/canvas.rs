@@ -1,5 +1,6 @@
 //! The image of the whole dock: the tiles at rest and, on top, the one being moved or stretched.
 use super::layout::Place;
+use super::menu::{draw_cross, draw_grid, draw_pencil};
 use super::position;
 use crate::graphics::{Grid, Image, Pixel, BLACK, EMPTY, ORANGE, TILE_HEIGHT, TILE_WIDTH, WHITE};
 use std::io;
@@ -9,6 +10,8 @@ const BORDER_WIDTH: usize = 4;
 /// Length and thickness of the handles of a tile that can be stretched.
 const HANDLE_LENGTH: usize = 44;
 const HANDLE_WIDTH: usize = 12;
+/// Side of the buttons in the corners.
+pub const BADGE: usize = 44;
 
 /// Where the canvas goes as it changes.
 pub trait Output {
@@ -53,6 +56,9 @@ pub struct Overlay<'a> {
     pub target: Option<Rect>,
     /// Whether it shows that its sides can be dragged.
     pub handles: bool,
+    /// Whether it has buttons to remove it and to change the size of the dock, and another one to
+    /// change its options.
+    pub badges: (bool, bool),
 }
 
 impl Overlay<'_> {
@@ -71,6 +77,13 @@ impl Overlay<'_> {
         draw_border(image, &self.border, BORDER_WIDTH, WHITE);
         if self.handles {
             draw_handles(image, &self.border);
+        }
+        if self.badges.0 {
+            draw_cross(image, self.border.x + self.border.width - BADGE, self.border.y, BADGE);
+            draw_grid(image, self.border.x, self.border.y + self.border.height - BADGE, BADGE);
+        }
+        if self.badges.1 {
+            draw_pencil(image, self.border.x, self.border.y, BADGE);
         }
     }
 }
@@ -134,6 +147,20 @@ impl Canvas {
     pub fn clear(&mut self, grid: &Grid) {
         self.scene = empty_grid(grid);
         self.changed = vec![Rect { x: 0, y: 0, width: grid.width, height: grid.height }];
+    }
+
+    /// Shows another image instead of the tiles. When it ends, everything has to be drawn again.
+    pub fn cover(&mut self, image: Image, everything: bool) -> io::Result<()> {
+        let whole = Rect { x: 0, y: 0, width: image.width, height: image.height };
+        let has_changed = self.shown != image;
+        self.changed = vec![whole];
+        self.covered.clear();
+        self.shown = image;
+        match &mut self.output {
+            Some(output) if everything => output.refresh(&self.shown),
+            Some(output) if has_changed => output.rect(&self.shown, 0, 0, whole.width, whole.height),
+            _ => Ok(()),
+        }
     }
 
     /// Updates what is seen and sends what changed, or everything.
@@ -245,7 +272,13 @@ mod tests {
             let (target_x, target_y) = grid.position((x / 200, y / 200));
             let target = Rect { x: target_x, y: target_y, width: TILE_WIDTH, height: TILE_HEIGHT };
             let border = Rect { x, y, width: TILE_WIDTH, height: TILE_HEIGHT };
-            let overlay = Overlay { image: Some(&tile), border, target: Some(target), handles: true };
+            let overlay = Overlay {
+                image: Some(&tile),
+                border,
+                target: Some(target),
+                handles: true,
+                badges: (true, true),
+            };
             canvas.show(Some(overlay), false).unwrap();
             assert!(canvas.shown == *screen.borrow());
             assert_eq!(canvas.shown.pixels[(y + 50) * 1280 + x + 50], WHITE);

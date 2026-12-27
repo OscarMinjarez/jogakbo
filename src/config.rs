@@ -26,6 +26,16 @@ impl Config {
         self.0.insert(name.into(), value.into());
     }
 
+    /// The columns and rows of tiles that were chosen. None if they are as many as fit.
+    pub fn grid(&self) -> Option<(usize, usize)> {
+        let value = self.get("grid").filter(|&value| value != "auto")?;
+        let count = crate::graphics::Grid::parse_count(value);
+        if count.is_none() {
+            eprintln!("{}", fill("jogakbo.conf: {} = {} is not valid; using auto", &[&"grid", &value]));
+        }
+        count
+    }
+
     /// None if it is missing, "auto" or out of range.
     pub fn number(&self, name: &str, min: usize, max: usize) -> Option<usize> {
         let value = self.get(name).filter(|&value| value != "auto")?;

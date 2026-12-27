@@ -70,8 +70,24 @@ pub fn read_keys(milliseconds: u64) -> Option<Vec<u8>> {
     Some(buffer[..count].to_vec())
 }
 
-pub fn local_hour(now: f64) -> i64 {
-    local_time(now).tm_hour as i64
+/// Day of the week, from Sunday, and minutes of the day.
+pub fn local_clock(now: f64) -> (i64, i64) {
+    let time = local_time(now);
+    (time.tm_wday as i64, time.tm_hour as i64 * 60 + time.tm_min as i64)
+}
+
+/// Free and total bytes of the disk of a folder.
+pub fn disk_space(folder: &str) -> Option<(u64, u64)> {
+    let folder = std::ffi::CString::new(folder).ok()?;
+    unsafe {
+        let mut disk: libc::statvfs = std::mem::zeroed();
+        if libc::statvfs(folder.as_ptr(), &mut disk) != 0 {
+            return None;
+        }
+        #[allow(clippy::unnecessary_cast)] // their size depends on the system
+        let (block, free, total) = (disk.f_frsize as u64, disk.f_bavail as u64, disk.f_blocks as u64);
+        Some((free * block, total * block))
+    }
 }
 
 /// Seconds of difference with UTC.

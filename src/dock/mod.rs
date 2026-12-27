@@ -1,8 +1,10 @@
 //! The dock: puts the tiles together into one image, and lets them be touched, moved and
 //! stretched.
 mod canvas;
+mod custom;
 mod gestures;
 mod layout;
+mod menu;
 mod simulate;
 
 #[cfg(target_os = "linux")]
@@ -15,10 +17,12 @@ pub use simulate::{simulate, states};
 use crate::config::Config;
 use crate::graphics::{font, Font, Grid, Image, BLACK, MARGIN, ORANGE, WHITE};
 use crate::input::Command;
-use crate::tiles::{claude, Messages, Mic, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
+use crate::tiles::custom::{names, Launch};
+use crate::tiles::{claude, Custom, Messages, Mic, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
 use canvas::Canvas;
 use gestures::Gestures;
 use layout::{Cell, Layout, Place, Tile};
+use menu::Menu;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -43,6 +47,12 @@ pub struct Dock {
     pet: Pet,
     volume: Volume,
     mic: Mic,
+    /// The tiles made by the person.
+    pub custom: Custom,
+    /// Whether there is somebody to run the scripts of those tiles.
+    pub can_run_scripts: bool,
+    /// What is seen instead of the tiles, if it is open.
+    menu: Option<Menu>,
     /// Steps of the animations; that of Claude starts again when its state changes.
     step: i32,
     claude_step: i32,
@@ -56,23 +66,29 @@ pub struct Dock {
     pub notice: Option<String>,
     /// What the PC has to do.
     pub commands: Vec<Command>,
+    /// What the tiles of the person have to do.
+    pub launches: Vec<Launch>,
     /// The new places of the tiles, to be saved in jogakbo.conf.
     pub new_places: Option<Vec<(&'static str, String)>>,
+    /// It was chosen to have this many columns and rows, or as many as fit: it needs another dock.
+    pub new_grid: Option<Option<(usize, usize)>>,
 }
 
 impl Dock {
+    /// run: folder where the data arrives. tiles: that of the tiles made by the person.
     /// Without an output, the image stays in memory and nothing is said about the configuration.
     pub fn new(
-        run: &Path,
+        (run, tiles): (&Path, &Path),
         width: usize,
         height: usize,
         output: Option<Box<dyn Output>>,
         config: &Config,
     ) -> Dock {
         let grid = Grid::new(width, height);
+        let own: Vec<Tile> = names(tiles).iter().map(|name| Tile::custom(name)).collect();
         Dock {
             run: run.into(),
-            layout: Layout::from_config(config, &grid, output.is_some()),
+            layout: Layout::from_config(config, &own, &grid, output.is_some()),
             canvas: Canvas::new(&grid, output),
             grid,
             font: font::small(),
@@ -83,6 +99,9 @@ impl Dock {
             pet: Pet::new(),
             volume: Volume::new(),
             mic: Mic::new(),
+            custom: Custom::new(tiles),
+            can_run_scripts: false,
+            menu: None,
             step: 0,
             claude_step: 0,
             activity: None,
@@ -91,7 +110,9 @@ impl Dock {
             is_stale: false,
             notice: None,
             commands: vec![],
+            launches: vec![],
             new_places: None,
+            new_grid: None,
         }
     }
 
@@ -103,15 +124,22 @@ impl Dock {
     pub fn paint(&mut self, now: f64) -> io::Result<()> {
         self.load(now);
         self.update_gestures(now);
-        self.draw_all(now, true);
         let everything = self.step % REFRESH_STEPS == 0;
-        self.canvas.show(self.gestures.overlay(&self.grid, &self.layout), everything)?;
+        if self.menu.is_some() {
+            self.show_menu(now, everything)?;
+        } else {
+            self.draw_all(now, true);
+            self.canvas.show(self.gestures.overlay(&self.grid, &self.layout), everything)?;
+        }
         self.step = (self.step + 1) % LAST_STEP;
         Ok(())
     }
 
     /// Between steps, only what a finger can change, to follow it without delay.
     pub fn paint_touched(&mut self, now: f64) -> io::Result<()> {
+        if self.menu.is_some() {
+            return self.show_menu(now, false);
+        }
         if self.is_stale {
             self.draw_all(now, false);
         } else {
@@ -127,6 +155,8 @@ impl Dock {
         self.pc.load(&self.run);
         self.volume.load(&self.run, now);
         self.mic.load(&self.run, now);
+        self.reload_custom();
+        self.custom.load(&self.run);
     }
 
     fn draw_all(&mut self, now: f64, advance: bool) {
@@ -135,6 +165,8 @@ impl Dock {
         self.draw_notice();
         self.draw_volume();
         self.draw_mic();
+        self.draw_custom(now);
+        self.draw_empty();
         self.is_stale = false;
     }
 
@@ -244,6 +276,11 @@ impl Dock {
         self.canvas.clear(&self.grid);
         self.is_stale = true;
     }
+}
+
+/// The value of "grid" in jogakbo.conf.
+pub fn grid_to_config(count: Option<(usize, usize)>) -> (&'static str, String) {
+    ("grid", count.map_or("auto".into(), |(columns, rows)| format!("{columns}x{rows}")))
 }
 
 /// Pixel where a cell starts.

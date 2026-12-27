@@ -51,7 +51,9 @@ impl Framebuffer {
         // unless configured, the rotation of the text console
         let console_rotation = || read_number("/sys/class/graphics/fbcon/rotate");
         let rotation = config.number("rotation", 0, 3).or_else(console_rotation).unwrap_or(0) % 4;
-        let scale = config.number("scale", 1, 8).unwrap_or_else(|| mode.automatic_scale());
+        // with a chosen number of tiles, the image already comes with the size of the screen
+        let automatic = || config.number("scale", 1, 8).unwrap_or_else(|| mode.automatic_scale());
+        let scale = if config.grid().is_some() { 1 } else { automatic() };
         let size = match mode.millimeters {
             0 => tr("unknown physical size").to_string(),
             millimeters => fill("{} mm wide", &[&millimeters]),

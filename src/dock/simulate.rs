@@ -2,9 +2,11 @@
 use super::canvas::to_bytes;
 use super::layout::{Layout, Tile};
 use super::Dock;
+use crate::computer::SYSTEM_TILES;
 use crate::config::Config;
-use crate::graphics::{font, Grid, Image, Mode, Span, BLACK};
+use crate::graphics::{font, Grid, Image, Mode, Scaler, Span, BLACK};
 use crate::lang::{self, fill, tr};
+use crate::tiles::custom::names;
 use crate::tiles::{claude, seconds};
 use crate::RUN;
 use std::{fs, path::Path, time::SystemTime};
@@ -26,12 +28,22 @@ pub fn simulate(size: &str, file: &str, options: &[String]) -> Result<(), String
     let option = |name: &str| options.iter().find_map(|option| option.strip_prefix(name));
     let now = option("now=").and_then(|now| now.parse().ok()).unwrap_or_else(|| seconds(SystemTime::now()));
     let run = Path::new(option("data=").unwrap_or(RUN));
-    let mut dock = Dock::new(run, width / scale, height / scale, None, &config);
+    let tiles = Path::new(option("tiles=").unwrap_or(SYSTEM_TILES));
+    let chosen = config.grid().map(|(columns, rows)| Grid::size_for(columns, rows));
+    let size = chosen.unwrap_or((width / scale, height / scale));
+    let mut dock = Dock::new((run, tiles), size.0, size.1, None, &config);
     for step in 0..config.number("steps", 1, 100_000).unwrap_or(1) {
         dock.paint(now + step as f64 * STEP_SECONDS).map_err(|e| e.to_string())?;
     }
-    print_layout(&config, &dock.grid);
-    let image = dock.image();
+    print_layout(&config, tiles, &dock.grid);
+    let mut image = dock.image().clone();
+    if chosen.is_some() {
+        let scaler = Scaler::new(size, (width, height));
+        let mut scaled = Image::new(scaler.to.0, scaler.to.1, BLACK);
+        scaler.update(&image.pixels, 0..size.0, 0..size.1, &mut scaled.pixels);
+        image = Image::new(width, height, BLACK);
+        image.paste(&scaled, (width - scaler.to.0) / 2, (height - scaler.to.1) / 2);
+    }
     write(file, if file.ends_with(".bgrx") { to_bytes(&image.pixels) } else { image.png() })
 }
 
@@ -48,10 +60,12 @@ pub fn states(file: &str) -> Result<(), String> {
     write(file, sheet.png())
 }
 
-pub fn print_layout(config: &Config, grid: &Grid) {
+/// tiles: folder of the tiles made by the person.
+pub fn print_layout(config: &Config, tiles: &Path, grid: &Grid) {
     println!("{}", fill("Tiles: {}x{}", &[&grid.columns, &grid.rows]));
-    let layout = Layout::from_config(config, grid, true);
-    for tile in Tile::ALL {
+    let own: Vec<Tile> = names(tiles).iter().map(|name| Tile::custom(name)).collect();
+    let layout = Layout::from_config(config, &own, grid, true);
+    for tile in Tile::ALL.into_iter().chain(own) {
         let name = tile.name();
         match layout.place(tile) {
             Some(place) => {

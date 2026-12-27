@@ -3,8 +3,8 @@
 //! The image is split into blocks that start on whole cells, and only the ones that change are
 //! sent. A gap is left at the top so that the fat pixels of the music tile, which are 6 pixels
 //! tall, line up with the bands of the format, which are too.
-use super::Size;
-use crate::graphics::{Grid, Pixel, BLACK, GAP};
+use super::{Frame, Size};
+use crate::graphics::{Pixel, BLACK};
 use std::collections::HashMap;
 use std::fmt::Write;
 
@@ -16,7 +16,7 @@ const MAX_COLORS: usize = 250;
 type Range = (usize, usize);
 
 pub struct PixelView {
-    pub grid: Grid,
+    pub frame: Frame,
     /// Pixels of a cell of the terminal.
     cell: Size,
     /// The gap at the top.
@@ -30,19 +30,17 @@ pub struct PixelView {
 }
 
 impl PixelView {
-    pub fn new(grid: Grid, cell: Size) -> PixelView {
+    pub fn new(frame: Frame, cell: Size) -> PixelView {
         let (cell_width, cell_height) = cell;
         let block_height = (1..).map(|n| n * cell_height).find(|height| height % BAND == 0).unwrap();
-        // the blocks change in the middle of the space between tiles
-        let tile_edges = (1..grid.columns).map(|column| grid.position((column, 0)).0 - GAP / 2);
         let mut edges = vec![0];
-        edges.extend(tile_edges.map(|x| x / cell_width * cell_width));
+        edges.extend(frame.edges.iter().map(|x| x / cell_width * cell_width));
         edges.dedup();
-        edges.push(grid.width);
+        edges.push(frame.width);
         PixelView {
-            grid,
+            lift: (BAND - frame.top % BAND) % BAND,
+            frame,
             cell,
-            lift: (BAND - grid.margin_y % BAND) % BAND,
             block_height,
             columns: edges.windows(2).map(|edge| (edge[0], edge[1])).collect(),
             shown: vec![],
@@ -51,12 +49,12 @@ impl PixelView {
     }
 
     fn height(&self) -> usize {
-        self.grid.height + self.lift
+        self.frame.height + self.lift
     }
 
     /// The last row of the terminal stays free: writing there would scroll it.
     pub fn fits(&self, (columns, rows): Size) -> bool {
-        columns * self.cell.0 >= self.grid.width && rows.saturating_sub(1) * self.cell.1 >= self.height()
+        columns * self.cell.0 >= self.frame.width && rows.saturating_sub(1) * self.cell.1 >= self.height()
     }
 
     /// Everything will be sent again.
@@ -67,7 +65,7 @@ impl PixelView {
 
     /// Cell of the terminal where the image starts, from 0, to be in the middle.
     fn origin(&self, (columns, rows): Size) -> Size {
-        let width = self.grid.width.div_ceil(self.cell.0);
+        let width = self.frame.width.div_ceil(self.cell.0);
         let height = self.height().div_ceil(self.cell.1);
         ((columns - width) / 2, (rows - 1 - height) / 2)
     }
@@ -115,8 +113,8 @@ impl PixelView {
 
     /// Part of a row, counting the gap at the top; None if it is outside of the image.
     fn row<'a>(&self, image: &'a [Pixel], y: usize, (start, end): Range) -> Option<&'a [Pixel]> {
-        let y = y.checked_sub(self.lift).filter(|&y| y < self.grid.height)?;
-        Some(&image[y * self.grid.width + start..y * self.grid.width + end])
+        let y = y.checked_sub(self.lift).filter(|&y| y < self.frame.height)?;
+        Some(&image[y * self.frame.width + start..y * self.frame.width + end])
     }
 
     fn encode(
@@ -225,7 +223,7 @@ fn write_band(band: &[u16], width: usize, color_count: usize, output: &mut Strin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graphics::rgb;
+    use crate::graphics::{rgb, Grid};
 
     const WIDTH: usize = 400;
     const HEIGHT: usize = 211;
@@ -300,7 +298,7 @@ mod tests {
 
     #[test]
     fn the_terminal_shows_the_same_image() {
-        let mut view = PixelView::new(Grid::new(WIDTH, HEIGHT), (10, 20));
+        let mut view = PixelView::new(Frame::new(&Grid::new(WIDTH, HEIGHT)), (10, 20));
         assert!(view.fits(TERMINAL));
         let mut screen = vec![0; WIDTH * WIDTH];
         let colors = [0, 0xffffff, 0xff0000, 0x00ff00].map(rgb);
@@ -318,7 +316,7 @@ mod tests {
 
     #[test]
     fn position_of_the_mouse() {
-        let view = PixelView::new(Grid::new(WIDTH, HEIGHT), (10, 20));
+        let view = PixelView::new(Frame::new(&Grid::new(WIDTH, HEIGHT)), (10, 20));
         assert_eq!(view.pixel_at((1, 1), TERMINAL), (5, 10 - view.lift as i32));
         assert_eq!(view.pixel_at((3, 2), (44, 13)), (5, 30 - view.lift as i32));
     }

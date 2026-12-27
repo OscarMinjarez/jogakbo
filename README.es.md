@@ -134,11 +134,75 @@ Con el dedo en una pantalla táctil, o con el mouse en una terminal que muestre 
 | Un toque | El gato, el clima y Claude reaccionan. Música: los botones van a la canción anterior, pausan o pasan a la siguiente, y la portada abre Spotify (o pausa el navegador). Mensajes: abre WhatsApp o Discord. PC: abre el Administrador de tareas. Volumen: el porcentaje silencia. Micrófono: lo silencia para todos los programas, o lo abre |
 | Deslizar en una barra de volumen | Cambia el volumen |
 | Arrastrar un cuadro | Lo mueve; los que estorban le hacen lugar |
-| Dejarlo presionado medio segundo sin mover | Sale un borde: arrastra un lado o una esquina para cambiar su tamaño. Toca fuera para terminar |
+| Dejarlo presionado medio segundo sin mover | Sale un borde: arrastra un lado o una esquina para cambiar su tamaño, o toca la X para quitarlo. Toca fuera para terminar |
+| Tocar un lugar vacío | Eliges qué va ahí: un cuadro que quitaste o [uno tuyo](#tus-propios-cuadros) |
 
-Teclas en la terminal: flechas o `+` y `-` para el volumen, `m` silencia, espacio pausa, `n` y `b`
+Teclas en la terminal: `a` agrega un cuadro, `g` elige cuántos hay, flechas o `+` y `-` para el volumen, `m` silencia, espacio pausa, `n` y `b`
 cambian de canción. Los lugares y tamaños se guardan en `jogakbo.conf`. La música, el volumen
 y abrir programas necesitan una PC con Windows o Linux.
+
+### Cuántos cuadros
+
+Normalmente salen los que quepan. Para tener siempre los mismos, pulsa `g`, o deja presionado un cuadro y
+toca la cuadrícula de su esquina, y elige las columnas y filas: el dock crece o se encoge para llenar la
+ventana o la pantalla. Se guarda como `grid = 7x4` (columnas x filas) en `jogakbo.conf`. Con menos lugares,
+los cuadros que no caben se ocultan, y vuelven cuando hay sitio.
+
+### Tus propios cuadros
+
+Toca un lugar vacío, o la tecla `a`, y elige un reloj, un temporizador, el espacio libre de un disco o un comando
+propio: se agrega al momento, y su lápiz cambia sus opciones. Al dejar presionado el cuadro, el lápiz vuelve a salir. La X solo
+oculta el cuadro: se puede volver a poner desde cualquier lugar vacío. Cada uno es un archivo de la carpeta
+`tiles`, junto a `jogakbo.conf`, que también se puede escribir a mano; el dock lo nota solo:
+
+```
+title = Disk
+source = disk /
+show = bar
+color = green
+every = 60
+```
+
+`source` es `clock` (reloj), `timer MINUTOS`, `disk CARPETA` o `script COMANDO`; `show` es `number` o `bar`; los
+colores son `white`, `green`, `yellow`, `orange` y `red`; `every` va en segundos y solo es para scripts.
+
+Un **script** es cualquier comando: lo que escribe es lo que muestra el cuadro. Basta una línea de texto
+(`echo 42`), y una segunda va abajo. Con JSON puede decir más, y todo es opcional:
+
+```
+{"value": "3/3", "detail": "All good", "bar": 100, "color": "green", "title": "Tests"}
+```
+
+Empieza en la carpeta `tiles`, y al tocar su cuadro se ejecuta otra vez. Solo corre mientras su cuadro se ve,
+10 segundos como máximo y nunca dos veces a la vez. Los scripts corren con tus permisos: lee los de
+otras personas antes de usarlos. [`scripts/tiles/github.sh`](scripts/tiles/github.sh) es un ejemplo.
+
+En la pantalla de otro aparato no hay scripts ni botones que abran o ejecuten algo, ni se pueden escribir títulos; lo demás funciona.
+
+### Tus propios botones
+
+Elige **Botón** en un lugar vacío: una imagen, y lo que pasa al tocarla.
+
+- **Imagen**: uno de los iconos, o un PNG tuyo. Suelta el archivo sobre la terminal mientras eliges, o cópialo en
+  `tiles/images`. Una tira de cuadrados se toma como animación, que se mueve siempre o solo al tocarla.
+- **Imagen presionada**: otra mientras lo tocas y hasta que termina lo que hace. Sin ella, el botón se hunde.
+- **Al tocarlo**: abre una página, un archivo o un programa, ejecuta un comando, o controla la música. El borde se
+  pone verde si salió bien y rojo si falló. **Confirmar** pide tocarlo otra vez, para cosas como apagar la PC.
+
+```
+title =
+source = button
+image = lampara.png
+pressed = lampara-on.png
+tap = run ~/bin/lampara.sh
+```
+
+`image` es un archivo o `icon NOMBRE`; `frames`, cuántos fotogramas hay (`8`, o `4x2` en columnas y filas); `speed`, de 1 a
+5 por segundo; `play` es `always` o `touch`; `tap` es `open DIRECCIÓN`, `run COMANDO` o `music play`, `next` o
+`previous`; y `confirm = yes`. Sin título, la imagen llena el cuadro.
+
+Otros cuadros también pueden tener `tap`, menos los temporizadores. Un script puede además elegir su imagen, por ejemplo para mostrar si una lámpara
+está encendida: `{"value": "Encendida", "image": "lampara.png", "frame": 1}`. Se ejecuta de nuevo cuando termina el `tap`.
 
 ## Instalar en otro aparato
 

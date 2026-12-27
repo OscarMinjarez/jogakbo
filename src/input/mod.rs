@@ -17,12 +17,21 @@ pub enum Key {
     Play,
     Next,
     Previous,
+    /// Put a new tile.
+    Add,
+    /// Choose how many tiles there are.
+    Size,
+    Enter,
+    Escape,
+    Erase,
 }
 
 /// Positions are pixels of the dock; in the terminal, cells until the view converts them.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Input {
     Key(Key),
+    /// A letter, for whoever is writing.
+    Char(char),
     Press(i32, i32),
     Drag(i32, i32),
     Release(i32, i32),
@@ -30,6 +39,23 @@ pub enum Input {
 }
 
 impl Input {
+    /// What a letter does when nobody is writing. None if it does nothing.
+    pub fn shortcut(self) -> Option<Input> {
+        let Input::Char(letter) = self else { return Some(self) };
+        Some(Input::Key(match letter.to_ascii_lowercase() {
+            'q' => return Some(Input::Quit),
+            '+' | '=' => Key::More,
+            '-' | '_' => Key::Less,
+            'm' => Key::Mute,
+            ' ' => Key::Play,
+            'n' => Key::Next,
+            'b' => Key::Previous,
+            'a' => Key::Add,
+            'g' => Key::Size,
+            _ => return None,
+        }))
+    }
+
     /// The same with its position converted. None if there is no position for it.
     pub fn map_position(self, convert: impl Fn(i32, i32) -> Option<(i32, i32)>) -> Option<Input> {
         Some(match self {
@@ -46,7 +72,7 @@ impl Input {
 mod text {
     use super::{Input, Key};
 
-    const KEYS: [(Key, &str); 8] = [
+    const KEYS: [(Key, &str); 13] = [
         (Key::Up, "up"),
         (Key::Down, "down"),
         (Key::Less, "less"),
@@ -55,6 +81,11 @@ mod text {
         (Key::Play, "play"),
         (Key::Next, "next"),
         (Key::Previous, "previous"),
+        (Key::Add, "add"),
+        (Key::Size, "size"),
+        (Key::Enter, "enter"),
+        (Key::Escape, "escape"),
+        (Key::Erase, "erase"),
     ];
 
     impl Input {
@@ -64,7 +95,7 @@ mod text {
                 Input::Press(x, y) => format!("press {x} {y}\n"),
                 Input::Drag(x, y) => format!("drag {x} {y}\n"),
                 Input::Release(x, y) => format!("release {x} {y}\n"),
-                Input::Quit => return None,
+                Input::Char(_) | Input::Quit => return None,
             })
         }
 

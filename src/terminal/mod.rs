@@ -8,7 +8,7 @@ mod remote;
 mod sixel;
 
 use crate::computer::{run_dir, Local};
-use crate::graphics::{Grid, Pixel};
+use crate::graphics::{Grid, Pixel, Scaler, GAP};
 use crate::input::{Input, Parser};
 use crate::platform::{read_keys, terminal_size, write_out, Terminal, RENEW};
 use crate::tiles::seconds;
@@ -26,15 +26,48 @@ const CLEAR_SCREEN: &str = "\x1b[0m\x1b[2J";
 /// Columns and rows, or width and height.
 pub type Size = (usize, usize);
 
+/// The size of the image and where it can be split.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Frame {
+    pub width: usize,
+    pub height: usize,
+    /// Where the tiles start.
+    top: usize,
+    /// In the middle of the space between tiles.
+    edges: Vec<usize>,
+}
+
+impl Frame {
+    pub fn new(grid: &Grid) -> Frame {
+        let edges = (1..grid.columns).map(|column| grid.position((column, 0)).0 - GAP / 2);
+        Frame { width: grid.width, height: grid.height, top: grid.margin_y, edges: edges.collect() }
+    }
+
+    /// The same after making it larger or smaller.
+    pub fn scaled(grid: &Grid, scaler: &Scaler) -> Frame {
+        let frame = Frame::new(grid);
+        Frame {
+            width: scaler.to.0,
+            height: scaler.to.1,
+            top: scaler.y(frame.top),
+            edges: frame.edges.into_iter().map(|x| scaler.x(x)).collect(),
+        }
+    }
+}
+
 /// Where the image comes from.
 pub trait Source {
-    /// The grid for a terminal of this size, in cells, and with cells of this size, in pixels.
+    /// The image for a terminal of this size, in cells, and with cells of this size, in pixels.
     /// None if there is none.
-    fn grid(&mut self, terminal: Size, cell: Size) -> Option<Grid>;
+    fn frame(&mut self, terminal: Size, cell: Size) -> Option<Frame>;
     /// The pixels of the dock, and whether it is a new one. None if it is off.
     fn load(&mut self) -> Option<(Vec<Pixel>, bool)>;
     /// A key or a touch, in pixels of the dock.
     fn input(&mut self, input: Input);
+    /// Whether the letters are text, and not shortcuts.
+    fn is_writing(&self) -> bool {
+        false
+    }
     /// Something to say when it is closed.
     fn notice(&self) -> Option<String> {
         None
@@ -151,9 +184,9 @@ impl View {
     /// None if images are not possible now.
     fn draw_pixels(&mut self) -> Option<String> {
         let cell = self.cell?;
-        let grid = self.source.grid(self.size, cell)?;
-        if self.pixels.as_ref().is_none_or(|pixels| pixels.grid != grid) {
-            self.pixels = Some(PixelView::new(grid, cell));
+        let frame = self.source.frame(self.size, cell)?;
+        if self.pixels.as_ref().is_none_or(|pixels| pixels.frame != frame) {
+            self.pixels = Some(PixelView::new(frame, cell));
             self.shows_pixels = false;
         }
         let pixels = self.pixels.as_mut()?;
@@ -172,10 +205,14 @@ impl View {
         let mut wait = self.next_step.saturating_duration_since(Instant::now()).max(LEAST_WAIT);
         loop {
             let Some(keys) = read_keys(wait.as_millis() as u64) else { return false };
-            if keys.is_empty() {
-                return true;
-            }
-            for input in self.parser.read(&keys) {
+            let inputs = match keys.is_empty() {
+                true if wait.is_zero() => return true,
+                true => self.parser.finish().into_iter().collect(),
+                false => self.parser.read(&keys),
+            };
+            for input in inputs {
+                let is_writing = self.shows_pixels && self.source.is_writing();
+                let Some(input) = (if is_writing { Some(input) } else { input.shortcut() }) else { continue };
                 if input == Input::Quit {
                     return false;
                 }
@@ -184,6 +221,9 @@ impl View {
                 if let Some(input) = input.map_position(convert) {
                     self.source.input(input);
                 }
+            }
+            if keys.is_empty() {
+                return true;
             }
             wait = Duration::ZERO; // everything there is, before drawing again
         }

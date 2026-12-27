@@ -3,15 +3,16 @@
 //! - sliding on a bar changes the volume;
 //! - dragging a tile carries it to another place;
 //! - after a long press without moving, a border with handles stays around the tile, to stretch
-//!   it. A touch outside ends that.
+//!   it, and with buttons to remove it or to change its options. A touch outside ends that;
+//! - a tap in an empty place opens the menu to put something there.
 mod geometry;
 #[cfg(test)]
 mod tests;
 
-use super::canvas::{Overlay, Rect};
+use super::canvas::{Overlay, Rect, BADGE};
 use super::layout::{Cell, Layout, Place, Tile};
 use super::{place_rect, Dock};
-use crate::graphics::{Grid, Image, TILE_HEIGHT, TILE_WIDTH};
+use crate::graphics::{Grid, Image, Span, TILE_HEIGHT, TILE_WIDTH};
 use crate::input::{Command, Input, Key};
 use geometry::{contains, nearest_line, nearest_place, sides_at, stretched, Point, Sides};
 
@@ -26,6 +27,8 @@ const SLIDE_DISTANCE: i32 = 10;
 pub struct Gestures {
     held: Option<Held>,
     selected: Option<Selection>,
+    /// The empty cell under the finger, and where it was touched.
+    empty: Option<(Cell, Point)>,
 }
 
 /// The tile under the finger.
@@ -42,14 +45,26 @@ struct Held {
 enum Action {
     /// It has not moved yet.
     Wait,
+    /// On a button of a corner, that does it when it is released.
+    Remove,
+    Edit,
+    AskSize,
     /// Nothing else to do until it is released.
     Done,
     /// A bar of the volume follows the finger.
     Slide,
     /// The tile follows the finger.
-    Carry { image: Image, border: Rect, target: Cell },
+    Carry {
+        image: Image,
+        border: Rect,
+        target: Cell,
+    },
     /// Some sides of the tile follow the finger. The rest of the tiles start from this layout.
-    Stretch { sides: Sides, border: Rect, layout: Box<Layout> },
+    Stretch {
+        sides: Sides,
+        border: Rect,
+        layout: Box<Layout>,
+    },
 }
 
 /// The tile with a border and handles.
@@ -66,6 +81,15 @@ impl Held {
 }
 
 impl Gestures {
+    /// The tile under a finger that has not moved.
+    pub fn waiting(&self) -> Option<Tile> {
+        self.held.as_ref().filter(|held| matches!(held.action, Action::Wait)).map(|held| held.tile)
+    }
+
+    pub fn is_idle(&self) -> bool {
+        self.held.is_none()
+    }
+
     /// If this tile is in the air, its new image goes there. Returns the image if it is not.
     pub fn draw_carried(&mut self, tile: Tile, image: Image) -> Option<Image> {
         match &mut self.held {
@@ -88,6 +112,7 @@ impl Gestures {
                         border: *border,
                         target: Some(target),
                         handles: true,
+                        badges: if *border == held.origin { badges(held.tile) } else { (false, false) },
                     });
                 }
                 Action::Stretch { border, .. } => {
@@ -97,25 +122,40 @@ impl Gestures {
                         border: *border,
                         target: Some(target),
                         handles: true,
+                        badges: (false, false),
                     });
                 }
                 _ => {}
             }
         }
-        let place = layout.place(self.selected.as_ref()?.tile)?;
-        Some(Overlay { image: None, border: place_rect(grid, place), target: None, handles: true })
+        let tile = self.selected.as_ref()?.tile;
+        let border = place_rect(grid, layout.place(tile)?);
+        Some(Overlay { image: None, border, target: None, handles: true, badges: badges(tile) })
     }
+}
+
+/// Everything can be removed, but only what the person made has options.
+fn badges(tile: Tile) -> (bool, bool) {
+    (true, tile.custom_name().is_some())
 }
 
 impl Dock {
     pub fn input(&mut self, input: Input, now: f64) {
+        if self.menu.is_some() {
+            return self.input_menu(input, now);
+        }
         match input {
             Input::Key(key) => self.press_key(key, now),
             Input::Press(x, y) => self.press((x, y), now),
             Input::Drag(x, y) => self.drag((x, y), now),
             Input::Release(..) => self.release(now),
-            Input::Quit => {}
+            Input::Char(_) | Input::Quit => {}
         }
+    }
+
+    /// Leaves the border around a tile.
+    pub(super) fn select(&mut self, tile: Tile, now: f64) {
+        self.gestures.selected = Some(Selection { tile, until: now + SELECTION_SECONDS });
     }
 
     /// What happens just because time goes by.
@@ -137,6 +177,27 @@ impl Dock {
             Key::Play => Some(Command::Media("play")),
             Key::Next => Some(Command::Media("next")),
             Key::Previous => Some(Command::Media("previous")),
+            Key::Add => {
+                if self.gestures.is_idle() {
+                    self.gestures.selected = None;
+                    match self.layout.first_free(&self.grid) {
+                        Some(cell) => self.open_menu(cell),
+                        None => self.ask_size(), // it is full
+                    }
+                }
+                None
+            }
+            Key::Size => {
+                if self.gestures.is_idle() {
+                    self.gestures.selected = None;
+                    self.ask_size();
+                }
+                None
+            }
+            Key::Escape => {
+                self.gestures.selected = None;
+                None
+            }
             _ => self.volume.press_key(key, now),
         };
         self.commands.extend(command);
@@ -145,11 +206,17 @@ impl Dock {
     fn press(&mut self, point: Point, now: f64) {
         self.finish_change(now); // in case the end of the previous touch got lost
         self.gestures.held = None;
+        self.gestures.empty = None;
         if let Some(Selection { tile, .. }) = self.gestures.selected {
             self.press_selected(tile, point, now);
             return;
         }
         self.gestures.held = self.tile_at(point, now);
+        // the ones of the person are seen pressed
+        self.is_stale |= self.gestures.waiting().is_some_and(|tile| tile.custom_name().is_some());
+        if self.gestures.held.is_none() {
+            self.gestures.empty = self.empty_cell_at(point).map(|cell| (cell, point));
+        }
     }
 
     /// The selected tile can be stretched from its sides and carried from the middle.
@@ -157,7 +224,17 @@ impl Dock {
         let Some(place) = self.layout.place(tile) else { return };
         let origin = place_rect(&self.grid, place);
         let held = |action| Held { tile, start: point, since: now, origin, action };
-        if let Some(sides) = sides_at(&origin, point) {
+        let (x, y) = (point.0 - origin.x as i32, point.1 - origin.y as i32);
+        let badge = BADGE as i32;
+        let is_right = (origin.width as i32 - badge..origin.width as i32).contains(&x);
+        if (0..badge).contains(&y) && is_right {
+            self.gestures.held = Some(held(Action::Remove));
+        } else if (0..badge).contains(&y) && (0..badge).contains(&x) && badges(tile).1 {
+            self.gestures.held = Some(held(Action::Edit));
+        } else if (origin.height as i32 - badge..origin.height as i32).contains(&y) && (0..badge).contains(&x)
+        {
+            self.gestures.held = Some(held(Action::AskSize));
+        } else if let Some(sides) = sides_at(&origin, point) {
             let action = Action::Stretch { sides, border: origin, layout: Box::new(self.layout.clone()) };
             self.gestures.held = Some(held(action));
         } else if contains(&origin, point) {
@@ -169,6 +246,9 @@ impl Dock {
     }
 
     fn drag(&mut self, point: Point, now: f64) {
+        let is_far =
+            |start: Point| (point.0 - start.0).abs().max((point.1 - start.1).abs()) >= STILL_DISTANCE;
+        self.gestures.empty = self.gestures.empty.filter(|(_, start)| !is_far(*start));
         let Some(held) = &mut self.gestures.held else { return };
         let (moved_x, moved_y) = (point.0 - held.start.0, point.1 - held.start.1);
         let grip = held.grip();
@@ -186,15 +266,35 @@ impl Dock {
             Action::Slide => self.commands.extend(self.volume.slide(grip.0 + moved_x, now)),
             Action::Carry { .. } => self.carry(moved_x, moved_y),
             Action::Stretch { .. } => self.stretch(moved_x, moved_y),
-            Action::Done => {}
+            Action::Remove | Action::Edit | Action::AskSize if is_far(held.start) => {
+                held.action = Action::Done
+            }
+            Action::Remove | Action::Edit | Action::AskSize | Action::Done => {}
         }
     }
 
     fn release(&mut self, now: f64) {
         self.finish_change(now);
+        if let Some((cell, _)) = self.gestures.empty.take() {
+            return self.open_menu(cell);
+        }
         let Some(held) = self.gestures.held.take() else { return };
-        if matches!(held.action, Action::Wait) {
-            self.tap(held.tile, held.grip(), now);
+        self.is_stale |= held.tile.custom_name().is_some();
+        match held.action {
+            Action::Wait => self.tap(held.tile, held.grip(), now),
+            Action::Remove => {
+                self.gestures.selected = None;
+                self.remove(held.tile);
+            }
+            Action::Edit => {
+                self.gestures.selected = None;
+                self.edit(held.tile);
+            }
+            Action::AskSize => {
+                self.gestures.selected = None;
+                self.ask_size();
+            }
+            _ => {}
         }
     }
 
@@ -223,6 +323,9 @@ impl Dock {
             Tile::Volume if self.volume.grab(y) => self.commands.extend(self.volume.slide(x, now)),
             Tile::Volume => self.commands.extend(self.volume.tap(x, y, now)),
             Tile::Claude | Tile::Weather | Tile::Pet => self.poke(tile),
+            Tile::Custom(_) => {
+                self.tap_custom(tile, now);
+            }
         }
     }
 
@@ -236,6 +339,14 @@ impl Dock {
             };
             let held = Held { tile, start: point, since: now, origin, action: Action::Wait };
             (is_visible && contains(&origin, point)).then_some(held)
+        })
+    }
+
+    fn empty_cell_at(&self, point: Point) -> Option<Cell> {
+        let cells = (0..self.grid.columns).flat_map(|x| (0..self.grid.rows).map(move |y| Cell(x, y)));
+        cells.into_iter().find(|&cell| {
+            let place = Place { cell, span: Span::new(1, 1) };
+            self.layout.is_free(cell) && contains(&place_rect(&self.grid, place), point)
         })
     }
 
