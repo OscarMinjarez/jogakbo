@@ -4,7 +4,7 @@
 
 Muestra de un vistazo lo que pasa en tu PC. El nombre viene del
 [jogakbo](https://en.wikipedia.org/wiki/Jogakbo) (조각보), la tela coreana hecha de retazos. Es un
-solo programa de alrededor de 2 MB, escrito en Rust, y se puede usar de dos maneras:
+solo programa de alrededor de 3 MB, escrito en Rust, y se puede usar de dos maneras:
 
 - **En una terminal**, en la misma PC. Para verlo en otra pantalla, como una tablet usada de
   monitor extra, arrastra la ventana hasta ahí y ponla en pantalla completa.
@@ -14,7 +14,7 @@ solo programa de alrededor de 2 MB, escrito en Rust, y se puede usar de dos mane
 ![Dock en 1280×800](docs/dock-es.png)
 
 - **Claude** (1 cuadro): qué está haciendo Claude Code, [u otra IA](#claude-y-otras-ia), en la PC.
-- **Música** (2×2): portada en píxeles de lo que suena en Spotify o el navegador.
+- **Música** (2×2): la portada, en pixeles o nítida según el [tema](#temas), de lo que suena en Spotify o el navegador.
 - **Clima** (1 cuadro): la temperatura y el estado que muestra la barra de tareas de Windows,
   con icono animado, sin consultar ningún otro servicio. En Linux, el de [tu ciudad](#en-linux).
 - **Mensajes** (1 cuadro): el aviso más reciente de WhatsApp o Discord: la app, de
@@ -26,6 +26,8 @@ solo programa de alrededor de 2 MB, escrito en Rust, y se puede usar de dos mane
   se mueve con tu voz.
 - **Mascota** (2×1): un gato que baila con la música, duerme de 22 a 7 h y saca el paraguas
   si llueve.
+- **Lo que quieras**: relojes, temporizadores, discos, [tus propios botones](#tus-propios-botones), scripts y
+  [plugins](#plugins), sin tocar el código.
 
 ![Estados de Claude](docs/claude.png)
 
@@ -134,7 +136,7 @@ Con el dedo en una pantalla táctil, o con el mouse en una terminal que muestre 
 | Un toque | El gato, el clima y Claude reaccionan. Música: los botones van a la canción anterior, pausan o pasan a la siguiente, y la portada abre Spotify (o pausa el navegador). Mensajes: abre WhatsApp o Discord. PC: abre el Administrador de tareas. Volumen: el porcentaje silencia. Micrófono: lo silencia para todos los programas, o lo abre |
 | Deslizar en una barra de volumen | Cambia el volumen |
 | Arrastrar un cuadro | Lo mueve; los que estorban le hacen lugar |
-| Dejarlo presionado medio segundo sin mover | Sale un borde: arrastra un lado o una esquina para cambiar su tamaño, o toca la X para quitarlo. Toca fuera para terminar |
+| Dejarlo presionado medio segundo sin mover | Sale un borde: arrastra un lado o una esquina para cambiar su tamaño, o toca la X para ocultarlo. El lápiz de tus cuadros cambia sus opciones. Toca fuera para terminar |
 | Tocar un lugar vacío | Eliges qué va ahí: un cuadro que quitaste o [uno tuyo](#tus-propios-cuadros) |
 
 Teclas en la terminal: `a` agrega un cuadro, `g` elige cuántos hay, `t` cambia el tema, flechas o `+` y `-` para el volumen, `m` silencia, espacio pausa, `n` y `b`
@@ -170,8 +172,8 @@ accent = #e0a458
 ```
 
 Los otros colores son `empty`, `ground`, `border`, `gray`, `bright`, `green`, `yellow` y `red`. Si editas el archivo, el dock
-cambia al momento. El reproductor, el clima, los mensajes y el
-micrófono también cambian; Claude y el gato siempre son de pixeles, y tus imágenes se quedan como son.
+cambia al momento. Con el estilo suave, el reproductor, el clima, los mensajes, el micrófono y los iconos de
+tus botones se dibujan con curvas, y la portada sale nítida si la PC que la envía tiene Linux; Claude y el gato siempre son de pixeles, y tus imágenes se quedan como son.
 
 ### Tus propios cuadros
 

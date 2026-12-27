@@ -4,7 +4,7 @@
 
 Shows at a glance what is happening on your PC. The name comes from the
 [jogakbo](https://en.wikipedia.org/wiki/Jogakbo) (조각보), the Korean patchwork cloth. It is a
-single program of about 2 MB, written in Rust, and it can be used in two ways:
+single program of about 3 MB, written in Rust, and it can be used in two ways:
 
 - **In a terminal**, on the same PC. To see it on another screen, such as a tablet used as an
   extra monitor, drag the window there and make it full screen.
@@ -14,7 +14,7 @@ single program of about 2 MB, written in Rust, and it can be used in two ways:
 ![Dock on 1280×800](docs/dock.png)
 
 - **Claude** (1 tile): what Claude Code, [or another AI](#claude-and-other-ais), is doing on the PC.
-- **Music** (2×2): pixelated cover of what is playing in Spotify or the browser.
+- **Music** (2×2): the cover, in pixels or sharp depending on the [theme](#themes), of what is playing in Spotify or the browser.
 - **Weather** (1 tile): the temperature and conditions shown by the Windows taskbar, with
   an animated icon, without asking any other service. On Linux, that of [your city](#on-linux).
 - **Messages** (1 tile): the latest WhatsApp or Discord notification: the app,
@@ -26,6 +26,8 @@ single program of about 2 MB, written in Rust, and it can be used in two ways:
   Linux it also moves with your voice.
 - **Pet** (2×1): a cat that dances to the music, sleeps from 22 to 7 h and opens an umbrella
   when it rains.
+- **Whatever you want**: clocks, timers, disks, [your own buttons](#your-own-buttons), scripts and
+  [plugins](#plugins), without touching the code.
 
 ![Claude states](docs/claude.png)
 
@@ -134,7 +136,7 @@ With a finger on a touch screen, or with the mouse in a terminal that shows imag
 | Tap | The cat, the weather and Claude react. Music: the buttons go to the previous song, pause or go to the next one, and the cover opens Spotify (or pauses the browser). Messages: opens WhatsApp or Discord. PC: opens the task manager. Volume: the percentage mutes. Microphone: mutes it for every program, or opens it |
 | Slide on a volume bar | Changes the volume |
 | Drag a tile | Moves it; the ones in its way make room |
-| Hold it still for half a second | A border appears: drag a side or a corner to change its size, or press the X to remove it. Touch outside to finish |
+| Hold it still for half a second | A border appears: drag a side or a corner to change its size, or press the X to hide it. The pencil of your own tiles changes their options. Touch outside to finish |
 | Tap an empty place | Choose what goes there: a tile that was removed or [one of yours](#your-own-tiles) |
 
 Keys in the terminal: `a` adds a tile, `g` chooses how many there are, `t` changes the theme, arrows or `+` and `-` for the volume, `m` mutes, space pauses, `n` and `b`
@@ -170,8 +172,8 @@ accent = #e0a458
 ```
 
 The other colors are `empty`, `ground`, `border`, `gray`, `bright`, `green`, `yellow` and `red`. If you edit the file, the dock
-changes at once. The player, the weather, the messages and the
-microphone also change; Claude and the cat are always made of pixels, and your images stay as they are.
+changes at once. With a smooth style, the player, the weather, the messages, the microphone and the icons of
+your buttons are drawn with curves, and the cover is sharp if the PC that sends it has Linux; Claude and the cat are always made of pixels, and your images stay as they are.
 
 ### Your own tiles
 
