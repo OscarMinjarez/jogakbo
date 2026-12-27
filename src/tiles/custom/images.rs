@@ -1,6 +1,7 @@
 //! The images of the tiles: PNG files of the person, which can have several frames, and icons.
+use super::definition::Frames;
 use super::icons;
-use crate::graphics::{Image, Pixel, Scaler, BACKGROUND, BLACK, CLEAR};
+use crate::graphics::{blend, rgb, theme, Image, Pixel, Scaler, CLEAR};
 use crate::tiles::modified;
 use std::collections::HashMap;
 use std::io::{self, BufReader, ErrorKind};
@@ -18,9 +19,6 @@ const MAX_FRAMES: usize = 64;
 const MAX_READY: usize = 80;
 /// Around an icon.
 const ICON_MARGIN: usize = 24;
-
-/// Columns and rows of the frames of an image.
-pub type Frames = (usize, usize);
 
 /// Image, frames, width, height and color.
 type Key = (String, Option<Frames>, usize, usize, Pixel);
@@ -143,18 +141,13 @@ fn decode(path: &Path) -> Option<Image> {
         [gray, alpha] => mix([gray; 3], alpha),
         [red, green, blue] => mix([red, green, blue], 255),
         [red, green, blue, alpha] => mix([red, green, blue], alpha),
-        _ => BACKGROUND,
+        _ => CLEAR,
     });
     Some(Image { width: frame.width as usize, height: frame.height as usize, pixels: pixels.collect() })
 }
 
-fn mix(color: [u8; 3], alpha: u8) -> Pixel {
-    let mut mixed = BLACK;
-    for (value, shift) in color.into_iter().zip([16, 8, 0]) {
-        let (value, below, alpha) = (value as u32, BACKGROUND >> shift & 255, alpha as u32);
-        mixed |= ((value * alpha + below * (255 - alpha) + 127) / 255) << shift;
-    }
-    mixed
+fn mix([red, green, blue]: [u8; 3], alpha: u8) -> Pixel {
+    blend(theme().background, rgb(u32::from_be_bytes([0, red, green, blue])), alpha.into())
 }
 
 /// The frames of a sheet, by rows. If nobody said how many, a strip of squares has as many as fit.
@@ -175,11 +168,15 @@ fn split(sheet: &Image, frames: Option<Frames>) -> Vec<Image> {
 /// As big as it fits in the space. Small drawings grow a whole number of times, to stay sharp.
 fn place(image: &Image, space: (usize, usize), (width, height): (usize, usize)) -> Image {
     let whole = (space.0 / image.width).min(space.1 / image.height);
-    let space = if whole >= 2 { (image.width * whole, image.height * whole) } else { space };
-    let scaler = Scaler::new((image.width, image.height), (space.0.max(1), space.1.max(1)));
-    let mut scaled = Image::new(scaler.to.0, scaler.to.1, CLEAR);
-    scaler.update(&image.pixels, 0..image.width, 0..image.height, &mut scaled.pixels);
-    let mut result = Image::new(width, height, BACKGROUND);
+    let scaled = if whole >= 2 {
+        image.enlarge(whole)
+    } else {
+        let scaler = Scaler::new((image.width, image.height), (space.0.max(1), space.1.max(1)));
+        let mut scaled = Image::new(scaler.to.0, scaler.to.1, CLEAR);
+        scaler.update(&image.pixels, 0..image.width, 0..image.height, &mut scaled.pixels);
+        scaled
+    };
+    let mut result = Image::new(width, height, theme().background);
     let left = width.saturating_sub(scaled.width) / 2;
     result.paste(&scaled, left, height.saturating_sub(scaled.height) / 2);
     result
@@ -217,7 +214,7 @@ mod tests {
 
         let frames = images.frames("one.png", None, (168, 162), WHITE).unwrap();
         assert_eq!((frames[0].width, frames[0].height), (168, 162));
-        assert_eq!((frames[0].row(80)[84], frames[0].row(0)[0]), (RED, BACKGROUND)); // ten times
+        assert_eq!((frames[0].row(80)[84], frames[0].row(0)[0]), (RED, theme().background)); // ten times
         assert!(images.frames("icon star", None, (168, 162), GREEN).unwrap()[0].pixels.contains(&GREEN));
 
         fs::write(&one, "not an image").unwrap();
@@ -230,6 +227,6 @@ mod tests {
 
     #[test]
     fn transparency() {
-        assert_eq!((mix([255, 0, 0], 0), mix([9, 8, 7], 255)), (BACKGROUND, BLACK | 0x090807));
+        assert_eq!((mix([255, 0, 0], 0), mix([9, 8, 7], 255)), (theme().background, rgb(0x090807)));
     }
 }

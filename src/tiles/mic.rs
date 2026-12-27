@@ -1,9 +1,10 @@
 //! The microphone of the PC: whether it is being used, how loud, and whether it is muted.
 //! It shows up when the PC sends it (computer/microphone.rs).
 use super::{draw_footer, load_json, modified, new_tile, seconds};
-use crate::graphics::{font, Font, Image, Pixel, Span, CLEAR, GRAY, GREEN, RED, TEXT, WHITE};
+use crate::graphics::{font, theme, Font, Image, Pixel, Span, CLEAR, WHITE};
 use crate::input::Command;
 use crate::lang::tr;
+use std::rc::Rc;
 use std::{path::Path, time::SystemTime};
 
 /// Without news for this long nothing is shown: it could be wrong.
@@ -42,7 +43,7 @@ struct State {
 }
 
 pub struct Mic {
-    font: Font,
+    font: Rc<Font>,
     stamp: Option<SystemTime>,
     state: Option<State>,
 }
@@ -78,16 +79,21 @@ impl Mic {
     pub fn render(&self, span: Span, step: i32) -> Option<Image> {
         let state = self.state?;
         let (text, color) = match state {
-            State { muted: true, .. } => (tr("Mic muted"), RED),
-            State { in_use: true, .. } => (tr("Mic in use"), GREEN),
-            _ => (tr("Mic not in use"), GRAY),
+            State { muted: true, .. } => (tr("Mic muted"), theme().red),
+            State { in_use: true, .. } => (tr("Mic in use"), theme().green),
+            _ => (tr("Mic not in use"), theme().gray),
         };
         let mut tile = new_tile(span);
         let scale = ICON_SCALE * span.columns.min(span.rows);
-        let icon = draw_icon(state, color, step).upscale(scale);
+        let icon = draw_icon(state, color, step).enlarge(scale);
         let (x, y) = ((tile.width - icon.width) / 2, (span.footer_top().saturating_sub(icon.height)) / 2);
         tile.paste(&icon, x, y);
-        draw_footer(&mut tile, &self.font, text, if state.muted || state.in_use { color } else { TEXT });
+        draw_footer(
+            &mut tile,
+            &self.font,
+            text,
+            if state.muted || state.in_use { color } else { theme().text },
+        );
         Some(tile)
     }
 }
@@ -119,7 +125,7 @@ fn draw_icon(state: State, color: Pixel, step: i32) -> Image {
                 for x in 0..CAPSULE_WIDTH {
                     let at = (y as usize) * icon.width + (SIDE + CAPSULE_X + x) as usize;
                     if icon.pixels[at] != CLEAR {
-                        icon.pixels[at] = GRAY;
+                        icon.pixels[at] = theme().gray;
                     }
                 }
             }
@@ -139,8 +145,8 @@ fn draw_icon(state: State, color: Pixel, step: i32) -> Image {
 #[test]
 fn a_louder_voice_lights_more() {
     let lit = |level| {
-        let icon = draw_icon(State { muted: false, in_use: true, level: Some(level) }, GREEN, 0);
-        icon.pixels.iter().filter(|&&pixel| pixel == GREEN).count()
+        let icon = draw_icon(State { muted: false, in_use: true, level: Some(level) }, theme().green, 0);
+        icon.pixels.iter().filter(|&&pixel| pixel == theme().green).count()
     };
     assert!((0..MAX_LEVEL).all(|level| lit(level) <= lit(level + 1)));
     assert!(lit(0) < lit(3) && lit(3) < lit(6) && lit(6) < lit(MAX_LEVEL));

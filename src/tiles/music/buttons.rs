@@ -61,7 +61,7 @@ pub fn draw(tile: &mut Image, top: usize, is_playing: bool, color: Pixel, presse
             PLAY => (color, BLACK),
             _ => (BORDER, WHITE),
         };
-        tile.rect(x as i32, top as i32, width as i32, HEIGHT as i32, background);
+        tile.pill(x as i32, top as i32, width as i32, HEIGHT as i32, background);
         let icon = draw_icon(icon, ink);
         tile.paste(&icon, x + (width - icon.width) / 2, top + (HEIGHT - icon.height) / 2);
     }
@@ -71,7 +71,7 @@ fn draw_icon(icon: &str, color: Pixel) -> Image {
     let width = icon.lines().next().unwrap_or("").len();
     let mut image = Image::new(width, icon.lines().count(), CLEAR);
     image.letters(0, 0, icon, |letter| (letter == b'W').then_some(color));
-    image.upscale(ART_SCALE)
+    image.enlarge(ART_SCALE)
 }
 
 /// Where their row starts: below the text or, in a low tile, over the cover.

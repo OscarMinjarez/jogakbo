@@ -6,8 +6,9 @@ mod landscape;
 use super::hearts::draw_hearts;
 use super::weather::{sky::DROP, Kind};
 use super::{draw_footer, Music, Pc, Weather};
-use crate::graphics::{font, Font, Image, Pixel, Span, GREEN, GROUND, TEXT, YELLOW};
+use crate::graphics::{font, theme, Font, Image, Pixel, Span, GREEN, YELLOW};
 use crate::lang::tr;
+use std::rc::Rc;
 
 /// Fat pixels from the top of the drawing to the ground, and size of the usual drawing.
 const GROUND_Y: i32 = 47;
@@ -15,7 +16,7 @@ const USUAL_WIDTH: i32 = 116;
 const USUAL_HEIGHT: i32 = 54;
 
 pub struct Pet {
-    font: Font,
+    font: Rc<Font>,
 }
 
 /// Drawing where the cat lives, with the corner of its usual space.
@@ -63,9 +64,9 @@ impl Pet {
             stage.walk(step / 2, kind.is_wet())
         };
 
-        let mut tile = Image::new(span.width(), span.height(), GROUND);
-        tile.paste(&stage.image.upscale(size.scale), 0, 0);
-        draw_footer(&mut tile, &self.font, text, TEXT);
+        let mut tile = Image::new(span.width(), span.height(), theme().ground);
+        tile.paste(&stage.image.enlarge(size.scale), 0, 0);
+        draw_footer(&mut tile, &self.font, text, theme().text);
         Some(tile)
     }
 }

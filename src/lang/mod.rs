@@ -38,6 +38,12 @@ pub fn tr(english: &'static str) -> &'static str {
     [text.0, text.1, text.2][current()]
 }
 
+/// The same for a text that comes from a file. If it is not known, it stays as it is.
+pub fn translate(text: &str) -> String {
+    let known = TEXTS.iter().find(|known| known.0 == text);
+    known.map_or(text, |known| tr(known.0)).to_string()
+}
+
 /// Translates and replaces each {} with the next value.
 pub fn fill(english: &'static str, values: &[&dyn Display]) -> String {
     let mut parts = tr(english).split("{}");

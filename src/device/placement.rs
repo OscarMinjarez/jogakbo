@@ -1,5 +1,5 @@
 //! With a chosen number of tiles, the dock is made larger or smaller to fill the screen.
-use crate::graphics::{Image, Scaler, BLACK};
+use crate::graphics::{theme, Image, Scaler};
 
 pub struct Placement {
     scaler: Scaler,
@@ -22,12 +22,12 @@ impl Placement {
 
     /// Everything the screen shows, still empty.
     pub fn blank(&self) -> Image {
-        Image::new(self.width, self.height, BLACK)
+        Image::new(self.width, self.height, theme().page)
     }
 
     /// Updates what the screen shows with an area of the dock. Returns the area that changed.
     pub fn update(&self, image: &Image, (x, y, width, height): Area, whole: &mut Image) -> Area {
-        let mut result = vec![BLACK; self.scaler.to.0 * self.scaler.to.1];
+        let mut result = vec![theme().page; self.scaler.to.0 * self.scaler.to.1];
         let (columns, rows) = self.scaler.update(&image.pixels, x..x + width, y..y + height, &mut result);
         for row in rows.clone() {
             let line = &result[row * self.scaler.to.0..][columns.clone()];
@@ -55,7 +55,7 @@ mod tests {
             let dock = Grid::size_for(4, 7);
             let placement = Placement::new(dock, screen);
             let mut whole = placement.blank();
-            let mut image = Image::new(dock.0, dock.1, BLACK);
+            let mut image = Image::new(dock.0, dock.1, theme().page);
             image.rect(200, 300, 120, 90, WHITE);
             let (left, top, width, height) = placement.update(&image, (200, 300, 120, 90), &mut whole);
             assert!(left + width <= screen.0 && top + height <= screen.1);
@@ -66,7 +66,7 @@ mod tests {
                 let is_outside = !(197..323).contains(&dock_x) || !(297..393).contains(&dock_y);
                 let color = whole.row(y)[x];
                 assert!(!is_inside || color == WHITE, "{screen:?} {x},{y}");
-                assert!(!is_outside || color == BLACK, "{screen:?} {x},{y}");
+                assert!(!is_outside || color == theme().page, "{screen:?} {x},{y}");
             }
         }
     }

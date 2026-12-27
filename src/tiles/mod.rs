@@ -19,7 +19,7 @@ pub use pet::Pet;
 pub use volume::Volume;
 pub use weather::Weather;
 
-use crate::graphics::{Font, Image, Pixel, Span, BACKGROUND, FOOTER_HEIGHT, GROUND};
+use crate::graphics::{theme, Font, Image, Pixel, Span, FOOTER_HEIGHT};
 use serde_json::Value;
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{fs, path::Path};
@@ -43,12 +43,12 @@ fn load_json(path: &Path) -> Option<Value> {
 }
 
 fn new_tile(span: Span) -> Image {
-    Image::new(span.width(), span.height(), BACKGROUND)
+    Image::new(span.width(), span.height(), theme().background)
 }
 
 /// The line of text at the bottom of a tile.
 fn draw_footer(tile: &mut Image, font: &Font, text: &str, color: Pixel) {
     let text = font.cut(text, tile.width);
-    let footer = font.centered(&text, tile.width, FOOTER_HEIGHT, color, GROUND);
+    let footer = font.centered(&text, tile.width, FOOTER_HEIGHT, color, theme().ground);
     tile.paste(&footer, 0, tile.height - FOOTER_HEIGHT);
 }

@@ -1,9 +1,8 @@
 //! CPU and memory of the PC.
 use super::{draw_footer, load_json, modified, new_tile, seconds, LINE_HEIGHT};
-use crate::graphics::{
-    font, Font, Image, Pixel, Span, BORDER, CLEAR, GRAY, GREEN, GROUND, RED, TEXT, WHITE, YELLOW,
-};
+use crate::graphics::{font, theme, Font, Image, Pixel, Span, CLEAR};
 use crate::lang::{fill, tr};
+use std::rc::Rc;
 use std::{path::Path, time::SystemTime};
 
 const EXPIRE_SECONDS: f64 = 30.0;
@@ -21,7 +20,7 @@ struct Usage {
 }
 
 pub struct Pc {
-    font: Font,
+    font: Rc<Font>,
     stamp: Option<SystemTime>,
     received: f64,
     usage: Option<Usage>,
@@ -102,14 +101,19 @@ impl Pc {
         );
 
         let width = segments(&tile) * SEGMENT_WIDTH - 1;
-        tile.rect(MARGIN as i32, graph_bottom as i32, width as i32, 1, BORDER);
+        tile.rect(MARGIN as i32, graph_bottom as i32, width as i32, 1, theme().border);
         match usage {
             Some(usage) => {
                 self.draw_history(&mut tile, graph_bottom as i32);
                 let values = [format!("{:.1}", usage.used), format!("{:.0}", usage.total)];
-                draw_footer(&mut tile, &self.font, &fill("{} of {} GB", &[&values[0], &values[1]]), TEXT);
+                draw_footer(
+                    &mut tile,
+                    &self.font,
+                    &fill("{} of {} GB", &[&values[0], &values[1]]),
+                    theme().text,
+                );
             }
-            None => draw_footer(&mut tile, &self.font, tr("PC offline"), GRAY),
+            None => draw_footer(&mut tile, &self.font, tr("PC offline"), theme().gray),
         }
         tile
     }
@@ -118,8 +122,8 @@ impl Pc {
     fn draw_meter(&self, tile: &mut Image, name: &str, percent: Option<f64>, y: usize) {
         let count = segments(tile);
         let text = percent.map_or("--".to_string(), |percent| format!("{percent:.0}%"));
-        let text = self.font.line(&text, LINE_HEIGHT, WHITE, CLEAR);
-        tile.paste(&self.font.line(name, LINE_HEIGHT, TEXT, CLEAR), MARGIN, y);
+        let text = self.font.line(&text, LINE_HEIGHT, theme().bright, CLEAR);
+        tile.paste(&self.font.line(name, LINE_HEIGHT, theme().text, CLEAR), MARGIN, y);
         tile.paste(&text, MARGIN + count * SEGMENT_WIDTH - text.width, y);
         draw_bar(tile, percent, y + 26, load_color);
     }
@@ -132,18 +136,27 @@ impl Pc {
         for (i, &cpu) in self.cpu_history.iter().rev().take(count).enumerate() {
             let height = 2 + (cpu * (max_height / 100.0)) as i32 / STEP * STEP;
             let x = (MARGIN + (count - 1 - i) * SEGMENT_WIDTH) as i32;
-            tile.rect(x, bottom - height, SEGMENT_WIDTH as i32 - 1, height, load_color(cpu));
+            tile.pill(x, bottom - height, SEGMENT_WIDTH as i32 - 1, height, load_color(cpu));
         }
     }
 }
 
-/// A bar with segments, from side to side.
+/// A bar from side to side: with segments or, if the theme is smooth, in one piece.
 pub fn draw_bar(tile: &mut Image, percent: Option<f64>, y: usize, color: impl Fn(f64) -> Pixel) {
     let count = segments(tile);
+    if theme().is_smooth {
+        let (x, width) = (MARGIN as i32, (count * SEGMENT_WIDTH - 1) as i32);
+        tile.pill(x, y as i32, width, 12, theme().ground);
+        if let Some(percent) = percent.filter(|percent| *percent >= 1.0) {
+            let lit = ((width as f64 * percent / 100.0) as i32).max(12);
+            tile.pill(x, y as i32, lit, 12, color(percent));
+        }
+        return;
+    }
     for i in 0..count {
         let lit = percent.filter(|percent| *percent >= (i as f64 + 0.5) * 100.0 / count as f64);
         let x = (MARGIN + i * SEGMENT_WIDTH) as i32;
-        tile.rect(x, y as i32, SEGMENT_WIDTH as i32 - 1, 12, lit.map_or(GROUND, &color));
+        tile.rect(x, y as i32, SEGMENT_WIDTH as i32 - 1, 12, lit.map_or(theme().ground, &color));
     }
 }
 
@@ -153,9 +166,9 @@ fn segments(tile: &Image) -> usize {
 
 fn load_color(percent: f64) -> Pixel {
     match percent {
-        p if p < 60.0 => GREEN,
-        p if p < 85.0 => YELLOW,
-        _ => RED,
+        p if p < 60.0 => theme().green,
+        p if p < 85.0 => theme().yellow,
+        _ => theme().red,
     }
 }
 

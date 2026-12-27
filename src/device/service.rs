@@ -4,9 +4,9 @@ use super::framebuffer::Framebuffer;
 use super::pipes::{self, TOUCHES};
 use super::placement::{Area, Placement};
 use super::touch::TouchScreen;
-use crate::computer::{SYSTEM_CONFIG, SYSTEM_TILES};
+use crate::computer::{SYSTEM_CONFIG, SYSTEM_HOME};
 use crate::config::{self, Config};
-use crate::dock::{grid_to_config, to_bytes, Dock, Output};
+use crate::dock::{to_bytes, Dock, Output};
 use crate::graphics::{Grid, Image};
 use crate::input::Input;
 use crate::lang::fill;
@@ -47,7 +47,17 @@ pub fn service() -> Result<(), String> {
     let _console = Console::open(config.number("tty", 1, 63).unwrap_or(USUAL_CONSOLE) as i32)?;
     let updates = Checker::start(&config);
 
+    let mut changes: Vec<(String, String)> = vec![];
+
     while !STOP.load(Ordering::Relaxed) {
+        // by a touch, or because somebody edited its theme
+        if dock.is_outdated {
+            config = with_saved_places(&config);
+            changes.drain(..).for_each(|(name, value)| config.set(&name, &value));
+            let custom = dock.custom;
+            (dock, touches) = open_dock(&config)?;
+            dock.keep(custom);
+        }
         let next_step = Instant::now() + STEP;
         dock.notice = updates.notice();
         dock.paint(now()).map_err(|e| fill("Cannot draw: {}", &[&e]))?;
@@ -59,15 +69,8 @@ pub fn service() -> Result<(), String> {
             if inputs.is_empty() {
                 continue;
             }
-            attend(&mut dock);
-            if let Some(grid) = dock.new_grid.take() {
-                let (name, value) = grid_to_config(grid);
-                config = with_saved_places(&config);
-                config.set(name, &value);
-                save(&[(name, value)]);
-                let timers = std::mem::take(&mut dock.custom.timers);
-                (dock, touches) = open_dock(&config)?;
-                dock.custom.timers = timers;
+            changes.extend(attend(&mut dock));
+            if dock.is_outdated {
                 break;
             }
             dock.paint_touched(now()).map_err(|e| fill("Cannot draw: {}", &[&e]))?;
@@ -98,7 +101,7 @@ fn open_dock(config: &Config) -> Result<(Dock, Touches), String> {
     let copy = create_copy(size).map_err(|e| format!("{PUBLIC}: {e}"))?;
     let scaled = placement.clone().map(|placement| (placement.blank(), placement));
     let output = Box::new(Panel { screen: screen.clone(), scaled, copy });
-    let folders = (Path::new(RUN), Path::new(SYSTEM_TILES));
+    let folders = (Path::new(RUN), Path::new(SYSTEM_HOME));
     let dock = Dock::new(folders, size.0, size.1, Some(output), config);
     Ok((dock, Touches::new(screen, placement)))
 }
@@ -107,15 +110,17 @@ fn now() -> f64 {
     seconds(SystemTime::now())
 }
 
-/// What the dock wants after a touch.
-fn attend(dock: &mut Dock) {
-    if let Some(places) = dock.new_places.take() {
-        save(&places);
+/// What the dock wants after a touch. Returns what was saved.
+fn attend(dock: &mut Dock) -> Vec<(String, String)> {
+    let changes = std::mem::take(&mut dock.changes);
+    if !changes.is_empty() {
+        save(&changes);
     }
     pipes::ask_the_pc(std::mem::take(&mut dock.commands));
+    changes
 }
 
-fn save(values: &[(&str, String)]) {
+fn save(values: &[(String, String)]) {
     if let Err(e) = config::save(Path::new(SYSTEM_CONFIG), values) {
         eprintln!("{SYSTEM_CONFIG}: {e}");
     }

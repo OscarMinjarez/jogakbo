@@ -8,7 +8,7 @@ mod remote;
 mod sixel;
 
 use crate::computer::{run_dir, Local};
-use crate::graphics::{Grid, Pixel, Scaler, GAP};
+use crate::graphics::{Grid, Pixel, Scaler, BLACK, GAP};
 use crate::input::{Input, Parser};
 use crate::platform::{read_keys, terminal_size, write_out, Terminal, RENEW};
 use crate::tiles::seconds;
@@ -21,7 +21,6 @@ const STEP: Duration = Duration::from_millis(200);
 const LEAST_WAIT: Duration = Duration::from_millis(20);
 /// What is drawn while the window is still changing may get lost: this later, it is repeated.
 const SETTLE: Duration = Duration::from_secs(1);
-const CLEAR_SCREEN: &str = "\x1b[0m\x1b[2J";
 
 /// Columns and rows, or width and height.
 pub type Size = (usize, usize);
@@ -112,9 +111,18 @@ struct View {
     blocks: BlockView,
     /// Whether the last thing drawn was an image.
     shows_pixels: bool,
+    /// The background of the theme.
+    page: Pixel,
     repeat_at: Option<Instant>,
     parser: Parser,
     next_step: Instant,
+}
+
+/// What is around the dock looks like the dock. If it is black, the terminal knows better.
+fn clear_screen(page: Pixel) -> String {
+    let [_, red, green, blue] = page.to_be_bytes();
+    let color = if page == BLACK { String::new() } else { format!("\x1b[48;2;{red};{green};{blue}m") };
+    format!("\x1b[0m{color}\x1b[2J\x1b[0m")
 }
 
 impl View {
@@ -126,6 +134,7 @@ impl View {
             pixels: None,
             blocks: BlockView::new(),
             shows_pixels: false,
+            page: BLACK,
             repeat_at: None,
             parser: Parser::default(),
             next_step: Instant::now(),
@@ -139,11 +148,12 @@ impl View {
         let mut output = String::new();
         if self.update_size(start) {
             output += RENEW;
+            self.shows_pixels = false;
         }
         match self.draw_pixels() {
             Some(update) => {
                 if !self.shows_pixels {
-                    output += CLEAR_SCREEN;
+                    output += &clear_screen(self.page);
                 }
                 self.shows_pixels = true;
                 output += &update;
@@ -194,6 +204,12 @@ impl View {
             return None;
         }
         let (image, is_new) = self.source.load()?;
+        // the corner is always the background of the theme
+        let page = image.first().copied().unwrap_or(BLACK);
+        if page != self.page {
+            self.page = page;
+            self.shows_pixels = false;
+        }
         if is_new || !self.shows_pixels {
             pixels.forget();
         }

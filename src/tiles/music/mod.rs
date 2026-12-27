@@ -3,15 +3,13 @@ mod buttons;
 mod lyrics;
 
 use super::{load_json, modified, seconds, LINE_HEIGHT};
-use crate::graphics::{
-    font, Font, Image, Pixel, Span, BACKGROUND, BORDER, CLEAR, EMPTY, GRAY, GREEN, ORANGE, TEXT, WHITE,
-    YELLOW,
-};
+use crate::graphics::{font, theme, Font, Image, Pixel, Span, CLEAR, GRAY, GREEN, TEXT, WHITE, YELLOW};
 use crate::input::Command;
 use crate::lang::tr;
 use crate::receive::base64;
 use lyrics::{Lyrics, Song};
 use serde_json::Value;
+use std::rc::Rc;
 use std::{path::Path, time::SystemTime};
 
 /// Real pixels of each fat pixel of the cover.
@@ -49,6 +47,8 @@ pub struct Artwork {
     /// Row of the background where the bars stand.
     pub bars_bottom: usize,
     pub background: Image,
+    /// The same in real pixels.
+    backdrop: Image,
     pub bar_color: Pixel,
     title: Image,
     artist: Image,
@@ -57,9 +57,9 @@ pub struct Artwork {
 }
 
 pub struct Music {
-    small: Font,
-    medium: Font,
-    large: Font,
+    small: Rc<Font>,
+    medium: Rc<Font>,
+    large: Rc<Font>,
     stamp: Option<SystemTime>,
     /// When the data arrived.
     received: f64,
@@ -204,7 +204,10 @@ impl Music {
 
     /// Color of the bars, taken from the cover.
     pub fn color(&self) -> Pixel {
-        self.artwork.as_ref().filter(|_| self.track.is_some()).map_or(ORANGE, |artwork| artwork.bar_color)
+        self.artwork
+            .as_ref()
+            .filter(|_| self.track.is_some())
+            .map_or(theme().accent, |artwork| artwork.bar_color)
     }
 
     /// Second of the song.
@@ -244,16 +247,17 @@ impl Music {
             return self.render_silence(span);
         }
         let (Some(track), Some(artwork)) = (&self.track, &self.artwork) else { unreachable!() };
-        let mut tile = Image::new(span.width(), span.height(), BACKGROUND);
+        let mut tile = Image::new(span.width(), span.height(), theme().background);
         // in a low tile, the buttons take the place of the bars, and there is no room for lyrics
         let lyrics = self.lyrics.lines().filter(|_| span.rows > 1);
         let bars_top = if lyrics.is_some() { lyrics::HEIGHT / COVER_SCALE } else { 0 };
-        let art = if span.rows > 1 {
-            draw_bars(track, artwork, step, 1, bars_top)
-        } else {
-            artwork.background.clone()
-        };
-        tile.paste(&art.upscale(COVER_SCALE), 0, 0);
+        tile.paste(&artwork.backdrop, 0, 0);
+        if span.rows > 1 {
+            for (x, height) in bars(track, artwork, step, 1, bars_top) {
+                let bottom = artwork.bars_bottom * COVER_SCALE;
+                draw_bar(&mut tile, x * COVER_SCALE, bottom, height * COVER_SCALE, artwork.bar_color);
+            }
+        }
         if let Some(lines) = lyrics {
             lyrics::draw(&mut tile, lines, position, [&self.large, &self.medium, &self.small]);
         }
@@ -284,16 +288,16 @@ impl Music {
         const NOTE: [(i32, i32, i32, i32); 5] =
             [(5, 2, 2, 18), (17, 0, 2, 18), (5, 0, 14, 4), (0, 18, 7, 5), (12, 16, 7, 5)];
         const TEXT_HEIGHT: usize = 84;
-        let mut tile = Image::new(span.width(), span.height(), EMPTY);
+        let mut tile = Image::new(span.width(), span.height(), theme().empty);
         let (width, height) = (tile.width / COVER_SCALE, tile.height / COVER_SCALE);
-        let mut art = Image::new(width, height, EMPTY);
+        let mut art = Image::new(width, height, theme().empty);
         let (left, top) = ((width as i32 - 20) / 2, ((height as i32 - 14) / 2 - 8).max(1));
         for (x, y, width, height) in NOTE {
-            art.rect(left + x, top + y, width, height, BORDER);
+            art.rect(left + x, top + y, width, height, theme().border);
         }
-        tile.paste(&art.upscale(COVER_SCALE), 0, 0);
+        tile.paste(&art.enlarge(COVER_SCALE), 0, 0);
         let text_height = if span.rows == 1 { LINE_HEIGHT } else { TEXT_HEIGHT };
-        let text = self.small.centered(tr("No music"), tile.width, text_height, GRAY, EMPTY);
+        let text = self.small.centered(tr("No music"), tile.width, text_height, GRAY, theme().empty);
         tile.paste(&text, 0, tile.height - text_height);
         tile
     }
@@ -302,23 +306,40 @@ impl Music {
 fn draw_progress(tile: &mut Image, track: &Track, color: Pixel, position: f64, y: usize) {
     let width = tile.width - 2 * MARGIN;
     let (x, y, height) = (MARGIN as i32, y as i32, COVER_SCALE as i32);
-    tile.rect(x, y, width as i32, height, GRAY);
+    tile.pill(x, y, width as i32, height, GRAY);
     if track.duration > 0.0 {
         let blocks = width as f64 / COVER_SCALE as f64 * position / track.duration;
-        tile.rect(x, y, (blocks as usize * COVER_SCALE) as i32, height, color);
+        tile.pill(x, y, (blocks as usize * COVER_SCALE) as i32, height, color);
     }
 }
 
 /// The cover with the bars in front, below this row. Each column takes this many fat pixels.
 pub fn draw_bars(track: &Track, artwork: &Artwork, step: i32, column: usize, top: usize) -> Image {
     let mut image = artwork.background.clone();
-    let bottom = artwork.bars_bottom;
-    let room = bottom.saturating_sub(top + 4).min(HIGHEST_BAR);
-    for x in (0..image.width).filter(|x| x / column % 3 != 2) {
-        let height = (bar_height(x / column / 3, step, track.playing) * room / 15) as i32;
-        image.rect(x as i32, bottom as i32 - height, 1, height, artwork.bar_color);
+    for (x, height) in bars(track, artwork, step, column, top) {
+        let (y, height) = (artwork.bars_bottom as i32 - height as i32, height as i32);
+        image.rect(x as i32, y, 2 * column as i32, height, artwork.bar_color);
     }
     image
+}
+
+/// Where each bar starts and its height, in fat pixels. It is two columns wide.
+fn bars(
+    track: &Track,
+    artwork: &Artwork,
+    step: i32,
+    column: usize,
+    top: usize,
+) -> impl Iterator<Item = (usize, usize)> {
+    let room = artwork.bars_bottom.saturating_sub(top + 4).min(HIGHEST_BAR);
+    let (count, playing) = (artwork.background.width.div_ceil(3 * column), track.playing);
+    (0..count).map(move |bar| (bar * 3 * column, bar_height(bar, step, playing) * room / 15))
+}
+
+fn draw_bar(tile: &mut Image, x: usize, bottom: usize, height: usize, color: Pixel) {
+    let width = 2 * COVER_SCALE as i32;
+    let (x, top, height) = (x as i32, bottom as i32 - height as i32, height as i32);
+    tile.pill(x, top, width, height, color);
 }
 
 /// The bars only look like they follow the music.
@@ -370,9 +391,10 @@ fn make_artwork(
     let bars_bottom = text_top / COVER_SCALE;
     let mut background = match &track.cover {
         Some(cover) => fill(cover, width, height),
-        None => Image::new(width, height, BACKGROUND),
+        None => Image::new(width, height, theme().background),
     };
     dim_cover(&mut background, bars_bottom, track.playing);
+    let backdrop = background.enlarge_photo(COVER_SCALE);
     let mut title = medium.clean(&track.title);
     if title.is_empty() {
         title.push('?');
@@ -381,7 +403,8 @@ fn make_artwork(
         span,
         bars_bottom,
         background,
-        bar_color: track.cover.as_ref().map_or(ORANGE, vivid_color),
+        backdrop,
+        bar_color: track.cover.as_ref().map_or(theme().accent, vivid_color),
         title: medium.line(&title, TITLE_HEIGHT, WHITE, CLEAR),
         artist: small.line(&small.clean(&track.artist), LINE_HEIGHT, TEXT, CLEAR),
         since,
@@ -395,7 +418,7 @@ fn fill(image: &Image, width: usize, height: usize) -> Image {
         let from_center = (position as f64 + 0.5 - new as f64 / 2.0) / scale;
         ((old as f64 / 2.0 + from_center) as usize).min(old - 1)
     };
-    let mut result = Image::new(width, height, BACKGROUND);
+    let mut result = Image::new(width, height, theme().background);
     for y in 0..height {
         for x in 0..width {
             let row = image.row(source(y, height, image.height));

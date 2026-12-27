@@ -3,9 +3,10 @@ pub mod sky;
 mod words;
 
 use super::{draw_footer, load_json, modified, new_tile, seconds, LINE_HEIGHT};
-use crate::graphics::{font, Font, Image, Span, BACKGROUND, TEXT, WHITE};
+use crate::graphics::{font, theme, Font, Image, Span};
 use crate::lang::{fill, tr};
 use sky::SKY_HEIGHT;
+use std::rc::Rc;
 use std::{path::Path, time::SystemTime};
 
 const EXPIRE_SECONDS: f64 = 6.0 * 3600.0;
@@ -44,8 +45,8 @@ struct Report {
 }
 
 pub struct Weather {
-    small: Font,
-    large: Font,
+    small: Rc<Font>,
+    large: Rc<Font>,
     stamp: Option<SystemTime>,
     received: f64,
     report: Option<Report>,
@@ -92,14 +93,22 @@ impl Weather {
         let mut size = span.art(1);
         size.height = (span.height() - TEXT_AREA) / size.scale;
         let sky = sky::draw(kind, is_day, step, poked, size.width, size.height.max(SKY_HEIGHT));
-        tile.paste(&sky.upscale(size.scale), 0, 0);
+        tile.paste(&sky.enlarge(size.scale), 0, 0);
 
         let top = size.height * size.scale;
         let temperature = report.map_or("--°".to_string(), |report| format!("{}°", report.temperature));
-        tile.paste(&self.large.centered(&temperature, tile.width, 34, WHITE, BACKGROUND), 0, top + 4);
+        tile.paste(
+            &self.large.centered(&temperature, tile.width, 34, theme().bright, theme().background),
+            0,
+            top + 4,
+        );
         let (info, text) = self.texts(report, tile.width, now);
-        tile.paste(&self.small.centered(&info, tile.width, LINE_HEIGHT, TEXT, BACKGROUND), 0, top + 38);
-        draw_footer(&mut tile, &self.small, &text, TEXT);
+        tile.paste(
+            &self.small.centered(&info, tile.width, LINE_HEIGHT, theme().text, theme().background),
+            0,
+            top + 38,
+        );
+        draw_footer(&mut tile, &self.small, &text, theme().text);
         tile
     }
 

@@ -1,8 +1,8 @@
-//! How many tiles the dock has. If they are chosen, it is always the same dock, larger or smaller;
+//! What is of the whole dock: its theme and how many tiles it has. If they are chosen, it is always the same dock, larger or smaller;
 //! otherwise, as many as fit.
-use super::editor::{Control, Form};
+use super::form::{Control, Form};
 use super::Outcome;
-use crate::graphics::{Image, BACKGROUND, BLACK, TEXT, TILE_HEIGHT, TILE_WIDTH};
+use crate::graphics::{theme, Image, TILE_HEIGHT, TILE_WIDTH};
 use crate::graphics::{MAX_COLUMNS, MAX_ROWS};
 use crate::lang::{fill, tr};
 
@@ -10,6 +10,7 @@ const COLUMNS: usize = 0;
 const ROWS: usize = 1;
 const SAVE: usize = 2;
 const AUTOMATIC: usize = 3;
+const THEME: usize = 4;
 
 pub struct SizeForm {
     pub columns: usize,
@@ -17,12 +18,12 @@ pub struct SizeForm {
 }
 
 impl Form for SizeForm {
-    fn title(&self) -> &'static str {
-        tr("How many tiles?")
+    fn title(&self) -> String {
+        tr("The dock").into()
     }
 
     fn count(&self) -> usize {
-        AUTOMATIC + 1
+        THEME + 1
     }
 
     fn name(&self, i: usize) -> String {
@@ -30,7 +31,8 @@ impl Form for SizeForm {
             COLUMNS => tr("Columns").into(),
             ROWS => tr("Rows").into(),
             SAVE => fill("Always {} x {}", &[&self.columns, &self.rows]),
-            _ => tr("As many as fit").into(),
+            AUTOMATIC => tr("As many as fit").into(),
+            _ => tr("Change the theme").into(),
         }
     }
 
@@ -55,14 +57,15 @@ impl Form for SizeForm {
     fn activate(&mut self, i: usize) -> Option<Outcome> {
         match i {
             SAVE => Some(Outcome::Size(Some((self.columns, self.rows)))),
-            _ => Some(Outcome::Size(None)),
+            AUTOMATIC => Some(Outcome::Size(None)),
+            _ => Some(Outcome::AskTheme),
         }
     }
 
     /// The dock in small.
     fn picture(&self) -> Option<Image> {
         const GAP: usize = 3;
-        let mut image = Image::new(TILE_WIDTH, TILE_HEIGHT, BLACK);
+        let mut image = Image::new(TILE_WIDTH, TILE_HEIGHT, theme().background);
         const MARGIN: usize = 10;
         let side = |length: usize, count: usize| (length - 2 * MARGIN - (count - 1) * GAP) / count;
         let side = side(TILE_WIDTH, self.columns).min(side(TILE_HEIGHT, self.rows));
@@ -70,13 +73,9 @@ impl Form for SizeForm {
         let (left, top) = (start(TILE_WIDTH, self.columns), start(TILE_HEIGHT, self.rows));
         for (column, row) in (0..self.columns).flat_map(|x| (0..self.rows).map(move |y| (x, y))) {
             let (x, y) = ((left + column * (side + GAP)) as i32, (top + row * (side + GAP)) as i32);
-            image.rect(x, y, side as i32, side as i32, BACKGROUND);
-            image.frame(x, y, side as i32, side as i32, 1, TEXT);
+            image.rect(x, y, side as i32, side as i32, theme().ground);
+            image.frame(x, y, side as i32, side as i32, 1, theme().text);
         }
         Some(image)
-    }
-
-    fn caption(&self) -> &'static str {
-        ""
     }
 }

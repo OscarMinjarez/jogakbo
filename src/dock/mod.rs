@@ -15,9 +15,9 @@ pub use simulate::print_layout;
 pub use simulate::{simulate, states};
 
 use crate::config::Config;
-use crate::graphics::{font, Font, Grid, Image, BLACK, MARGIN, ORANGE, WHITE};
+use crate::graphics::{font, theme, Font, Grid, Image, Span, MARGIN};
 use crate::input::Command;
-use crate::tiles::custom::{names, Launch};
+use crate::tiles::custom::{names, Start};
 use crate::tiles::{claude, Custom, Messages, Mic, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
 use canvas::Canvas;
 use gestures::Gestures;
@@ -25,6 +25,7 @@ use layout::{Cell, Layout, Place, Tile};
 use menu::Menu;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// Every this many steps, everything is sent again.
 const REFRESH_STEPS: i32 = 100;
@@ -39,7 +40,7 @@ pub struct Dock {
     pub grid: Grid,
     layout: Layout,
     canvas: Canvas,
-    font: Font,
+    font: Rc<Font>,
     music: Music,
     weather: Weather,
     messages: Messages,
@@ -66,26 +67,32 @@ pub struct Dock {
     pub notice: Option<String>,
     /// What the PC has to do.
     pub commands: Vec<Command>,
-    /// What the tiles of the person have to do.
-    pub launches: Vec<Launch>,
-    /// The new places of the tiles, to be saved in jogakbo.conf.
-    pub new_places: Option<Vec<(&'static str, String)>>,
-    /// It was chosen to have this many columns and rows, or as many as fit: it needs another dock.
-    pub new_grid: Option<Option<(usize, usize)>>,
+    /// What the tiles of the person want to open or run, with their names.
+    pub launches: Vec<(String, Start)>,
+    /// The name of the theme.
+    theme: String,
+    /// What has to be saved in jogakbo.conf.
+    pub changes: Vec<(String, String)>,
+    /// Those changes need another dock.
+    pub is_outdated: bool,
 }
 
 impl Dock {
-    /// run: folder where the data arrives. tiles: that of the tiles made by the person.
+    /// run: folder where the data arrives. home: that of what the person makes.
     /// Without an output, the image stays in memory and nothing is said about the configuration.
     pub fn new(
-        (run, tiles): (&Path, &Path),
+        (run, home): (&Path, &Path),
         width: usize,
         height: usize,
         output: Option<Box<dyn Output>>,
         config: &Config,
     ) -> Dock {
         let grid = Grid::new(width, height);
-        let own: Vec<Tile> = names(tiles).iter().map(|name| Tile::custom(name)).collect();
+        let custom = Custom::new(home);
+        let theme = config.get("theme").unwrap_or(theme::USUAL).to_string();
+        // before anything is drawn
+        theme::set(custom.kit.themes.find(&theme));
+        let own: Vec<Tile> = names(home).iter().map(|name| Tile::custom(name)).collect();
         Dock {
             run: run.into(),
             layout: Layout::from_config(config, &own, &grid, output.is_some()),
@@ -99,7 +106,7 @@ impl Dock {
             pet: Pet::new(),
             volume: Volume::new(),
             mic: Mic::new(),
-            custom: Custom::new(tiles),
+            custom,
             can_run_scripts: false,
             menu: None,
             step: 0,
@@ -111,8 +118,9 @@ impl Dock {
             notice: None,
             commands: vec![],
             launches: vec![],
-            new_places: None,
-            new_grid: None,
+            theme,
+            changes: vec![],
+            is_outdated: false,
         }
     }
 
@@ -192,55 +200,67 @@ impl Dock {
     }
 
     fn draw_others(&mut self, now: f64) {
-        let step = self.step;
-        if let Some(place) = self.layout.place(Tile::Music) {
-            let image = self.music.render(place.span, step, now);
-            self.draw(Tile::Music, image);
-        }
-        if let Some(place) = self.layout.place(Tile::Weather) {
-            let poked = self.poked(Tile::Weather);
-            if step % 2 == 0 || poked.is_some() || self.is_stale {
-                self.draw(Tile::Weather, self.weather.render(place.span, step / 2, now, poked));
+        for tile in [Tile::Music, Tile::Weather, Tile::Messages, Tile::Pc, Tile::Pet] {
+            let Some(place) = self.layout.place(tile) else { continue };
+            let poked = self.poked(tile);
+            // these are slow: half of the steps are enough
+            let is_slow = tile == Tile::Weather || tile == Tile::Pet && !self.music.is_playing();
+            if is_slow && self.step % 2 != 0 && poked.is_none() && !self.is_stale {
+                continue;
+            }
+            let step = if is_slow && poked.is_none() { self.step / 2 * 2 } else { self.step };
+            if let Some(image) = self.render(tile, place.span, step, now, poked) {
+                self.draw(tile, image);
             }
         }
-        if let Some(place) = self.layout.place(Tile::Messages) {
-            self.draw(Tile::Messages, self.messages.render(place.span, step, now));
-        }
-        if let Some(place) = self.layout.place(Tile::Pc) {
-            self.draw(Tile::Pc, self.pc.render(place.span, now));
-        }
-        if let Some(place) = self.layout.place(Tile::Pet) {
-            let poked = self.poked(Tile::Pet);
-            let step = if self.is_stale && !self.music.is_playing() { step / 2 * 2 } else { step };
-            let surroundings = (&self.music, &self.weather, &self.pc);
-            if let Some(image) = self.pet.render(place.span, step, now, surroundings, poked) {
-                self.draw(Tile::Pet, image);
+    }
+
+    /// How a tile looks. None if there is nothing to show in it.
+    fn render(&mut self, tile: Tile, span: Span, step: i32, now: f64, poked: Option<i32>) -> Option<Image> {
+        Some(match tile {
+            Tile::Music => self.music.render(span, step, now),
+            Tile::Claude => {
+                let activity = claude::current(&self.run, now);
+                claude::render(&self.font, span, &activity, step + 1, poked)
             }
-        }
+            Tile::Weather => self.weather.render(span, step / 2, now, poked),
+            Tile::Messages => self.messages.render(span, step, now),
+            Tile::Pc => self.pc.render(span, now),
+            Tile::Pet => {
+                return self.pet.render(span, step, now, (&self.music, &self.weather, &self.pc), poked)
+            }
+            Tile::Volume => return self.volume.render(span),
+            Tile::Mic => return self.mic.render(span, step),
+            Tile::Custom(_) => {
+                let definition = tile.custom_name().and_then(|name| self.custom.find(name)).cloned()?;
+                self.custom.render(span, step, now, &definition, &self.pc)
+            }
+        })
     }
 
     /// In the margin above the tiles, on the right.
     fn draw_notice(&mut self) {
         let Some(notice) = &self.notice else { return };
         let width = self.grid.width - 2 * self.grid.margin_x;
-        let line = self.font.line(&self.font.cut(notice, width), MARGIN, ORANGE, BLACK);
+        let line = self.font.line(&self.font.cut(notice, width), MARGIN, theme().accent, theme().page);
         let x = self.grid.margin_x + width - line.width;
         self.canvas.paste(&line, x, self.grid.margin_y - MARGIN);
     }
 
     fn draw_volume(&mut self) {
-        let Some(place) = self.layout.place(Tile::Volume) else { return };
-        match self.volume.render(place.span) {
-            Some(image) => self.draw(Tile::Volume, image),
-            None => self.canvas.clear_place(&self.grid, place), // the PC does not send it
-        }
+        self.draw_if_sent(Tile::Volume);
     }
 
     fn draw_mic(&mut self) {
-        let Some(place) = self.layout.place(Tile::Mic) else { return };
-        match self.mic.render(place.span, self.step) {
-            Some(image) => self.draw(Tile::Mic, image),
-            None => self.canvas.clear_place(&self.grid, place), // the PC does not send it
+        self.draw_if_sent(Tile::Mic);
+    }
+
+    /// Those that are only there if the PC sends something.
+    fn draw_if_sent(&mut self, tile: Tile) {
+        let Some(place) = self.layout.place(tile) else { return };
+        match self.render(tile, place.span, self.step, 0.0, None) {
+            Some(image) => self.draw(tile, image),
+            None => self.canvas.clear_place(&self.grid, place),
         }
     }
 
@@ -251,8 +271,9 @@ impl Dock {
         let is_pressed = self.poked(tile).is_some_and(|steps| steps < PRESSED_STEPS);
         if is_pressed && matches!(tile, Tile::Messages | Tile::Pc | Tile::Mic) {
             let (width, height) = (image.width as i32, image.height as i32);
-            image.frame(0, 0, width, height, PRESSED_BORDER, WHITE);
+            image.outline(0, 0, width, height, PRESSED_BORDER, theme().bright);
         }
+        image.round(theme().corners, theme().page);
         if let Some(image) = self.gestures.draw_carried(tile, image) {
             let (x, y) = position(&self.grid, place.cell);
             self.canvas.paste(&image, x, y);
@@ -276,11 +297,6 @@ impl Dock {
         self.canvas.clear(&self.grid);
         self.is_stale = true;
     }
-}
-
-/// The value of "grid" in jogakbo.conf.
-pub fn grid_to_config(count: Option<(usize, usize)>) -> (&'static str, String) {
-    ("grid", count.map_or("auto".into(), |(columns, rows)| format!("{columns}x{rows}")))
 }
 
 /// Pixel where a cell starts.

@@ -3,12 +3,13 @@ use super::launch::Launcher;
 use super::scripts::Scripts;
 use super::{run_dir, user_config, user_dir};
 use crate::config::{self, Config};
-use crate::dock::{grid_to_config, Dock};
+use crate::dock::Dock;
 use crate::graphics::{Grid, Pixel, Scaler};
 use crate::input::{Command, Input};
 use crate::terminal::{Frame, Size, Source};
-use crate::tiles::custom::{Timers, RESULT_PREFIX};
+use crate::tiles::custom::RESULT_PREFIX;
 use crate::tiles::seconds;
+use crate::tiles::Custom;
 use crate::update::Checker;
 use crate::RUN;
 use std::path::{Path, PathBuf};
@@ -35,8 +36,8 @@ pub struct Local {
     /// Only if the number of tiles was chosen.
     view: Option<ScaledView>,
     is_new: bool,
-    /// They survive a change of size, which needs another dock.
-    timers: Timers,
+    /// The tiles of the person survive a change of size or of theme, which needs another dock.
+    custom: Option<Custom>,
     scripts: Scripts,
     launcher: Launcher,
     /// When the animations took their last step.
@@ -60,9 +61,9 @@ impl Local {
             dock: None,
             view: None,
             is_new: false,
-            timers: Timers::default(),
-            scripts: Scripts::new(&run, &tiles_dir()),
-            launcher: Launcher::new(&tiles_dir()),
+            custom: None,
+            scripts: Scripts::new(&run),
+            launcher: Launcher::default(),
             last_step: 0.0,
             #[cfg(any(windows, target_os = "linux"))]
             data: (run != Path::new(RUN)).then(|| OwnData::start(&run)),
@@ -72,8 +73,27 @@ impl Local {
     }
 
     fn drop_dock(&mut self) {
-        if let Some(mut dock) = self.dock.take() {
-            self.timers = std::mem::take(&mut dock.custom.timers);
+        if let Some(dock) = self.dock.take() {
+            self.custom = Some(dock.custom);
+        }
+    }
+
+    /// Does what the dock wants. If it needs another one, it is made the next time it is drawn.
+    fn attend(&mut self) {
+        let Some(dock) = &mut self.dock else { return };
+        let commands = std::mem::take(&mut dock.commands);
+        let changes = std::mem::take(&mut dock.changes);
+        for (name, start) in std::mem::take(&mut dock.launches) {
+            self.launcher.start(name, start);
+        }
+        if !changes.is_empty() {
+            let _ = config::save(&user_config(), &changes);
+            for (name, value) in &changes {
+                self.config.set(name, value);
+            }
+        }
+        for command in commands {
+            self.obey(command);
         }
     }
 
@@ -85,11 +105,6 @@ impl Local {
         #[cfg(not(any(windows, target_os = "linux")))]
         drop(command); // there is nobody to obey yet
     }
-}
-
-/// Where the tiles made by the person are.
-fn tiles_dir() -> PathBuf {
-    user_dir().join("tiles")
 }
 
 /// Creates the folder, without the data from the last time.
@@ -125,11 +140,13 @@ impl Source for Local {
             self.scripts.set(vec![]); // nobody sees them
             return None;
         }
-        if self.dock.as_ref().is_none_or(|dock| dock.grid != grid) {
+        if self.dock.as_ref().is_none_or(|dock| dock.grid != grid || dock.is_outdated) {
             self.drop_dock();
-            let folders = (self.run.as_path(), tiles_dir());
-            let mut dock = Dock::new((folders.0, &folders.1), dock_width, dock_height, None, &self.config);
-            dock.custom.timers = std::mem::take(&mut self.timers);
+            let folders = (self.run.as_path(), &*user_dir());
+            let mut dock = Dock::new(folders, dock_width, dock_height, None, &self.config);
+            if let Some(custom) = self.custom.take() {
+                dock.keep(custom);
+            }
             dock.can_run_scripts = self.run != Path::new(RUN);
             self.dock = Some(dock);
             self.is_new = true;
@@ -152,7 +169,7 @@ impl Source for Local {
         let dock = self.dock.as_mut()?;
         let now = seconds(SystemTime::now());
         for (name, is_good) in self.launcher.finished() {
-            dock.finish(&name, is_good);
+            dock.finish(&name, is_good, now);
         }
         if (0.0..STEP_SECONDS).contains(&(now - self.last_step)) {
             dock.paint_touched(now).ok()?;
@@ -164,7 +181,9 @@ impl Source for Local {
                 self.scripts.set(dock.jobs());
             }
         }
-        let image = &dock.image().pixels;
+        // an action that has ended can start another one
+        self.attend();
+        let image = &self.dock.as_ref()?.image().pixels;
         let image = self.view.as_mut().map_or_else(|| image.clone(), |view| view.scale(image));
         Some((image, std::mem::take(&mut self.is_new)))
     }
@@ -182,25 +201,7 @@ impl Source for Local {
         let convert = |x, y| Some(view.map_or((x, y), |view| view.scaler.point((x, y))));
         let (Some(dock), Some(input)) = (&mut self.dock, input.map_position(convert)) else { return };
         dock.input(input, seconds(SystemTime::now()));
-        let commands = std::mem::take(&mut dock.commands);
-        for launch in std::mem::take(&mut dock.launches) {
-            self.launcher.start(launch);
-        }
-        if let Some(places) = dock.new_places.take() {
-            let _ = config::save(&user_config(), &places);
-            for (tile, place) in &places {
-                self.config.set(tile, place);
-            }
-        }
-        if let Some(grid) = dock.new_grid.take() {
-            // the dock is made again the next time it is drawn
-            let (name, value) = grid_to_config(grid);
-            self.config.set(name, &value);
-            let _ = config::save(&user_config(), &[(name, value)]);
-        }
-        for command in commands {
-            self.obey(command);
-        }
+        self.attend();
     }
 }
 

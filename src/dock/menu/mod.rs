@@ -2,18 +2,24 @@
 //! the options of a tile. It is used with a finger, the mouse or the keyboard.
 mod draw;
 mod editor;
+mod form;
 mod size;
 
 pub use draw::{draw_cross, draw_grid, draw_pencil, draw_plus};
 
 use super::canvas::Rect;
 use super::layout::{Cell, Tile};
-use crate::graphics::{Grid, Image, GAP, TILE_HEIGHT, TILE_WIDTH};
+use crate::graphics::theme::COLOR_NAMES;
+use crate::graphics::{theme, Grid, Image, GAP, TILE_HEIGHT, TILE_WIDTH};
 use crate::input::{Input, Key};
-use crate::tiles::custom::Definition;
-use editor::{Control, Editor, Form};
+use crate::lang::tr;
+use crate::tiles::custom::setting::Gallery;
+use crate::tiles::custom::{Definition, Kit};
+use editor::{copy_of_theme, Editor};
+use form::{Control, Form};
 use size::SizeForm;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 const MARGIN: usize = 16;
 const BUTTON: usize = 40;
@@ -29,17 +35,37 @@ const LIST_WIDTH: usize = 720;
 /// The list is not made narrower than this to show the tile beside it.
 const NARROW: usize = 420;
 
-/// Something that can fill a place.
+/// Something that can be chosen, with a card.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Choice {
-    /// A tile that exists but is not shown.
+    /// A tile that exists but is not shown, and its title.
     Show(Tile, String),
     /// One that does not exist yet.
-    New(Definition),
-    /// To have more places, or fewer.
-    Size,
-    /// For a tile; None is without an image.
-    Image(Option<String>),
+    New(Definition, String),
+    /// The options of the whole dock.
+    Dock,
+    /// A value for one of the options of a tile.
+    Value(Card),
+    Theme(Card),
+    /// To change a theme of the person, or to make one from the current one.
+    EditTheme(String),
+    NewTheme,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Card {
+    /// Empty if it is to have none.
+    pub value: String,
+    pub label: String,
+    pub look: Look,
+}
+
+/// What is seen in a card.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Look {
+    Nothing,
+    Image(String),
+    Theme(String),
 }
 
 /// What the dock has to do.
@@ -50,14 +76,20 @@ pub enum Outcome {
     Create(Definition),
     Save(Definition),
     Delete(String),
-    /// To choose the image of the tile that is being changed.
-    AskImage,
+    /// To show what can be chosen for the current option. The label is that of having none.
+    Pick(Gallery, String),
     /// To copy an image that was dropped on the terminal.
     Import(PathBuf),
-    /// To choose how many tiles there are.
-    AskSize,
+    /// To see the options of the whole dock.
+    AskDock,
     /// Columns and rows, or as many as fit.
     Size(Option<(usize, usize)>),
+    AskTheme,
+    Theme(String),
+    EditTheme(Option<String>),
+    /// The name and the values of a theme.
+    SaveTheme(Definition),
+    DeleteTheme(String),
 }
 
 pub struct Menu {
@@ -67,21 +99,21 @@ pub struct Menu {
     focus: usize,
     pressed: Option<Target>,
     pub error: Option<String>,
-    /// While an image is being chosen, the options where it goes.
+    /// While something is being chosen, the options where it goes.
     back: Option<Back>,
 }
 
 struct Back {
     form: Box<dyn Form>,
     focus: usize,
-    /// Where the images are.
+    /// A line at the bottom, instead of the keys.
     hint: String,
     /// A path that is being dropped: the terminal writes it.
     dropped: String,
 }
 
 enum Screen {
-    Choose(Vec<Choice>),
+    Choose(&'static str, Vec<Choice>),
     Edit(Box<dyn Form>),
 }
 
@@ -99,39 +131,56 @@ enum Target {
 }
 
 impl Menu {
+    fn new(cell: Option<Cell>, screen: Screen, focus: usize) -> Menu {
+        Menu { cell, screen, focus, pressed: None, error: None, back: None }
+    }
+
+    /// What can go in a cell.
     pub fn choose(cell: Cell, choices: Vec<Choice>) -> Menu {
-        Menu {
-            cell: Some(cell),
-            screen: Screen::Choose(choices),
-            focus: 0,
-            pressed: None,
-            error: None,
-            back: None,
-        }
+        Menu::new(Some(cell), Screen::Choose(tr("What do you want here?"), choices), 0)
     }
 
     /// can_run: whether there is somebody to do what it asks for when it is touched.
-    pub fn edit(cell: Option<Cell>, definition: Definition, can_run: bool) -> Menu {
-        let editor = Editor::new(definition, cell.is_some(), can_run);
+    pub fn edit(cell: Option<Cell>, definition: Definition, can_run: bool, kit: Rc<Kit>) -> Menu {
+        let editor = Editor::tile(definition, cell.is_some(), can_run, kit);
         let focus = editor.first_focus();
-        Menu { cell, screen: Screen::Edit(Box::new(editor)), focus, pressed: None, error: None, back: None }
+        Menu::new(cell, Screen::Edit(Box::new(editor)), focus)
     }
 
-    pub fn size(columns: usize, rows: usize) -> Menu {
-        let form = Box::new(SizeForm { columns, rows });
-        Menu { cell: None, screen: Screen::Edit(form), focus: 0, pressed: None, error: None, back: None }
+    /// The options of the whole dock.
+    pub fn dock(columns: usize, rows: usize) -> Menu {
+        Menu::new(None, Screen::Edit(Box::new(SizeForm { columns, rows })), 0)
     }
 
-    /// Shows the images there are, over the options of the tile.
-    pub fn choose_image(&mut self, names: Vec<String>, hint: String) {
-        let choices: Vec<Choice> =
-            std::iter::once(None).chain(names.into_iter().map(Some)).map(Choice::Image).collect();
-        let current = match &self.screen {
-            Screen::Edit(form) => Choice::Image(form.image(self.focus)),
-            Screen::Choose(_) => return,
+    /// current: the theme in use.
+    pub fn themes(choices: Vec<Choice>, current: &str) -> Menu {
+        let is_current = |choice: &Choice| matches!(choice, Choice::Theme(card) if card.value == current);
+        let focus = choices.iter().position(is_current).unwrap_or(0);
+        Menu::new(None, Screen::Choose(tr("Choose a theme"), choices), focus)
+    }
+
+    /// A theme of the person or, if it has no name yet, a copy of the current one.
+    pub fn edit_theme(name: Option<String>, current: &str, kit: Rc<Kit>) -> Menu {
+        let is_new = name.is_none();
+        let theme = match name {
+            Some(name) => Definition { values: kit.themes.values(&name).unwrap_or_default(), name },
+            None => copy_of_theme(kit.themes.folder.free_name("theme"), &kit, current),
         };
-        let focus = choices.iter().position(|choice| *choice == current).unwrap_or(0);
-        if let Screen::Edit(form) = std::mem::replace(&mut self.screen, Screen::Choose(choices)) {
+        Menu::new(None, Screen::Edit(Box::new(Editor::theme(theme, is_new, kit))), 0)
+    }
+
+    /// Shows what can be chosen for the current option, over the rest of them.
+    pub fn open_gallery(&mut self, cards: Vec<Card>, hint: String) {
+        let Screen::Edit(form) = &self.screen else { return };
+        let Some((gallery, current)) = form.gallery(self.focus) else { return };
+        let title = match gallery {
+            Gallery::Images => tr("Choose an image"),
+            Gallery::Actions => tr("What does it do?"),
+            Gallery::Themes => tr("Choose a theme"),
+        };
+        let focus = cards.iter().position(|card| card.value == current).unwrap_or(0);
+        let screen = Screen::Choose(title, cards.into_iter().map(Choice::Value).collect());
+        if let Screen::Edit(form) = std::mem::replace(&mut self.screen, screen) {
             self.back = Some(Back { form, focus: self.focus, hint, dropped: String::new() });
         }
         self.focus = focus;
@@ -139,9 +188,9 @@ impl Menu {
     }
 
     /// One that was just copied, ready to be chosen.
-    pub fn add_image(&mut self, name: String) {
-        let Screen::Choose(choices) = &mut self.screen else { return };
-        let choice = Choice::Image(Some(name));
+    pub fn add_card(&mut self, new: Card) {
+        let Screen::Choose(_, choices) = &mut self.screen else { return };
+        let choice = Choice::Value(new);
         self.focus = choices.iter().position(|other| *other == choice).unwrap_or_else(|| {
             choices.insert(1, choice);
             1
@@ -149,12 +198,12 @@ impl Menu {
         self.error = None;
     }
 
-    /// Back to the options, with another image or with the same one.
-    fn end_image(&mut self, chosen: Option<Choice>) {
+    /// Back to the options, with another value or with the same one.
+    fn close_gallery(&mut self, chosen: Option<&str>) {
         let Some(mut back) = self.back.take() else { return };
         self.error = None;
-        if let Some(Choice::Image(name)) = chosen {
-            back.form.set_image(back.focus, name);
+        if let Some(value) = chosen {
+            back.form.set(back.focus, value);
         }
         self.focus = back.focus;
         self.screen = Screen::Edit(back.form);
@@ -163,7 +212,11 @@ impl Menu {
     /// Letter by letter, a path that is dropped on the terminal. Some once there is such an image.
     fn drop_letter(&mut self, letter: char) -> Option<Outcome> {
         const LONGEST: usize = 1000;
-        let dropped = &mut self.back.as_mut()?.dropped;
+        let back = self.back.as_mut()?;
+        if !matches!(back.form.gallery(back.focus), Some((Gallery::Images, _))) {
+            return None;
+        }
+        let dropped = &mut back.dropped;
         if dropped.len() > LONGEST {
             dropped.clear();
         }
@@ -184,15 +237,15 @@ impl Menu {
     pub fn picture(&self) -> Image {
         let picture = match &self.screen {
             Screen::Edit(form) => form.picture(),
-            Screen::Choose(_) => None,
+            Screen::Choose(..) => None,
         };
-        picture.unwrap_or_else(|| Image::new(TILE_WIDTH, TILE_HEIGHT, crate::graphics::BLACK))
+        picture.unwrap_or_else(|| Image::new(TILE_WIDTH, TILE_HEIGHT, theme().page))
     }
 
     /// The tile as it is now, to draw it beside its options.
     pub fn edited(&self) -> Option<&Definition> {
         match &self.screen {
-            Screen::Choose(_) => None,
+            Screen::Choose(..) => None,
             Screen::Edit(form) => form.definition(),
         }
     }
@@ -200,14 +253,14 @@ impl Menu {
     /// Those of the page that is seen, to draw them.
     pub fn visible_choices(&self, grid: &Grid) -> Vec<Choice> {
         match &self.screen {
-            Screen::Choose(choices) => choices[self.page(grid)].to_vec(),
+            Screen::Choose(_, choices) => choices[self.page(grid)].to_vec(),
             Screen::Edit(_) => vec![],
         }
     }
 
     fn count(&self) -> usize {
         match &self.screen {
-            Screen::Choose(choices) => choices.len(),
+            Screen::Choose(_, choices) => choices.len(),
             Screen::Edit(form) => form.count(),
         }
     }
@@ -215,7 +268,7 @@ impl Menu {
     /// Columns and rows of cards. None if they do not fit, or if there are none.
     fn cards(&self, grid: &Grid) -> Option<(usize, usize)> {
         let rows = (grid.height + GAP).saturating_sub(TOP) / CARD_STEP;
-        (matches!(self.screen, Screen::Choose(_)) && rows > 0).then_some((grid.columns, rows))
+        (matches!(self.screen, Screen::Choose(..)) && rows > 0).then_some((grid.columns, rows))
     }
 
     fn capacity(&self, grid: &Grid) -> usize {
@@ -284,7 +337,7 @@ impl Menu {
     pub fn input(&mut self, input: Input, grid: &Grid) -> Option<Outcome> {
         let outcome = self.attend(input, grid);
         if self.back.is_some() && outcome == Some(Outcome::Close) {
-            self.end_image(None);
+            self.close_gallery(None);
             return None;
         }
         outcome
@@ -333,7 +386,7 @@ impl Menu {
             Target::Item(_) => {
                 // a touch in a row with values does nothing: they have their own places
                 let is_button = match &self.screen {
-                    Screen::Choose(_) => true,
+                    Screen::Choose(..) => true,
                     Screen::Edit(editor) => editor.is_button(self.focus),
                 };
                 return if is_button { self.activate() } else { None };
@@ -368,10 +421,10 @@ impl Menu {
             (Key::Less, _) => self.set_focus((self.focus + count - 1) % count),
             (Key::More, _) => self.set_focus((self.focus + 1) % count),
             // among cards, it stays where it is if there are no more rows
-            (Key::Up, Screen::Choose(_)) => {
+            (Key::Up, Screen::Choose(..)) => {
                 self.set_focus(self.focus.checked_sub(columns).unwrap_or(self.focus))
             }
-            (Key::Down, Screen::Choose(_)) if self.focus / columns < (count - 1) / columns => {
+            (Key::Down, Screen::Choose(..)) if self.focus / columns < (count - 1) / columns => {
                 self.set_focus((self.focus + columns).min(count - 1))
             }
             (Key::Up, Screen::Edit(_)) => self.set_focus((self.focus + count - 1) % count),
@@ -393,13 +446,16 @@ impl Menu {
     /// Enter, or a touch, in the current item.
     fn activate(&mut self) -> Option<Outcome> {
         let editor = match &mut self.screen {
-            Screen::Choose(choices) => {
+            Screen::Choose(_, choices) => {
                 return Some(match choices.get(self.focus)?.clone() {
                     Choice::Show(tile, _) => Outcome::Show(tile),
-                    Choice::Size => Outcome::AskSize,
-                    Choice::New(definition) => Outcome::Create(definition),
-                    image => {
-                        self.end_image(Some(image));
+                    Choice::New(definition, _) => Outcome::Create(definition),
+                    Choice::Dock => Outcome::AskDock,
+                    Choice::Theme(card) => Outcome::Theme(card.value),
+                    Choice::EditTheme(name) => Outcome::EditTheme(Some(name)),
+                    Choice::NewTheme => Outcome::EditTheme(None),
+                    Choice::Value(card) => {
+                        self.close_gallery(Some(&card.value));
                         return None;
                     }
                 })
@@ -423,13 +479,13 @@ fn value_rect(row: &Rect) -> Rect {
 
 fn inside_row(i: usize, control: &Control, rect: &Rect) -> Vec<(Target, Rect)> {
     match control {
-        Control::Stepper(_) => {
+        Control::Stepper(_) | Control::Tint(_) => {
             let button = |x| Rect { x, width: ROW_HEIGHT.min(rect.width / 3), ..*rect };
             let last = rect.x + rect.width - ROW_HEIGHT.min(rect.width / 3);
             vec![(Target::Step(i, -1), button(rect.x)), (Target::Step(i, 1), button(last))]
         }
         Control::Options(names, _) => split(i, rect, names.len()),
-        Control::Colors(_) => split(i, rect, crate::tiles::custom::COLORS.len()),
+        Control::Colors(_) => split(i, rect, COLOR_NAMES.len()),
         _ => vec![],
     }
 }
@@ -445,14 +501,25 @@ fn split(i: usize, rect: &Rect, count: usize) -> Vec<(Target, Rect)> {
 mod tests {
     use super::*;
     use crate::graphics::WHITE;
-    use crate::tiles::custom::{Action, Source};
+    use crate::values::Values;
+    use std::path::Path;
 
     fn grid() -> Grid {
         Grid::new(1280, 800)
     }
 
-    fn one(source: Source) -> Definition {
-        Definition::new("one".into(), "Disk".into(), source)
+    fn kit() -> Rc<Kit> {
+        Rc::new(Kit::new(Path::new("/nonexistent")))
+    }
+
+    /// source: with its first option after it.
+    fn one(source: &str) -> Definition {
+        let values = Values::parse(&format!("title = Disk\nsource = {source}"));
+        Definition::new("one".into(), values, &kit())
+    }
+
+    fn card(value: &str) -> Card {
+        Card { value: value.into(), label: value.into(), look: Look::Nothing }
     }
 
     fn write(menu: &mut Menu, text: &str) {
@@ -475,8 +542,8 @@ mod tests {
 
     #[test]
     fn choosing() {
-        let clock = one(Source::Clock);
-        let choices = vec![Choice::Show(Tile::Mic, "a".into()), Choice::New(clock.clone())];
+        let clock = one("clock");
+        let choices = vec![Choice::Show(Tile::Mic, "a".into()), Choice::New(clock.clone(), "b".into())];
         let mut menu = Menu::choose(Cell(0, 0), choices);
         assert_eq!(key(&mut menu, Key::Enter), Some(Outcome::Show(Tile::Mic)));
         assert_eq!(touch(&mut menu, Target::Item(1)), Some(Outcome::Create(clock)));
@@ -488,7 +555,7 @@ mod tests {
 
     #[test]
     fn moving_among_the_cards() {
-        let choices = (0..10).map(|_| Choice::New(one(Source::Clock))).collect();
+        let choices = (0..10).map(|_| Choice::New(one("clock"), String::new())).collect();
         let mut menu = Menu::choose(Cell(0, 0), choices); // seven and three
         for (pressed, expected) in [
             (Key::Up, 0),
@@ -509,7 +576,7 @@ mod tests {
 
     #[test]
     fn editing_with_the_keyboard() {
-        let mut menu = Menu::edit(None, one(Source::Disk("/".into())), false);
+        let mut menu = Menu::edit(None, one("disk /"), false, kit());
         key(&mut menu, Key::Erase);
         write(&mut menu, "co q"); // q is a letter here
         key(&mut menu, Key::Enter);
@@ -520,24 +587,25 @@ mod tests {
         key(&mut menu, Key::More);
         key(&mut menu, Key::Down);
         let Some(Outcome::Save(saved)) = key(&mut menu, Key::Enter) else { panic!() };
-        assert_eq!((saved.title.as_str(), &saved.source), ("Disco q", &Source::Disk("/home".into())));
-        assert!(!saved.has_bar && saved.color == 1);
+        assert_eq!((saved.title(), saved.args("source").get("folder")), ("Disco q", "/home"));
+        assert!(!saved.has_bar() && saved.values.get("color") == Some("accent"));
     }
 
     #[test]
     fn editing_with_a_finger() {
-        let mut menu = Menu::edit(None, one(Source::Timer(25)), true);
-        for target in [Target::Step(1, 1), Target::Value(2, 0), Target::Value(3, 4), Target::Item(2)] {
+        let mut menu = Menu::edit(None, one("timer 25"), true, kit());
+        for target in [Target::Step(1, 1), Target::Value(2, 1), Target::Value(3, 5), Target::Item(0)] {
             assert_eq!(touch(&mut menu, target), None);
         }
         let edited = menu.edited().unwrap();
-        assert_eq!((&edited.source, edited.has_bar, edited.color), (&Source::Timer(30), false, 4));
+        assert_eq!((edited.args("source").get("minutes"), edited.has_bar()), ("30", false));
+        assert_eq!(edited.values.get("color"), Some("red"));
         assert!(matches!(touch(&mut menu, Target::Item(4)), Some(Outcome::Save(_))));
     }
 
     #[test]
     fn choosing_the_size() {
-        let mut menu = Menu::size(7, 4);
+        let mut menu = Menu::dock(7, 4);
         for target in [Target::Step(0, -1), Target::Step(1, 1), Target::Step(1, 1)] {
             assert_eq!(touch(&mut menu, target), None);
         }
@@ -552,7 +620,7 @@ mod tests {
 
     #[test]
     fn a_command_is_needed() {
-        let mut menu = Menu::edit(Some(Cell(0, 0)), one(Source::Script(String::new())), true);
+        let mut menu = Menu::edit(Some(Cell(0, 0)), one("script"), true, kit());
         let save = menu.count() - 1;
         assert_eq!(touch(&mut menu, Target::Item(save)), None);
         menu.set_focus(1);
@@ -568,53 +636,55 @@ mod tests {
 
     #[test]
     fn a_button() {
-        let mut menu = Menu::edit(Some(Cell(0, 0)), one(Source::Button), true);
+        let mut menu = Menu::edit(Some(Cell(0, 0)), one("button"), true, kit());
         let image = Target::Item(row(&menu, "Image"));
-        assert_eq!(touch(&mut menu, image), Some(Outcome::AskImage));
-        menu.choose_image(vec!["a.png".into(), "icon star".into()], String::new());
+        assert!(matches!(touch(&mut menu, image), Some(Outcome::Pick(Gallery::Images, _))));
+        let images = || vec![card(""), card("a.png"), card("icon star")];
+        menu.open_gallery(images(), String::new());
         assert_eq!(touch(&mut menu, Target::Item(1)), None);
-        assert_eq!(menu.edited().unwrap().image.as_deref(), Some("a.png"));
+        assert_eq!(menu.edited().unwrap().image(), Some("a.png"));
         row(&menu, "Frames"); // only for files
 
         // leaving the images leaves the one there was
-        assert_eq!(touch(&mut menu, image), Some(Outcome::AskImage));
-        menu.choose_image(vec!["a.png".into(), "icon star".into()], String::new());
+        touch(&mut menu, image);
+        menu.open_gallery(images(), String::new());
         assert_eq!((menu.focus, key(&mut menu, Key::Escape)), (1, None));
-        assert_eq!(menu.edited().unwrap().image.as_deref(), Some("a.png"));
+        assert_eq!(menu.edited().unwrap().image(), Some("a.png"));
 
         let tap = row(&menu, "When touched");
-        assert_eq!(touch(&mut menu, Target::Value(tap, 1)), None);
+        assert!(matches!(touch(&mut menu, Target::Item(tap)), Some(Outcome::Pick(Gallery::Actions, _))));
+        menu.open_gallery(vec![card(""), card("open")], String::new());
+        assert_eq!(touch(&mut menu, Target::Item(1)), None);
         let save = menu.count() - 1;
         assert_eq!(touch(&mut menu, Target::Item(save)), None); // it does not say what to open
         menu.set_focus(tap + 1);
         write(&mut menu, "a.com");
-        assert_eq!(touch(&mut menu, Target::Value(tap, 2)), None); // a command: the text stays
         let Some(Outcome::Save(saved)) = touch(&mut menu, Target::Item(save)) else { panic!() };
-        assert_eq!(saved.tap, Action::Run("a.com".into()));
+        assert_eq!((saved.action("tap"), saved.args("tap").get("what")), (Some("open"), "a.com"));
     }
 
     #[test]
     fn dropping_an_image() {
         let path = std::env::temp_dir().join(format!("jogakbo dropped {}.png", std::process::id()));
         std::fs::write(&path, "").unwrap();
-        let mut menu = Menu::edit(None, one(Source::Button), true);
+        let mut menu = Menu::edit(None, one("button"), true, kit());
         menu.set_focus(row(&menu, "Image"));
-        menu.choose_image(vec![], String::new());
+        menu.open_gallery(vec![card("")], String::new());
         let text = format!("'{}", path.display());
         let (last, start) = text.split_at(text.len() - 1);
         write(&mut menu, last);
         let dropped = menu.input(Input::Char(start.chars().next().unwrap()), &grid());
         assert_eq!(dropped, Some(Outcome::Import(path.clone())));
         write(&mut menu, "' "); // the rest of what the terminal writes
-        menu.add_image("new.png".into());
+        menu.add_card(card("new.png"));
         assert_eq!(key(&mut menu, Key::Enter), None);
-        assert_eq!(menu.edited().unwrap().image.as_deref(), Some("new.png"));
+        assert_eq!(menu.edited().unwrap().image(), Some("new.png"));
         std::fs::remove_file(path).unwrap();
     }
 
     #[test]
     fn deleting_asks_twice() {
-        let mut menu = Menu::edit(None, one(Source::Clock), true);
+        let mut menu = Menu::edit(None, one("clock"), true, kit());
         key(&mut menu, Key::Up); // the last one
         assert_eq!(key(&mut menu, Key::Enter), None);
         key(&mut menu, Key::Up);
@@ -629,10 +699,10 @@ mod tests {
         for (width, height) in [(1280, 800), (540, 1170), (480, 320), (200, 215)] {
             let grid = Grid::new(width, height);
             let tile = || Image::new(TILE_WIDTH, TILE_HEIGHT, WHITE);
-            let choices = (0..12).map(|_| Choice::New(one(Source::Clock))).collect();
-            let script = one(Source::Script("x".repeat(200)));
+            let choices = (0..12).map(|_| Choice::New(one("clock"), String::new())).collect();
+            let script = one(&format!("script {}", "x".repeat(200)));
             for mut menu in
-                [Menu::choose(Cell(0, 0), choices), Menu::edit(None, script, true), Menu::size(14, 10)]
+                [Menu::choose(Cell(0, 0), choices), Menu::edit(None, script, true, kit()), Menu::dock(14, 10)]
             {
                 let mut seen = vec![];
                 for _ in 0..menu.count() {

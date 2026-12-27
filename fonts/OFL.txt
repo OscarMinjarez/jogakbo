@@ -1,3 +1,5 @@
+inter.ttf: Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+
 hangul.z: glyphs from GNU Unifont 16.0.04,
 Copyright (C) 1998-2025 Roman Czyborra, Paul Hardy, Qianqian Fang, Andrew Miller, Johnnie Weaver, David Corbett, et al.
 

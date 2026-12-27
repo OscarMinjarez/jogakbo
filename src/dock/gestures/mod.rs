@@ -48,7 +48,7 @@ enum Action {
     /// On a button of a corner, that does it when it is released.
     Remove,
     Edit,
-    AskSize,
+    AskDock,
     /// Nothing else to do until it is released.
     Done,
     /// A bar of the volume follows the finger.
@@ -182,7 +182,7 @@ impl Dock {
                     self.gestures.selected = None;
                     match self.layout.first_free(&self.grid) {
                         Some(cell) => self.open_menu(cell),
-                        None => self.ask_size(), // it is full
+                        None => self.ask_dock(), // it is full
                     }
                 }
                 None
@@ -190,7 +190,14 @@ impl Dock {
             Key::Size => {
                 if self.gestures.is_idle() {
                     self.gestures.selected = None;
-                    self.ask_size();
+                    self.ask_dock();
+                }
+                None
+            }
+            Key::Theme => {
+                if self.gestures.is_idle() {
+                    self.gestures.selected = None;
+                    self.ask_theme();
                 }
                 None
             }
@@ -233,7 +240,7 @@ impl Dock {
             self.gestures.held = Some(held(Action::Edit));
         } else if (origin.height as i32 - badge..origin.height as i32).contains(&y) && (0..badge).contains(&x)
         {
-            self.gestures.held = Some(held(Action::AskSize));
+            self.gestures.held = Some(held(Action::AskDock));
         } else if let Some(sides) = sides_at(&origin, point) {
             let action = Action::Stretch { sides, border: origin, layout: Box::new(self.layout.clone()) };
             self.gestures.held = Some(held(action));
@@ -266,10 +273,10 @@ impl Dock {
             Action::Slide => self.commands.extend(self.volume.slide(grip.0 + moved_x, now)),
             Action::Carry { .. } => self.carry(moved_x, moved_y),
             Action::Stretch { .. } => self.stretch(moved_x, moved_y),
-            Action::Remove | Action::Edit | Action::AskSize if is_far(held.start) => {
+            Action::Remove | Action::Edit | Action::AskDock if is_far(held.start) => {
                 held.action = Action::Done
             }
-            Action::Remove | Action::Edit | Action::AskSize | Action::Done => {}
+            Action::Remove | Action::Edit | Action::AskDock | Action::Done => {}
         }
     }
 
@@ -290,9 +297,9 @@ impl Dock {
                 self.gestures.selected = None;
                 self.edit(held.tile);
             }
-            Action::AskSize => {
+            Action::AskDock => {
                 self.gestures.selected = None;
-                self.ask_size();
+                self.ask_dock();
             }
             _ => {}
         }
@@ -405,7 +412,7 @@ impl Dock {
             }
         };
         if self.layout != old {
-            self.new_places = Some(self.layout.to_config());
+            self.save_places();
         }
     }
 

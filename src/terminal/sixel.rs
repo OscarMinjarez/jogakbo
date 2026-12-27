@@ -5,12 +5,14 @@
 //! tall, line up with the bands of the format, which are too.
 use super::{Frame, Size};
 use crate::graphics::{Pixel, BLACK};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 const BAND: usize = 6;
 /// An image can have 256 colors.
 const MAX_COLORS: usize = 250;
+/// Of those, the ones that stay as they are when there are too many.
+const EXACT_COLORS: usize = 64;
 
 /// From one pixel to another, without the last one.
 type Range = (usize, usize);
@@ -126,7 +128,7 @@ impl PixelView {
         output: &mut String,
     ) {
         let width = columns.1 - columns.0;
-        let blank = vec![BLACK; width];
+        let blank = vec![image.first().copied().unwrap_or(BLACK); width];
         let rows: Vec<&[Pixel]> =
             (start..end).map(|y| self.row(image, y, columns).unwrap_or(&blank)).collect();
         let lost_bits = self.lost_bits.entry(block).or_insert(0);
@@ -137,7 +139,7 @@ impl PixelView {
         }
 
         let _ = write!(output, "\x1bP0;1;0q\"1;1;{width};{}", end - start);
-        write_colors(&picture.colors, *lost_bits, output);
+        write_colors(&picture.colors, output);
         for band in picture.pixels.chunks(width * BAND) {
             write_band(band, width, picture.colors.len(), output);
         }
@@ -152,36 +154,56 @@ struct Picture {
 }
 
 impl Picture {
-    /// Without the last bits of each color, similar ones become the same.
+    /// Without the last bits of each color, similar ones become the same. Those that are seen the
+    /// most stay as they are: the background of a tile has to be the same in all the blocks.
     fn new(rows: &[&[Pixel]], lost_bits: u32) -> Picture {
-        let mask = ((0xff << lost_bits) & 0xff) * 0x0001_0101;
+        let exact = if lost_bits > 0 { most_used(rows) } else { HashSet::new() };
         let mut numbers: HashMap<Pixel, u16> = HashMap::new();
         let mut colors = vec![];
         let mut pixels = vec![];
         let mut last = None;
-        for color in rows.iter().flat_map(|row| row.iter()).map(|pixel| pixel & mask) {
+        for &pixel in rows.iter().flat_map(|row| row.iter()) {
             let number = match last {
-                Some((same, number)) if same == color => number,
-                _ => *numbers.entry(color).or_insert_with(|| {
-                    colors.push(color);
-                    colors.len() as u16 - 1
-                }),
+                Some((same, number)) if same == pixel => number,
+                _ => {
+                    let is_exact = lost_bits == 0 || exact.contains(&pixel);
+                    let color = if is_exact { pixel } else { without_bits(pixel, lost_bits) };
+                    *numbers.entry(color).or_insert_with(|| {
+                        colors.push(color);
+                        colors.len() as u16 - 1
+                    })
+                }
             };
-            last = Some((color, number));
+            last = Some((pixel, number));
             pixels.push(number);
         }
         Picture { colors, pixels }
     }
 }
 
-/// The format wants them from 0 to 100.
-fn write_colors(colors: &[Pixel], lost_bits: u32, output: &mut String) {
+fn most_used(rows: &[&[Pixel]]) -> HashSet<Pixel> {
+    let mut counts: HashMap<Pixel, usize> = HashMap::new();
+    for run in rows.iter().flat_map(|row| row.chunk_by(|a, b| a == b)) {
+        *counts.entry(run[0]).or_default() += run.len();
+    }
+    let mut counts: Vec<_> = counts.into_iter().map(|(color, count)| (count, color)).collect();
+    counts.sort_unstable_by(|a, b| b.cmp(a));
+    counts.into_iter().take(EXACT_COLORS).map(|(_, color)| color).collect()
+}
+
+/// In the middle of the colors that become the same; black stays black.
+fn without_bits(color: Pixel, lost_bits: u32) -> Pixel {
     let half_step = ((1 << lost_bits) - 1) / 2;
-    let percent = |color: Pixel, shift: u32| {
-        let value = color >> shift & 255;
-        let value = if value > 0 { (value + half_step).min(255) } else { 0 };
-        (value as f64 * 100.0 / 255.0).round() as u32
+    let channel = |shift: u32| {
+        let value = (color >> shift & 255) >> lost_bits << lost_bits;
+        (if value > 0 { value + half_step } else { 0 }) << shift
     };
+    channel(16) | channel(8) | channel(0)
+}
+
+/// The format wants them from 0 to 100.
+fn write_colors(colors: &[Pixel], output: &mut String) {
+    let percent = |color: Pixel, shift: u32| ((color >> shift & 255) as f64 * 100.0 / 255.0).round() as u32;
     for (number, &color) in colors.iter().enumerate() {
         let (red, green, blue) = (percent(color, 16), percent(color, 8), percent(color, 0));
         let _ = write!(output, "#{number};2;{red};{green};{blue}");
@@ -312,6 +334,22 @@ mod tests {
             }
             assert_eq!(view.update(image, TERMINAL), "");
         }
+    }
+
+    /// A background is the same beside a photo as anywhere else.
+    #[test]
+    fn too_many_colors() {
+        let ground = rgb(0x1b1c20);
+        let photo: Vec<Pixel> = (0..6000).map(|i| if i % 2 == 0 { ground } else { rgb(i * 2741) }).collect();
+        let mut bits = 0;
+        let picture = loop {
+            let picture = Picture::new(&[&photo], bits);
+            if picture.colors.len() <= MAX_COLORS {
+                break picture;
+            }
+            bits += 1;
+        };
+        assert!(bits > 0 && picture.colors[picture.pixels[0] as usize] == ground);
     }
 
     #[test]

@@ -7,7 +7,7 @@ pub use ai::Ai;
 use scene::{happy_scene, on_wide_floor, scene};
 
 use super::{draw_footer, modified, new_tile, seconds};
-use crate::graphics::{Font, Image, Pixel, Span, GREEN, RED, TEXT, YELLOW};
+use crate::graphics::{theme, Font, Image, Pixel, Span};
 use crate::lang::tr;
 use std::{fs, path::Path};
 
@@ -150,10 +150,10 @@ impl Activity {
     pub fn caption(&self) -> (String, Pixel) {
         let mut text = tr(STATES[self.state.0].1).to_string();
         let color = match self.state.name() {
-            "waiting" => YELLOW,
-            "done" => GREEN,
-            "error" => RED,
-            _ => TEXT,
+            "waiting" => theme().yellow,
+            "done" => theme().green,
+            "error" => theme().red,
+            _ => theme().text,
         };
         if !self.ai.is_claude() {
             text = format!("{}: {text}", self.ai.name());
@@ -177,7 +177,7 @@ pub fn render(font: &Font, span: Span, activity: &Activity, step: i32, poked: Op
         Some(poked) => activity.ai.paint(happy_scene(poked)),
         None => activity.scene(step),
     };
-    tile.paste(&on_wide_floor(&art, size.width, size.height).upscale(size.scale), 0, 0);
+    tile.paste(&on_wide_floor(&art, size.width, size.height).enlarge(size.scale), 0, 0);
     let (text, color) = activity.caption();
     draw_footer(&mut tile, font, &text, color);
     tile

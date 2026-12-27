@@ -4,12 +4,11 @@ mod apps;
 pub use apps::{App, APPS};
 
 use super::{draw_footer, load_json, modified, new_tile, seconds, LINE_HEIGHT};
-use crate::graphics::{
-    font, Font, Image, Span, BORDER, CLEAR, FOOTER_HEIGHT, GRAY, RED, TEXT, WHITE, YELLOW,
-};
+use crate::graphics::{font, theme, Font, Image, Span, CLEAR, FOOTER_HEIGHT, WHITE};
 use crate::lang::{fill, tr};
 use apps::ICON_SIZE;
 use serde_json::Value;
+use std::rc::Rc;
 use std::{path::Path, time::SystemTime};
 
 /// How long a message is announced.
@@ -20,7 +19,7 @@ const ICON_SCALE: usize = 5;
 
 /// The notifications held by Windows.
 pub struct Messages {
-    font: Font,
+    font: Rc<Font>,
     stamp: Option<SystemTime>,
     received: f64,
     data: Option<Data>,
@@ -102,19 +101,25 @@ impl Messages {
         let jump = if is_new { [0, 6, 12, 6, 0, 0][step as usize % 6] } else { 0 };
         let scale = icon_scale(span);
         let (x, y) = icon_position(span, 26);
-        tile.paste(&message.app.icon().upscale(scale), x, y - jump);
+        tile.paste(&message.app.icon().enlarge(scale), x, y - jump);
         if message.count > 1 {
             self.draw_count(&mut tile, message.count, x + 68 * scale / ICON_SCALE, y - jump - 8);
         }
 
         let name = if message.sender.is_empty() { message.app.name } else { &message.sender };
         let width = tile.width - 16;
-        let name = self.font.centered(&self.font.cut(name, width), width, LINE_HEIGHT, WHITE, CLEAR);
+        let name = self.font.centered(
+            &self.font.cut(name, width),
+            width,
+            LINE_HEIGHT,
+            if is_new { WHITE } else { theme().bright },
+            CLEAR,
+        );
         tile.paste(&name, 8, y + ICON_SIZE * scale + 14);
         if is_new {
-            draw_footer(&mut tile, &self.font, tr("New message"), YELLOW);
+            draw_footer(&mut tile, &self.font, tr("New message"), theme().yellow);
         } else {
-            draw_footer(&mut tile, &self.font, &age_text(age), TEXT);
+            draw_footer(&mut tile, &self.font, &age_text(age), theme().text);
         }
         tile
     }
@@ -122,16 +127,16 @@ impl Messages {
     /// How many, on the corner of the icon.
     fn draw_count(&self, tile: &mut Image, count: u64, x: usize, y: usize) {
         let text = if count > 99 { "99+".to_string() } else { count.to_string() };
-        let text = self.font.line(&text, LINE_HEIGHT, WHITE, RED);
-        tile.rect(x as i32, y as i32, text.width as i32 + 12, LINE_HEIGHT as i32, RED);
+        let text = self.font.line(&text, LINE_HEIGHT, WHITE, theme().red);
+        tile.pill(x as i32, y as i32, text.width as i32 + 12, LINE_HEIGHT as i32, theme().red);
         tile.paste(&text, x + 6, y);
     }
 
     fn render_empty(&self, span: Span, text: &str) -> Image {
         let mut tile = new_tile(span);
         let (x, y) = icon_position(span, 40);
-        tile.paste(&envelope().upscale(icon_scale(span)), x, y);
-        draw_footer(&mut tile, &self.font, text, GRAY);
+        tile.paste(&envelope().enlarge(icon_scale(span)), x, y);
+        draw_footer(&mut tile, &self.font, text, theme().gray);
         tile
     }
 }
@@ -161,10 +166,10 @@ fn draw_alert(tile: &mut Image, app: &App, step: i32) {
 
 fn envelope() -> Image {
     let mut image = Image::new(ICON_SIZE, ICON_SIZE, CLEAR);
-    image.rect(0, 2, 16, 12, BORDER);
+    image.rect(0, 2, 16, 12, theme().border);
     for i in 0..7 {
-        image.rect(1 + i, 3 + i, 2, 1, GRAY);
-        image.rect(13 - i, 3 + i, 2, 1, GRAY);
+        image.rect(1 + i, 3 + i, 2, 1, theme().gray);
+        image.rect(13 - i, 3 + i, 2, 1, theme().gray);
     }
     image
 }

@@ -6,7 +6,9 @@ mod mode;
 mod palette;
 mod png;
 mod scale;
+mod smooth;
 mod span;
+pub mod theme;
 
 pub use font::Font;
 pub use grid::{Grid, MAX_COLUMNS, MAX_ROWS};
@@ -15,6 +17,7 @@ pub use mode::Mode;
 pub use palette::*;
 pub use scale::Scaler;
 pub use span::Span;
+pub use theme::theme;
 
 /// Size of a tile, in pixels.
 pub const TILE_WIDTH: usize = 168;

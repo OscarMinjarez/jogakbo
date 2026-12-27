@@ -48,14 +48,14 @@ impl Config {
 }
 
 /// Saves values in this file, leaving the rest of the configuration in use as it was.
-pub fn save(path: &Path, values: &[(&str, String)]) -> io::Result<()> {
+pub fn save(path: &Path, values: &[(String, String)]) -> io::Result<()> {
     let new = path.with_extension("new");
     fs::write(&new, with_values(&crate::computer::config_text(), values))?;
     fs::rename(new, path)
 }
 
 /// The same text with these values changed or added.
-fn with_values(text: &str, values: &[(&str, String)]) -> String {
+fn with_values(text: &str, values: &[(String, String)]) -> String {
     let mut lines: Vec<String> = text.lines().map(String::from).collect();
     for (name, value) in values {
         let line = format!("{name} = {value}");
@@ -81,7 +81,7 @@ mod tests {
     #[test]
     fn changed_values() {
         let text = "# music = 1,1\nmusic = auto # here\ntty=7";
-        let values = [("music", "3,2".to_string()), ("pet", "1,1".to_string())];
+        let values = [("music", "3,2"), ("pet", "1,1")].map(|(name, value)| (name.into(), value.into()));
         assert_eq!(with_values(text, &values), "# music = 1,1\nmusic = 3,2\ntty=7\npet = 1,1\n");
     }
 }

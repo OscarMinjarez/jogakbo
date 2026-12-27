@@ -1,18 +1,18 @@
 //! Does what the tiles of the person ask for when they are touched: opens something or runs a
 //! command. They stay open when the dock is closed.
 use super::scripts::shell;
-use crate::tiles::custom::{Action, Launch};
+use crate::tiles::custom::Start;
 use std::io;
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Whatever is still open after this is a program that was opened well.
 const OPENED: Duration = Duration::from_secs(10);
 
+#[derive(Default)]
 pub struct Launcher {
-    /// Where the commands start.
-    dir: PathBuf,
     open: Vec<Open>,
     /// Those that did not even start.
     failed: Vec<String>,
@@ -27,21 +27,15 @@ struct Open {
 }
 
 impl Launcher {
-    pub fn new(dir: &Path) -> Launcher {
-        Launcher { dir: dir.into(), open: vec![], failed: vec![] }
-    }
-
-    pub fn start(&mut self, launch: Launch) {
-        let command = match &launch.action {
-            Action::Run(line) => shell(line),
-            Action::Open(what) => opener(what, &self.dir),
-            Action::None | Action::Music(_) => return,
+    /// name: that of the tile.
+    pub fn start(&mut self, name: String, start: Start) {
+        let command = match &start {
+            Start::Run(line) => shell(line),
+            Start::Open(what) => opener(what),
         };
-        match spawn(command, &self.dir) {
-            Ok(child) => {
-                self.open.push(Open { name: launch.name, child, start: Instant::now(), is_told: false })
-            }
-            Err(_) => self.failed.push(launch.name),
+        match spawn(command) {
+            Ok(child) => self.open.push(Open { name, child, start: Instant::now(), is_told: false }),
+            Err(_) => self.failed.push(name),
         }
     }
 
@@ -62,24 +56,21 @@ impl Launcher {
     }
 }
 
-fn spawn(mut command: Command, dir: &Path) -> io::Result<Child> {
-    if dir.is_dir() {
-        command.current_dir(dir);
-    }
+fn spawn(mut command: Command) -> io::Result<Child> {
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
 }
 
 /// A page, a file, a folder or a program.
 #[cfg(unix)]
-fn opener(what: &str, dir: &Path) -> Command {
+fn opener(what: &str) -> Command {
     use std::os::unix::process::CommandExt;
     let what = what.trim();
     let path = match (what.strip_prefix("~/"), std::env::var_os("HOME")) {
         (Some(rest), Some(home)) => Path::new(&home).join(rest),
-        _ => dir.join(what),
+        _ => what.into(),
     };
     let system = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    let mut command = if path.exists() {
+    let mut command = if path.is_absolute() && path.exists() {
         let mut command = Command::new(system);
         command.arg(path);
         command
@@ -113,17 +104,18 @@ fn address(what: &str) -> Option<String> {
 
 /// Windows already knows how to open anything.
 #[cfg(windows)]
-fn opener(what: &str, _: &Path) -> Command {
+fn opener(what: &str) -> Command {
     let what = what.trim().replace('"', "");
     let is_page =
         what.starts_with("www.") || what.split('/').next().is_some_and(|name| name.ends_with(".com"));
     let page = if is_page { "https://" } else { "" };
-    shell(&format!("start \"\" \"{page}{what}\""))
+    super::scripts::with_line(&format!("start \"\" \"{page}{what}\""))
 }
 
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::tiles::custom::Shell;
 
     fn wait(launcher: &mut Launcher) -> Vec<(String, bool)> {
         for _ in 0..100 {
@@ -138,14 +130,15 @@ mod tests {
 
     #[test]
     fn how_it_went() {
-        let mut launcher = Launcher::new(Path::new("/"));
-        for (action, is_good) in [
-            (Action::Run("exit 0".into()), true),
-            (Action::Run("exit 3".into()), false),
-            (Action::Open("true".into()), true),
-            (Action::Open("a-program-that-is-not-there x".into()), false),
+        let mut launcher = Launcher::default();
+        let run = |line: String| Start::Run(Shell { line, variables: vec![], dir: "/".into() });
+        for (start, is_good) in [
+            (run("exit 0".into()), true),
+            (run("exit 3".into()), false),
+            (Start::Open("true".into()), true),
+            (Start::Open("a-program-that-is-not-there x".into()), false),
         ] {
-            launcher.start(Launch { name: "a".into(), action });
+            launcher.start("a".into(), start);
             assert_eq!(wait(&mut launcher), [("a".to_string(), is_good)]);
             assert!(launcher.open.is_empty() && launcher.finished().is_empty());
         }
@@ -159,7 +152,7 @@ mod tests {
         for program in ["firefox", "gimp-2.10", "python3.12 a.py", ""] {
             assert_eq!(address(program), None, "{program}");
         }
-        let home = opener("~/", Path::new("/"));
+        let home = opener("~/");
         assert_eq!(home.get_args().count(), 1);
     }
 }

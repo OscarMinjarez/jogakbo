@@ -15,6 +15,7 @@ mod receive;
 mod terminal;
 mod tiles;
 mod update;
+mod values;
 
 use config::Config;
 use lang::tr;

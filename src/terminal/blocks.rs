@@ -1,6 +1,6 @@
 //! The smaller version, for terminals without images: only music and Claude, with half blocks.
-use super::{Size, CLEAR_SCREEN};
-use crate::graphics::{Image, Pixel, ART_WIDTH, BACKGROUND, BORDER, EMPTY, GRAY, GROUND, TEXT, WHITE};
+use super::{clear_screen, Size};
+use crate::graphics::{theme, Image, Pixel, ART_WIDTH};
 use crate::lang::tr;
 use crate::tiles::claude::{self, Activity};
 use crate::tiles::music::{draw_bars, Artwork, Music, Track, COVER_WIDTH, SPAN};
@@ -66,7 +66,7 @@ impl BlockView {
         let mut output = String::new();
         if self.shown.len() != lines.len() {
             self.shown = vec![String::new(); lines.len()];
-            output += CLEAR_SCREEN;
+            output += &clear_screen(crate::graphics::BLACK);
         }
         let top = rows.saturating_sub(lines.len()) / 2;
         for (i, (line, shown)) in lines.iter().zip(&self.shown).enumerate() {
@@ -85,9 +85,13 @@ impl BlockView {
             Some((track, artwork)) => track_lines(track, artwork, step, now, position, reduction),
             None => {
                 let width = COVER_WIDTH / reduction;
-                let mut lines = vec![text_line("", width, GRAY, EMPTY, 0); COVER_ROWS / reduction / 2 + 4];
+                let mut lines = vec![
+                    text_line("", width, theme().gray, theme().empty, 0);
+                    COVER_ROWS / reduction / 2 + 4
+                ];
                 let middle = lines.len() / 2;
-                lines[middle] = text_line(&centered(tr("No music"), width), width, GRAY, EMPTY, 0);
+                lines[middle] =
+                    text_line(&centered(tr("No music"), width), width, theme().gray, theme().empty, 0);
                 lines
             }
         }
@@ -108,19 +112,21 @@ fn track_lines(
     let mut lines =
         image_lines(&draw_bars(track, artwork, step, reduction, 0), artwork.bars_bottom, reduction);
 
-    let title = text_line(&track.title, width, WHITE, BACKGROUND, scroll);
+    let title = text_line(&track.title, width, theme().bright, theme().background, scroll);
     lines.push(format!("\x1b[1m{title}\x1b[22m"));
-    lines.push(text_line(&track.artist, width, TEXT, BACKGROUND, scroll));
+    lines.push(text_line(&track.artist, width, theme().text, theme().background, scroll));
 
     let progress = if track.duration > 0.0 { position / track.duration } else { 0.0 };
     let filled = ((width as f64 * progress) as usize).min(width);
-    let bar = |length: usize, color| text_line(&THICK_LINE.repeat(length), length, color, BACKGROUND, 0);
-    lines.push(bar(filled, artwork.bar_color) + &bar(width - filled, BORDER));
+    let bar =
+        |length: usize, color| text_line(&THICK_LINE.repeat(length), length, color, theme().background, 0);
+    lines.push(bar(filled, artwork.bar_color) + &bar(width - filled, theme().border));
 
     let (source, color) = track.source();
     let source_width = text_width(source).min(width);
-    let time = text_line(&track.time_text(position), width - source_width, TEXT, BACKGROUND, 0);
-    lines.push(time + &text_line(source, source_width, color, BACKGROUND, 0));
+    let time =
+        text_line(&track.time_text(position), width - source_width, theme().text, theme().background, 0);
+    lines.push(time + &text_line(source, source_width, color, theme().background, 0));
     lines
 }
 
@@ -128,7 +134,7 @@ fn claude_lines(activity: &Activity, step: i32, reduction: usize) -> Vec<String>
     let width = ART_WIDTH / reduction;
     let (text, color) = activity.caption();
     let mut lines = image_lines(&activity.scene(step), SCENE_ROWS, reduction);
-    lines.push(text_line(&centered(&text, width), width, color, GROUND, 0));
+    lines.push(text_line(&centered(&text, width), width, color, theme().ground, 0));
     lines
 }
 

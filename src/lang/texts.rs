@@ -68,16 +68,52 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "화살표: 이동   Enter: 추가   Esc: 뒤로",
     ),
     (
+        "Arrows: move   Enter: choose   Esc: back",
+        "Flechas: moverte   Enter: elegir   Esc: volver",
+        "화살표: 이동   Enter: 선택   Esc: 뒤로",
+    ),
+    (
         "Up and down: move   Left and right: change   Esc: back",
         "Arriba y abajo: moverte   Izquierda y derecha: cambiar   Esc: volver",
         "위아래: 이동   좌우: 변경   Esc: 뒤로",
     ),
-    ("How many tiles?", "¿Cuántos cuadros?", "타일을 몇 개 둘까요?"),
     ("Columns", "Columnas", "열"),
     ("Rows", "Filas", "행"),
     ("Always {} x {}", "Siempre {} x {}", "항상 {} x {}"),
     ("As many as fit", "Los que quepan", "들어가는 만큼"),
-    ("More or fewer places", "Más o menos lugares", "자리 늘리기/줄이기"),
+    ("The dock", "El dock", "도크"),
+    ("Size and theme", "Tamaño y tema", "크기와 테마"),
+    ("Change the theme", "Cambiar el tema", "테마 바꾸기"),
+    ("Theme", "Tema", "테마"),
+    ("Choose a theme", "Elige un tema", "테마 선택"),
+    ("New theme", "Tema nuevo", "새 테마"),
+    ("Change theme", "Cambiar tema", "테마 수정"),
+    ("Change {}", "Cambiar {}", "{} 수정"),
+    ("The one that follows", "El siguiente", "다음 테마"),
+    ("Pixels", "Pixeles", "픽셀"),
+    ("Smooth", "Suave", "부드럽게"),
+    ("Light", "Claro", "밝게"),
+    ("Nord", "Nord", "노르드"),
+    ("Candy", "Dulce", "캔디"),
+    ("Amber", "Ámbar", "호박색"),
+    ("Drawings", "Dibujos", "그림"),
+    ("Corners", "Esquinas", "모서리"),
+    ("Font", "Letra", "글꼴"),
+    ("Back", "Fondo", "배경"),
+    ("Tiles", "Cuadros", "타일"),
+    ("Text", "Texto", "글자"),
+    ("Numbers", "Números", "숫자"),
+    ("Highlight", "Resaltado", "강조"),
+    ("Good", "Bien", "좋음"),
+    ("Careful", "Cuidado", "주의"),
+    ("Bad", "Mal", "나쁨"),
+    ("And then", "Y después", "그다음"),
+    ("What does it do?", "¿Qué hace?", "무엇을 할까요?"),
+    ("You can add more in {}", "Puedes agregar más en {}", "{}에 더 추가할 수 있습니다"),
+    ("Louder", "Más fuerte", "크게"),
+    ("Quieter", "Más bajo", "작게"),
+    ("Mute", "Silenciar", "음소거하기"),
+    ("Mute the mic", "Silenciar micrófono", "마이크 끄기"),
     ("Button", "Botón", "버튼"),
     ("Image", "Imagen", "이미지"),
     ("Choose an image", "Elige una imagen", "이미지 선택"),
@@ -217,7 +253,7 @@ jogakbo                    ver el dock en esta terminal (q para salir); --blocks
                            con el mouse o el dedo: toca un cuadro, arrástralo para moverlo
                            o déjalo presionado sin mover para cambiar su tamaño o quitarlo;
                            toca un lugar vacío, o la tecla a, para agregar otro;
-                           g: cuántos cuadros hay
+                           g: cuántos cuadros hay; t: el tema
 jogakbo local              el de esta computadora, aunque haya uno en su pantalla
 jogakbo info               qué pantalla se detecta y cómo quedaría el dock
 jogakbo service            dibujar en la pantalla (lo arranca el sistema)
@@ -225,7 +261,7 @@ jogakbo send usuario@ip    enviar los datos de esta PC a otro aparato
 jogakbo hooks IA           qué poner en claude, codex, gemini, copilot, cursor, qwen u otra
                            para que salga en el dock
 jogakbo update             instalar la versión más nueva
-jogakbo simulate ANCHOxALTO salida.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=CARPETA]
+jogakbo simulate ANCHOxALTO salida.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=CARPETA] [home=CARPETA]
                            imagen de cómo quedaría en otra pantalla
 jogakbo states salida.png  hoja con todos los estados de Claude",
         "\
@@ -234,7 +270,7 @@ jogakbo                    이 터미널에서 도크 보기 (q로 종료); --bl
                            마우스나 손가락으로 타일 누르기, 끌어서 옮기기,
                            움직이지 않고 길게 눌러 크기를 바꾸거나 없애기,
                            빈 곳을 누르거나 a 키로 타일 추가,
-                           g: 타일 개수
+                           g: 타일 개수; t: 테마
 jogakbo local              화면에 도크가 있어도 이 컴퓨터의 도크 보기
 jogakbo info               감지된 화면과 도크 배치 보기
 jogakbo service            화면에 그리기 (시스템이 실행)
@@ -242,7 +278,7 @@ jogakbo send 사용자@ip     이 PC의 데이터를 다른 기기로 보내기
 jogakbo hooks AI           claude, codex, gemini, copilot, cursor, qwen 등을
                            도크에 표시하기 위한 설정 보기
 jogakbo update             최신 버전 설치
-jogakbo simulate 너비x높이 출력.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=폴더]
+jogakbo simulate 너비x높이 출력.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=폴더] [home=폴더]
                            다른 화면에서의 모습을 이미지로 저장
 jogakbo states 출력.png    Claude의 모든 상태를 한 장으로 저장",
     ),
@@ -254,7 +290,7 @@ jogakbo                    view the dock in this terminal (q to quit); --blocks:
                            with the mouse or a finger: tap a tile, drag it to move it,
                            or hold it still to change its size or remove it;
                            tap an empty place, or press a, to add another one;
-                           g: how many tiles there are
+                           g: how many tiles there are; t: the theme
 jogakbo local              the one of this computer, even if there is one on its screen
 jogakbo info               which screen is detected and how the dock would look
 jogakbo service            draw on the screen (started by the system)
@@ -262,6 +298,6 @@ jogakbo send user@ip       send the data of this PC to another device
 jogakbo hooks AI           what to add to claude, codex, gemini, copilot, cursor, qwen
                            or another one for it to appear in the dock
 jogakbo update             install the latest version
-jogakbo simulate WIDTHxHEIGHT output.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=FOLDER]
+jogakbo simulate WIDTHxHEIGHT output.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=FOLDER] [home=FOLDER]
                            image of how it would look on another screen
 jogakbo states output.png  sheet with all the states of Claude";

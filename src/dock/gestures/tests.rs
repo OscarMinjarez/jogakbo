@@ -1,5 +1,6 @@
 use super::*;
 use crate::config::Config;
+use crate::graphics::theme;
 use std::path::Path;
 
 fn dock() -> Dock {
@@ -13,6 +14,11 @@ fn dock() -> Dock {
     dock.paint(0.0).unwrap();
     dock.paint(0.0).unwrap();
     dock
+}
+
+/// Whether this is what has to be saved. It starts again after asking.
+fn has_changed(dock: &mut Dock, name: &str, value: &str) -> bool {
+    std::mem::take(&mut dock.changes).contains(&(name.into(), value.into()))
 }
 
 fn cell(dock: &Dock, tile: Tile) -> Cell {
@@ -55,7 +61,7 @@ fn dragging_carries() {
     for wait in [0.0, 0.6] {
         let mut dock = dock();
         assert_eq!(touch(&mut dock, wait, &[(1180, 100), (1000, 100), (820, 480)]), []);
-        assert!(dock.new_places.take().unwrap().contains(&("claude", "5,3".to_string())));
+        assert!(has_changed(&mut dock, "claude", "5,3"));
         assert_eq!(cell(&dock, Tile::Claude), Cell(4, 2));
         assert!(dock.gestures.selected.is_none());
         assert_eq!(dock.poked(Tile::Claude), None);
@@ -66,7 +72,7 @@ fn dragging_carries() {
 fn dropping_it_where_it_was_changes_nothing() {
     let mut dock = dock();
     touch(&mut dock, 0.0, &[(1180, 100), (1140, 120)]);
-    assert_eq!(dock.new_places, None);
+    assert!(dock.changes.is_empty());
     assert!(dock.gestures.selected.is_none());
 }
 
@@ -91,13 +97,13 @@ fn stretching() {
     let mut dock = dock();
     touch(&mut dock, 0.6, &[(1180, 100)]); // Claude, without moving it
     assert!(dock.gestures.selected.is_some());
-    assert_eq!(dock.new_places, None);
+    assert!(dock.changes.is_empty());
 
     // from its left side, two more columns: 1096 is its edge
     touch(&mut dock, 0.0, &[(1100, 100), (900, 100), (750, 100)]);
     let place = dock.layout.place(Tile::Claude).unwrap();
     assert_eq!(place, Place { cell: Cell(4, 0), span: Span::new(3, 1) });
-    assert!(dock.new_places.take().unwrap().contains(&("claude", "5,1 3x1".to_string())));
+    assert!(has_changed(&mut dock, "claude", "5,1 3x1"));
 
     // from the corner, one row more and one column less: it was at the right edge
     touch(&mut dock, 0.0, &[(1255, 190), (1080, 390)]);
@@ -199,7 +205,7 @@ fn removing_and_adding() {
     assert!(dock.layout.place(Tile::Claude).is_some());
     touch(&mut dock, 0.0, &[x]);
     assert_eq!(dock.layout.place(Tile::Claude), None);
-    assert!(dock.new_places.take().unwrap().contains(&("claude", "no".to_string())));
+    assert!(has_changed(&mut dock, "claude", "no"));
 
     let empty = dock.canvas.shown.clone();
     touch(&mut dock, 0.0, &[(1180, 100), (1100, 100)]); // not a tap
@@ -209,7 +215,7 @@ fn removing_and_adding() {
     dock.input(Input::Key(Key::Enter), 0.0); // the first one is the one that is missing
     assert!(!dock.is_writing());
     assert_eq!(cell(&dock, Tile::Claude), Cell(6, 0));
-    assert!(dock.new_places.take().unwrap().contains(&("claude", "7,1".to_string())));
+    assert!(has_changed(&mut dock, "claude", "7,1"));
 }
 
 /// The menu leaves no trace when it is closed.
@@ -237,14 +243,14 @@ fn tiles_of_the_person() {
     dock.input(Input::Key(Key::Add), 0.0);
     dock.paint(0.0).unwrap();
     for key in [Key::Less, Key::Less, Key::Less, Key::Less, Key::Less, Key::Enter] {
-        dock.input(Input::Key(key), 0.0); // the timer is before the disk, the button, the script and the size
+        dock.input(Input::Key(key), 0.0); // the timer is before the disk, the button, the script and the dock
     }
     assert!(!dock.is_writing() && dock.gestures.selected.is_some());
     dock.input(Input::Key(Key::Escape), 0.0);
     dock.paint(0.0).unwrap();
     let timer = Tile::custom("timer");
     let place = dock.layout.place(timer).unwrap();
-    assert!(dock.new_places.take().unwrap().iter().any(|(name, _)| *name == "tile.timer"));
+    assert!(dock.changes.iter().any(|(name, _)| name == "tile.timer"));
 
     // a tap starts it; it can be drawn in every size
     let rect = place_rect(&dock.grid, place);
@@ -266,10 +272,10 @@ fn tiles_of_the_person() {
     for key in [Key::Up, Key::Enter, Key::Enter] {
         dock.input(Input::Key(key), 0.0);
     }
-    assert!(dock.layout.place(timer).is_none() && !dir.join("timer.conf").exists());
+    assert!(dock.layout.place(timer).is_none() && !dir.join("tiles/timer.conf").exists());
 
     // written by hand while the dock is open
-    std::fs::write(dir.join("mine.conf"), "source = script ./a.sh\n").unwrap();
+    std::fs::write(dir.join("tiles/mine.conf"), "source = script ./a.sh\n").unwrap();
     for _ in 0..11 {
         dock.paint(0.0).unwrap();
     }
@@ -288,17 +294,17 @@ fn choosing_how_many_tiles() {
         dock.input(Input::Key(key), 0.0);
     }
     assert!(!dock.is_writing());
-    assert_eq!(dock.new_grid, Some(Some((6, 4))));
+    assert!(dock.is_outdated && has_changed(&mut dock, "grid", "6x4"));
 }
 
 /// From the finger to what the PC has to do, and back.
 #[test]
 fn a_button_of_the_person() {
     let dir = std::env::temp_dir().join(format!("jogakbo-button-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(dir.join("tiles")).unwrap();
     let write = |tap: &str| {
         let text = format!("title =\nsource = button\nimage = icon star\ntap = {tap}\n");
-        std::fs::write(dir.join("one.conf"), text).unwrap();
+        std::fs::write(dir.join("tiles/one.conf"), text).unwrap();
     };
     let new = || {
         let config = Config::from_text("tile.one = 5,3");
@@ -316,7 +322,7 @@ fn a_button_of_the_person() {
     assert!(dock.canvas.shown != still); // it sinks at once
     dock.input(Input::Release(middle.0, middle.1), 0.0);
     assert_eq!(dock.launches.len(), 1);
-    dock.finish("one", true);
+    dock.finish("one", true, 0.0);
 
     // where nothing can be run, nothing is
     let mut dock = new();
@@ -324,5 +330,76 @@ fn a_button_of_the_person() {
     assert!(dock.launches.is_empty());
     write("music next");
     assert_eq!(touch(&mut new(), 0.0, &[middle]), [Command::Media("next")]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// One thing after another: the second waits until the PC says that the first one ended.
+#[test]
+fn several_actions_and_a_theme() {
+    let dir = std::env::temp_dir().join(format!("jogakbo-several-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("tiles")).unwrap();
+    let text = "source = button\nimage = icon star\ntap = music next\ntap2 = run ls\ntap3 = theme nord\n";
+    std::fs::write(dir.join("tiles/one.conf"), text).unwrap();
+    let config = Config::from_text("tile.one = 5,3");
+    let mut dock = Dock::new((Path::new("/nonexistent"), &dir), 1280, 800, None, &config);
+    dock.can_run_scripts = true;
+    dock.paint(0.0).unwrap();
+    assert_eq!(touch(&mut dock, 0.0, &[(820, 500)]), [Command::Media("next")]);
+    assert!(dock.launches.len() == 1 && dock.changes.is_empty());
+    dock.finish("one", true, 0.0);
+    assert!(dock.is_outdated && has_changed(&mut dock, "theme", "nord"));
+
+    // the same tiles in the next dock, with the other colors
+    let config = Config::from_text("tile.one = 5,3\ntheme = nord");
+    let mut next = Dock::new((Path::new("/nonexistent"), &dir), 1280, 800, None, &config);
+    next.keep(dock.custom);
+    next.paint(0.0).unwrap();
+    next.paint(0.0).unwrap();
+    assert!(!next.is_outdated && next.canvas.shown.pixels[0] == theme().page);
+    // what was running when the theme changed also ends here
+    std::fs::write(
+        dir.join("tiles/one.conf"),
+        "source = button\ntap = theme candy\ntap2 = run ls\ntap3 = mic\n",
+    )
+    .unwrap();
+    next.can_run_scripts = true;
+    next.custom.reload();
+    touch(&mut next, 0.0, &[(820, 500)]);
+    assert!(next.is_outdated && next.launches.len() == 1);
+    let config = Config::from_text("tile.one = 5,3\ntheme = candy");
+    let mut last = Dock::new((Path::new("/nonexistent"), &dir), 1280, 800, None, &config);
+    last.keep(next.custom);
+    let next = last.custom.finish("one", true, 0);
+    assert_eq!(next, Some(crate::tiles::custom::Effect::Microphone));
+    theme::set(last.custom.kit.themes.find(theme::USUAL));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// From the key to a theme of the person, that is changed by hand later.
+#[test]
+fn a_theme_of_the_person() {
+    let dir = std::env::temp_dir().join(format!("jogakbo-theme-{}", std::process::id()));
+    let new = |config: &Config| {
+        let mut dock = Dock::new((Path::new("/nonexistent"), &dir), 1280, 800, None, config);
+        dock.paint(0.0).unwrap();
+        dock
+    };
+    let mut dock = new(&Config::default());
+    // the last card makes a new one, and the last button saves it
+    for key in [Key::Theme, Key::Less, Key::Enter, Key::Up, Key::Enter] {
+        dock.input(Input::Key(key), 0.0);
+        dock.paint_touched(0.0).unwrap();
+    }
+    let file = dir.join("themes/theme.conf");
+    assert!(file.exists() && dock.is_outdated && has_changed(&mut dock, "theme", "theme"));
+
+    let mut dock = new(&Config::from_text("theme = theme"));
+    let steps = |dock: &mut Dock| (0..11).for_each(|_| dock.paint(0.0).unwrap());
+    steps(&mut dock);
+    assert!(!dock.is_outdated);
+    std::fs::write(&file, "style = smooth\npage = #123456\n").unwrap();
+    steps(&mut dock);
+    assert!(dock.is_outdated);
+    theme::set(dock.custom.kit.themes.find(theme::USUAL));
     std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -1,12 +1,12 @@
 //! Two sliders: the volume of the PC and that of the program that plays.
 //! It shows up when the PC sends the levels (computer/mixer.rs).
 use super::{draw_footer, load_json, modified, new_tile, seconds, LINE_HEIGHT};
-use crate::graphics::{
-    font, Font, Image, Span, BORDER, CLEAR, FOOTER_HEIGHT, GRAY, GREEN, ORANGE, TEXT, WHITE,
-};
+use crate::graphics::{font, theme, Font, Image, Span, CLEAR, FOOTER_HEIGHT};
 use crate::input::{Command, Key};
 use crate::lang::tr;
+use crate::tiles::custom::Change;
 use serde_json::Value;
+use std::rc::Rc;
 use std::{path::Path, time::SystemTime};
 
 const EXPIRE_SECONDS: f64 = 30.0;
@@ -39,7 +39,7 @@ impl Level {
 }
 
 pub struct Volume {
-    font: Font,
+    font: Rc<Font>,
     span: Span,
     stamp: Option<SystemTime>,
     levels: Vec<Level>,
@@ -98,6 +98,19 @@ impl Volume {
             _ => {}
         }
         None
+    }
+
+    /// The volume of the PC, whichever slider is chosen.
+    pub fn change(&mut self, change: Change, now: f64) -> Option<Command> {
+        let chosen = std::mem::replace(&mut self.chosen, 0);
+        let key = match change {
+            Change::Up => Key::More,
+            Change::Down => Key::Less,
+            Change::Mute => Key::Mute,
+        };
+        let command = self.press_key(key, now);
+        self.chosen = chosen;
+        command
     }
 
     /// Takes the slider under a point, if there is one.
@@ -167,12 +180,12 @@ impl Volume {
         for (row, level) in self.levels.iter().enumerate() {
             self.draw_level(&mut tile, level, row as i32 * self.row_height(), row == self.chosen);
         }
-        draw_footer(&mut tile, &self.font, tr(if chosen.muted { "Muted" } else { "Volume" }), TEXT);
+        draw_footer(&mut tile, &self.font, tr(if chosen.muted { "Muted" } else { "Volume" }), theme().text);
         Some(tile)
     }
 
     fn draw_level(&self, tile: &mut Image, level: &Level, top: i32, chosen: bool) {
-        let color = if chosen { WHITE } else { TEXT };
+        let color = if chosen { theme().bright } else { theme().text };
         let (left, text_top) = (BAR_X as usize, top as usize + 8);
         let percent = if level.muted { "--".to_string() } else { format!("{}%", level.percent) };
         let percent = self.font.line(&percent, LINE_HEIGHT, color, CLEAR);
@@ -181,15 +194,23 @@ impl Volume {
         tile.paste(&percent, tile.width - left - percent.width, text_top);
 
         let lit = match (level.muted, chosen) {
-            (true, _) => GRAY,
-            (_, true) => ORANGE,
-            _ => GREEN,
+            (true, _) => theme().gray,
+            (_, true) => theme().accent,
+            _ => theme().green,
         };
         let (width, height) = (self.segment_width(), self.row_height() - BAR_SPACE);
+        if theme().is_smooth {
+            let (x, y, whole) = (BAR_X, top + BAR_TOP, SEGMENTS * width);
+            tile.pill(x, y, whole, height, theme().border);
+            if level.percent > 0 {
+                tile.pill(x, y, (whole * i32::from(level.percent) / 100).max(height), height, lit);
+            }
+            return;
+        }
         for segment in 0..SEGMENTS {
             let is_lit = i32::from(level.percent) >= segment * i32::from(STEP_PERCENT) + 3;
             let gap = if width > 8 { 3 } else { 1 };
-            let color = if is_lit { lit } else { BORDER };
+            let color = if is_lit { lit } else { theme().border };
             tile.rect(BAR_X + segment * width, top + BAR_TOP, width - gap, height, color);
         }
     }

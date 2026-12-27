@@ -20,6 +20,6 @@ pub fn info() -> Result<(), String> {
     println!("{}", screen.description);
     let (width, height) =
         config.grid().map_or((screen.width, screen.height), |(columns, rows)| Grid::size_for(columns, rows));
-    print_layout(&config, std::path::Path::new(crate::computer::SYSTEM_TILES), &Grid::new(width, height));
+    print_layout(&config, std::path::Path::new(crate::computer::SYSTEM_HOME), &Grid::new(width, height));
     Ok(())
 }

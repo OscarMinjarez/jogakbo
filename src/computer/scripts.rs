@@ -3,7 +3,7 @@
 //! So that they never weigh: only those of the tiles that are seen, never the same one twice at
 //! once, and none for longer than TIMEOUT or writing more than MAX_OUTPUT.
 use crate::lang::{fill, tr};
-use crate::tiles::custom::{result_file, Job};
+use crate::tiles::custom::{result_file, Job, Shell};
 use serde_json::json;
 use std::collections::HashMap;
 use std::io::Read;
@@ -24,8 +24,6 @@ const PAUSE_WHILE_RUNNING: Duration = Duration::from_millis(100);
 /// They end when this is dropped.
 pub struct Scripts {
     run: PathBuf,
-    /// Where they start: that of the files of the tiles.
-    dir: PathBuf,
     jobs: Vec<Job>,
     shared: Arc<Shared>,
     /// None until there is a script.
@@ -47,8 +45,8 @@ struct Running {
 }
 
 impl Scripts {
-    pub fn new(run: &Path, dir: &Path) -> Scripts {
-        Scripts { run: run.into(), dir: dir.into(), jobs: vec![], shared: Arc::default(), thread: None }
+    pub fn new(run: &Path) -> Scripts {
+        Scripts { run: run.into(), jobs: vec![], shared: Arc::default(), thread: None }
     }
 
     /// The ones that have to be running from now on.
@@ -61,8 +59,8 @@ impl Scripts {
         match &self.thread {
             Some(thread) => thread.thread().unpark(),
             None => {
-                let (shared, run, dir) = (self.shared.clone(), self.run.clone(), self.dir.clone());
-                self.thread = Some(thread::spawn(move || attend(&shared, &run, &dir)));
+                let (shared, run) = (self.shared.clone(), self.run.clone());
+                self.thread = Some(thread::spawn(move || attend(&shared, &run)));
             }
         }
     }
@@ -78,7 +76,7 @@ impl Drop for Scripts {
     }
 }
 
-fn attend(shared: &Shared, run: &Path, dir: &Path) {
+fn attend(shared: &Shared, run: &Path) {
     let mut running: Vec<Running> = vec![];
     // how each one was the last time it ran, and when
     let mut last: HashMap<String, (Job, Instant)> = HashMap::new();
@@ -99,7 +97,7 @@ fn attend(shared: &Shared, run: &Path, dir: &Path) {
             if is_recent || running.iter().any(|script| script.name == job.name) {
                 continue;
             }
-            match Running::start(&job, dir) {
+            match Running::start(&job) {
                 Ok(script) => running.push(script),
                 Err(e) => write_result(run, &job.name, &error(&e.to_string())),
             }
@@ -113,9 +111,9 @@ fn attend(shared: &Shared, run: &Path, dir: &Path) {
 }
 
 impl Running {
-    fn start(job: &Job, dir: &Path) -> io::Result<Running> {
-        let mut command = shell(&job.command);
-        command.current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    fn start(job: &Job) -> io::Result<Running> {
+        let mut command = shell(&job.shell);
+        command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
         let mut child = command.spawn()?;
         let (sender, output) = channel();
         if let Some(stdout) = child.stdout.take() {
@@ -158,8 +156,18 @@ impl Running {
     }
 }
 
+/// A command as the shell of the system starts it.
+pub fn shell(shell: &Shell) -> Command {
+    let mut command = with_line(&shell.line);
+    command.envs(shell.variables.iter().map(|(name, value)| (name, value)));
+    if shell.dir.is_dir() {
+        command.current_dir(&shell.dir);
+    }
+    command
+}
+
 #[cfg(unix)]
-pub fn shell(line: &str) -> Command {
+pub fn with_line(line: &str) -> Command {
     let mut command = Command::new("sh");
     command.args(["-c", line]);
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
@@ -167,7 +175,7 @@ pub fn shell(line: &str) -> Command {
 }
 
 #[cfg(windows)]
-pub fn shell(line: &str) -> Command {
+pub fn with_line(line: &str) -> Command {
     use std::os::windows::process::CommandExt;
     let mut command = Command::new("cmd");
     // as it was written: cmd does not understand the usual quotes around everything
@@ -190,8 +198,10 @@ fn write_result(run: &Path, name: &str, result: &[u8]) {
 mod tests {
     use super::*;
 
-    fn job(name: &str, command: &str) -> Job {
-        Job { name: name.into(), command: command.into(), every: 3600, asked: 0 }
+    fn job(dir: &Path, name: &str, line: &str) -> Job {
+        let variables = vec![("city".into(), "a; b".into())];
+        let shell = Shell { line: line.into(), variables, dir: dir.into() };
+        Job { name: name.into(), shell, every: 3600, asked: 0 }
     }
 
     fn wait_for(path: &Path) -> String {
@@ -209,10 +219,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("jogakbo-scripts-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let result = |name: &str| dir.join(result_file(name));
-        let mut scripts = Scripts::new(&dir, &dir);
-        let ok = job("ok", "pwd; echo x >> times");
+        let mut scripts = Scripts::new(&dir);
+        let job = |name, line| job(&dir, name, line);
+        let ok = job("ok", "pwd; echo x >> times; echo \"$city\" > city");
         scripts.set(vec![ok.clone(), job("bad", "echo a; exit 3"), job("endless", "yes")]);
         assert!(wait_for(&result("ok")).trim_end().ends_with(dir.file_name().unwrap().to_str().unwrap()));
+        assert_eq!(fs::read_to_string(dir.join("city")).unwrap(), "a; b\n");
         assert!(wait_for(&result("bad")).contains('3'));
 
         // a touch runs it again before its time

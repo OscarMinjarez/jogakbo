@@ -9,6 +9,7 @@ repository = "https://github.com/OscarMinjarez/jogakbo"
 publish = false
 
 [dependencies]
+ab_glyph = { version = "0.2.33", default-features = false, features = ["std"] }
 miniz_oxide = "0.8"
 png = "0.18"
 serde_json = "1"

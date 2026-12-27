@@ -3,8 +3,8 @@ use super::super::hearts::draw_hearts;
 use super::ai::SHADE;
 use super::snowman::SNOWMAN;
 use crate::graphics::{
-    rgb, Image, Pixel, ART_HEIGHT, ART_WIDTH, BACKGROUND, BLACK, BORDER, GRAY, GREEN, GROUND, ORANGE, RED,
-    TEXT, WHITE, YELLOW,
+    rgb, theme, Image, Pixel, ART_HEIGHT, ART_WIDTH, BLACK, BORDER, GRAY, GREEN, ORANGE, RED, TEXT, WHITE,
+    YELLOW,
 };
 
 const FLOOR: i32 = 49;
@@ -89,9 +89,9 @@ pub fn happy_scene(poked: i32) -> Image {
 }
 
 fn empty_room(width: usize, height: usize) -> Image {
-    let mut image = Image::new(width, height, BACKGROUND);
+    let mut image = Image::new(width, height, theme().background);
     let floor = height as i32 - (ART_HEIGHT as i32 - FLOOR);
-    image.rect(0, floor, width as i32, height as i32, GROUND);
+    image.rect(0, floor, width as i32, height as i32, theme().ground);
     image.rect(0, floor, width as i32, 1, BORDER);
     image
 }

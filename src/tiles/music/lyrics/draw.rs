@@ -76,7 +76,7 @@ mod tests {
     #[test]
     fn long_lines_get_smaller_and_then_are_cut() {
         let (large, medium) = (font::large(), font::medium());
-        let sizes = [(&large, 2, 36), (&medium, 3, 27)];
+        let sizes = [(&*large, 2, 36), (&*medium, 3, 27)];
         let lines = |text: &str| -> Vec<(String, usize)> {
             fit(text, 324, sizes).into_iter().map(|(_, line, height)| (line, height)).collect()
         };

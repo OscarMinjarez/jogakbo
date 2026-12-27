@@ -32,8 +32,8 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 pub const SYSTEM_CONFIG: &str = "/etc/jogakbo.conf";
-/// Tiles made on the screen of a device.
-pub const SYSTEM_TILES: &str = "/etc/jogakbo/tiles";
+/// The tiles and the themes of the screen of a device.
+pub const SYSTEM_HOME: &str = "/etc/jogakbo";
 
 /// Does in this PC what was touched in the dock.
 #[cfg(any(windows, target_os = "linux"))]

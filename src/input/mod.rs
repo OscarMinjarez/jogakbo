@@ -21,6 +21,7 @@ pub enum Key {
     Add,
     /// Choose how many tiles there are.
     Size,
+    Theme,
     Enter,
     Escape,
     Erase,
@@ -52,6 +53,7 @@ impl Input {
             'b' => Key::Previous,
             'a' => Key::Add,
             'g' => Key::Size,
+            't' => Key::Theme,
             _ => return None,
         }))
     }
@@ -72,7 +74,7 @@ impl Input {
 mod text {
     use super::{Input, Key};
 
-    const KEYS: [(Key, &str); 13] = [
+    const KEYS: [(Key, &str); 14] = [
         (Key::Up, "up"),
         (Key::Down, "down"),
         (Key::Less, "less"),
@@ -83,6 +85,7 @@ mod text {
         (Key::Previous, "previous"),
         (Key::Add, "add"),
         (Key::Size, "size"),
+        (Key::Theme, "theme"),
         (Key::Enter, "enter"),
         (Key::Escape, "escape"),
         (Key::Erase, "erase"),

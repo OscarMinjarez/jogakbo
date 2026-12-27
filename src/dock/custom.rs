@@ -1,22 +1,30 @@
 //! Adding, changing and removing tiles from the dock itself.
 use super::layout::{Cell, Tile};
-use super::menu::{draw_plus, Choice, Menu, Outcome};
+use super::menu::{draw_plus, Card, Choice, Look, Menu, Outcome};
 use super::Dock;
-use crate::graphics::{Image, Span, BACKGROUND, EMPTY, TILE_HEIGHT, TILE_WIDTH};
-use crate::input::Command;
-use crate::input::Input;
+use crate::graphics::{theme, Image, Span, TILE_HEIGHT, TILE_WIDTH};
+use crate::input::{Command, Input};
 use crate::lang::{fill, tr};
-use crate::tiles::claude;
-use crate::tiles::custom::{Action, Definition, Job, Source};
+use crate::tiles::custom::setting::Gallery;
+use crate::tiles::custom::{Definition, Effect, Job, ICON};
+use crate::tiles::Custom;
+use std::rc::Rc;
 
 const RELOAD_STEPS: i32 = 10;
-const USUAL_MINUTES: u32 = 25;
-const USUAL_FOLDER: &str = if cfg!(windows) { "C:\\" } else { "/" };
 
 impl Dock {
     /// Whether the letters are for the menu.
     pub fn is_writing(&self) -> bool {
         self.menu.is_some()
+    }
+
+    /// The tiles of the person of the dock from before: what was happening to them goes on.
+    pub fn keep(&mut self, mut custom: Custom) {
+        custom.renew();
+        custom.reload();
+        self.custom = custom;
+        // the one of these themes, to notice when it changes
+        theme::set(self.custom.kit.themes.find(&self.theme));
     }
 
     /// The scripts of the tiles that are shown.
@@ -29,6 +37,9 @@ impl Dock {
         if self.step % RELOAD_STEPS != 0 || self.menu.is_some() || !self.gestures.is_idle() {
             return;
         }
+        // so does a theme that is being written
+        let theme = self.custom.kit.themes.find(&self.theme);
+        self.is_outdated |= !Rc::ptr_eq(&theme, &crate::graphics::theme());
         let before = self.custom_tiles();
         if !self.custom.reload() {
             return;
@@ -50,32 +61,74 @@ impl Dock {
 
     pub(super) fn tap_custom(&mut self, tile: Tile, now: f64) {
         self.is_stale = true;
-        let Some(launch) = tile.custom_name().and_then(|name| self.custom.tap(name, self.step, now)) else {
-            return;
-        };
-        match launch.action {
-            Action::Music(what) => {
-                self.commands.push(Command::Media(what));
-                self.finish(&launch.name, true);
-            }
-            _ if self.can_run_scripts => self.launches.push(launch),
-            _ => self.finish(&launch.name, false),
+        let Some(name) = tile.custom_name() else { return };
+        let effect = self.custom.tap(name, self.step, now);
+        self.perform(name, effect, now);
+    }
+
+    /// An action of a tile has ended, well or not: the next one starts.
+    pub fn finish(&mut self, name: &str, is_good: bool, now: f64) {
+        self.is_stale = true;
+        let next = self.custom.finish(name, is_good, self.step);
+        self.perform(name, next, now);
+    }
+
+    /// Does what a tile asks for, one thing after another, until one takes some time.
+    fn perform(&mut self, name: &str, mut effect: Option<Effect>, now: f64) {
+        while let Some(current) = effect {
+            let is_good = match current {
+                Effect::Start(start) if self.can_run_scripts => {
+                    self.launches.push((name.into(), start));
+                    return;
+                }
+                Effect::Start(_) => false,
+                Effect::Media(what) => self.send(Some(Command::Media(what))),
+                Effect::Volume(change) => {
+                    let command = self.volume.change(change, now);
+                    self.send(command)
+                }
+                Effect::Microphone => self.send(self.mic.tap()),
+                Effect::Theme(theme) => self.set_theme(theme),
+            };
+            effect = self.custom.finish(name, is_good, self.step);
         }
     }
 
-    /// What a tile did has ended, well or not.
-    pub fn finish(&mut self, name: &str, is_good: bool) {
-        self.custom.finish(name, is_good, self.step);
-        self.is_stale = true;
+    /// False if the PC does not say how it is now.
+    fn send(&mut self, command: Option<Command>) -> bool {
+        let is_possible = command.is_some();
+        self.commands.extend(command);
+        is_possible
+    }
+
+    /// Without a name, the one that follows. False if there is no such theme.
+    fn set_theme(&mut self, name: String) -> bool {
+        let all = self.custom.kit.themes.all();
+        let current = all.iter().position(|(other, _)| *other == self.theme).unwrap_or(0);
+        let name = if name.is_empty() { all[(current + 1) % all.len()].0.clone() } else { name };
+        let is_known = all.iter().any(|(other, _)| *other == name);
+        if is_known {
+            self.change("theme", name);
+        }
+        is_known
+    }
+
+    /// Something of jogakbo.conf that needs another dock.
+    fn change(&mut self, name: &str, value: String) {
+        self.changes.push((name.into(), value));
+        self.is_outdated = true;
+    }
+
+    pub(super) fn save_places(&mut self) {
+        let places = self.layout.to_config().into_iter();
+        self.changes.extend(places.map(|(tile, place)| (tile.to_string(), place)));
     }
 
     pub(super) fn draw_custom(&mut self, now: f64) {
         self.custom.held = self.gestures.waiting().and_then(Tile::custom_name);
         let tiles: Vec<_> = self.layout.tiles().filter(|(tile, _)| tile.custom_name().is_some()).collect();
         for (tile, place) in tiles {
-            let definition = tile.custom_name().and_then(|name| self.custom.find(name)).cloned();
-            if let Some(definition) = definition {
-                let image = self.custom.render(place.span, self.step, now, &definition, &self.pc);
+            if let Some(image) = self.render(tile, place.span, self.step, now, None) {
                 self.draw(tile, image);
             }
         }
@@ -83,7 +136,8 @@ impl Dock {
 
     /// The empty places say that something can go there.
     pub(super) fn draw_empty(&mut self) {
-        let mut image = Image::new(TILE_WIDTH, TILE_HEIGHT, EMPTY);
+        let mut image = Image::new(TILE_WIDTH, TILE_HEIGHT, theme().empty);
+        image.round(theme().corners, theme().page);
         draw_plus(&mut image);
         for (column, row) in (0..self.grid.columns).flat_map(|x| (0..self.grid.rows).map(move |y| (x, y))) {
             if self.layout.is_free(Cell(column, row)) {
@@ -98,14 +152,13 @@ impl Dock {
         let Some(menu) = &self.menu else { return Ok(()) };
         let edited = menu.edited().cloned();
         let choices = menu.visible_choices(&self.grid);
-        let previews = choices.iter().map(|choice| match choice {
-            Choice::Show(tile, _) => self.preview(*tile, now),
-            Choice::New(definition) => self.preview_custom(definition, now),
-            Choice::Image(name) => self.custom.preview_image(name.as_deref(), self.step),
-            Choice::Size => Menu::size(self.grid.columns, self.grid.rows).picture(),
-        });
+        let previews = choices.iter().map(|choice| self.preview(choice, now));
         let previews = previews.collect();
-        let edited = edited.map(|definition| self.preview_custom(&definition, now));
+        let edited = edited.map(|definition| {
+            let mut image = self.preview_custom(&definition, now);
+            image.round(theme().corners, theme().page);
+            image
+        });
         let Some(menu) = &self.menu else { return Ok(()) };
         // on the screen of a device, nobody has a keyboard
         let image = menu.draw(&self.grid, previews, edited, self.can_run_scripts);
@@ -116,31 +169,24 @@ impl Dock {
         self.custom.render(Span::new(1, 1), self.step, now, definition, &self.pc)
     }
 
-    /// How a tile that is not shown would look now, in the smallest size.
-    fn preview(&mut self, tile: Tile, now: f64) -> Image {
-        let (span, step) = (Span::new(1, 1), self.step);
-        let image = match tile {
-            Tile::Music => Some(self.music.render(span, step, now)),
-            Tile::Claude => {
-                let activity = claude::current(&self.run, now);
-                Some(claude::render(&self.font, span, &activity, step + 1, None))
-            }
-            Tile::Weather => Some(self.weather.render(span, step / 2, now, None)),
-            Tile::Messages => Some(self.messages.render(span, step, now)),
-            Tile::Pc => Some(self.pc.render(span, now)),
-            Tile::Pet => {
-                // on an odd step it may not draw itself
-                let surroundings = (&self.music, &self.weather, &self.pc);
-                self.pet.render(span, step / 2 * 2, now, surroundings, None)
-            }
-            Tile::Volume => self.volume.render(span),
-            Tile::Mic => self.mic.render(span, step),
-            Tile::Custom(_) => {
-                let definition = tile.custom_name().and_then(|name| self.custom.find(name)).cloned();
-                definition.map(|definition| self.preview_custom(&definition, now))
-            }
+    /// What is seen in a card.
+    fn preview(&mut self, choice: &Choice, now: f64) -> Image {
+        let themes = self.custom.kit.themes.clone();
+        let sample = |name: &str| theme::with(themes.find(name), theme::sample);
+        let image = match choice {
+            // on an odd step, some do not draw themselves
+            Choice::Show(tile, _) => self.render(*tile, Span::new(1, 1), self.step / 2 * 2, now, None),
+            Choice::New(definition, _) => return self.preview_custom(definition, now),
+            Choice::Dock => Some(Menu::dock(self.grid.columns, self.grid.rows).picture()),
+            Choice::NewTheme => Some(sample(&self.theme)),
+            Choice::EditTheme(name) => Some(sample(name)),
+            Choice::Value(card) | Choice::Theme(card) => match &card.look {
+                Look::Nothing => None,
+                Look::Image(name) => Some(self.custom.preview_image(name, self.step)),
+                Look::Theme(name) => Some(sample(name)),
+            },
         };
-        image.unwrap_or_else(|| Image::new(TILE_WIDTH, TILE_HEIGHT, BACKGROUND))
+        image.unwrap_or_else(|| Image::new(TILE_WIDTH, TILE_HEIGHT, theme().background))
     }
 
     /// Asks what goes in an empty place.
@@ -148,22 +194,62 @@ impl Dock {
         let hidden = Tile::ALL.into_iter().chain(self.custom_tiles());
         let hidden = hidden.filter(|&tile| self.layout.place(tile).is_none());
         let mut choices: Vec<Choice> = hidden.map(|tile| Choice::Show(tile, self.tile_title(tile))).collect();
-        let mut new = vec![Source::Clock, Source::Timer(USUAL_MINUTES), Source::Disk(USUAL_FOLDER.into())];
-        if self.can_run_scripts {
-            new.extend([Source::Button, Source::Script(String::new())]);
-        }
-        choices.extend(new.into_iter().map(|source| Choice::New(self.custom.draft(source))));
-        choices.push(Choice::Size);
+        let drafts = self.custom.drafts(self.can_run_scripts).into_iter();
+        choices.extend(drafts.map(|draft| {
+            let title = self.custom.title(&draft);
+            Choice::New(draft, title)
+        }));
+        choices.push(Choice::Dock);
         self.menu = Some(Menu::choose(cell, choices));
     }
 
-    pub(super) fn ask_size(&mut self) {
-        self.menu = Some(Menu::size(self.grid.columns, self.grid.rows));
+    /// The options of the whole dock.
+    pub(super) fn ask_dock(&mut self) {
+        self.menu = Some(Menu::dock(self.grid.columns, self.grid.rows));
+    }
+
+    pub(super) fn ask_theme(&mut self) {
+        let themes = self.custom.kit.themes.clone();
+        let mut choices: Vec<Choice> = self.theme_cards().into_iter().map(Choice::Theme).collect();
+        if themes.is_of_the_person(&self.theme) {
+            choices.push(Choice::EditTheme(self.theme.clone()));
+        }
+        choices.push(Choice::NewTheme);
+        self.menu = Some(Menu::themes(choices, &self.theme));
+    }
+
+    fn theme_cards(&self) -> Vec<Card> {
+        let themes = self.custom.kit.themes.all().into_iter();
+        themes.map(|(name, label)| Card { look: Look::Theme(name.clone()), value: name, label }).collect()
+    }
+
+    /// What can be chosen for an option of a tile, and what is said below.
+    fn gallery(&self, gallery: Gallery, none: String) -> (Vec<Card>, String) {
+        let mut cards = vec![Card { value: String::new(), label: none, look: Look::Nothing }];
+        let kit = &self.custom.kit;
+        match gallery {
+            Gallery::Images => {
+                cards.extend(self.custom.image_names().into_iter().map(image_card));
+                (cards, folder_hint("Drop a PNG here, or copy it to {}", self.custom.images_dir()))
+            }
+            Gallery::Actions => {
+                cards.extend(kit.actions().iter().map(|action| {
+                    let look = Look::Image(action.icon());
+                    Card { value: action.id().into(), label: action.title(), look }
+                }));
+                (cards, folder_hint("You can add more in {}", kit.plugins_dir()))
+            }
+            Gallery::Themes => {
+                cards.extend(self.theme_cards());
+                (cards, String::new())
+            }
+        }
     }
 
     pub(super) fn edit(&mut self, tile: Tile) {
         if let Some(definition) = tile.custom_name().and_then(|name| self.custom.find(name)) {
-            self.menu = Some(Menu::edit(None, definition.clone(), self.can_run_scripts));
+            self.menu =
+                Some(Menu::edit(None, definition.clone(), self.can_run_scripts, self.custom.kit.clone()));
         }
     }
 
@@ -179,7 +265,7 @@ impl Dock {
             Tile::Mic => tr("Microphone"),
             Tile::Custom(name) => {
                 let definition = tile.custom_name().and_then(|name| self.custom.find(name));
-                return definition.map_or(name, |definition| &definition.title).to_string();
+                return definition.map_or(name.into(), |definition| self.custom.title(definition));
             }
         };
         title.into()
@@ -195,23 +281,56 @@ impl Dock {
                 Some(cell) => self.open_menu(cell),
                 None => self.close_menu(),
             },
-            Outcome::AskSize => self.ask_size(),
+            Outcome::AskDock => self.ask_dock(),
             Outcome::Size(size) => {
                 self.close_menu();
-                self.new_grid = Some(size);
+                self.change(
+                    "grid",
+                    size.map_or("auto".into(), |(columns, rows)| format!("{columns}x{rows}")),
+                );
             }
+            Outcome::AskTheme => self.ask_theme(),
+            Outcome::Theme(name) => {
+                self.close_menu();
+                self.set_theme(name);
+            }
+            Outcome::EditTheme(name) => {
+                self.menu = Some(Menu::edit_theme(name, &self.theme, self.custom.kit.clone()));
+            }
+            Outcome::SaveTheme(Definition { name, values }) => {
+                match self.custom.kit.themes.folder.save(&name, &values) {
+                    Ok(()) => {
+                        self.close_menu();
+                        self.set_theme(name);
+                    }
+                    Err(e) => self.show_error(e),
+                }
+            }
+            Outcome::DeleteTheme(name) => match self.custom.kit.themes.folder.delete(&name) {
+                Ok(()) => {
+                    self.close_menu();
+                    self.change("theme", theme::USUAL.into());
+                }
+                Err(e) => self.show_error(e),
+            },
             Outcome::Show(tile) => self.show_tile(tile, cell, now),
-            // it cannot work until it has a command
-            Outcome::Create(definition)
-                if matches!(definition.source, Source::Script(_) | Source::Button) =>
-            {
-                self.menu = Some(Menu::edit(cell, definition, self.can_run_scripts));
+            // it cannot work until something is chosen
+            Outcome::Create(definition) if self.needs_options(&definition) => {
+                let kit = self.custom.kit.clone();
+                self.menu = Some(Menu::edit(cell, definition, self.can_run_scripts, kit));
             }
-            Outcome::AskImage => {
-                menu.choose_image(self.custom.image_names(), images_hint(self.custom.images_dir()));
+            Outcome::Pick(gallery, none) => {
+                let (cards, hint) = self.gallery(gallery, none);
+                if let Some(menu) = &mut self.menu {
+                    menu.open_gallery(cards, hint);
+                }
             }
             Outcome::Import(path) => match self.custom.import_image(&path) {
-                Ok(name) => menu.add_image(name),
+                Ok(name) => {
+                    if let Some(menu) = &mut self.menu {
+                        menu.add_card(image_card(name));
+                    }
+                }
                 Err(e) => self.show_error(e),
             },
             // the rest already do: their options can wait
@@ -227,6 +346,10 @@ impl Dock {
                 Err(e) => self.show_error(e),
             },
         }
+    }
+
+    fn needs_options(&self, definition: &Definition) -> bool {
+        definition.source(&self.custom.kit).is_some_and(|source| source.needs_options())
     }
 
     fn show_error(&mut self, error: std::io::Error) {
@@ -248,7 +371,7 @@ impl Dock {
         let mut layout = self.layout.clone();
         if layout.add_at(tile, cell, &self.grid) {
             self.set_layout(layout);
-            self.new_places = Some(self.layout.to_config());
+            self.save_places();
             self.select(tile, now);
         }
     }
@@ -258,15 +381,20 @@ impl Dock {
         let mut layout = self.layout.clone();
         layout.remove(tile);
         self.set_layout(layout);
-        let mut places = self.layout.to_config();
-        places.push((tile.name(), "no".into()));
-        self.new_places = Some(places);
+        self.save_places();
+        self.changes.push((tile.name().into(), "no".into()));
     }
 }
 
-fn images_hint(dir: &std::path::Path) -> String {
+/// english: with a place for the folder.
+fn folder_hint(english: &'static str, dir: &std::path::Path) -> String {
     let dir = dir.display().to_string();
     let home = std::env::var("HOME").ok().filter(|home| !home.is_empty());
     let short = home.and_then(|home| Some(format!("~{}", dir.strip_prefix(&home)?)));
-    fill("Drop a PNG here, or copy it to {}", &[&short.unwrap_or(dir)])
+    fill(english, &[&short.unwrap_or(dir)])
+}
+
+fn image_card(name: String) -> Card {
+    let label = name.strip_prefix(ICON).unwrap_or(&name).to_string();
+    Card { look: Look::Image(name.clone()), value: name, label }
 }

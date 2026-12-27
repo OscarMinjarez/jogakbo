@@ -1,6 +1,6 @@
 //! An image in memory.
-use super::palette::{Pixel, CLEAR};
-use super::png;
+use super::palette::{blend, Pixel, CLEAR};
+use super::{png, smooth, theme};
 
 #[derive(Clone, PartialEq)]
 pub struct Image {
@@ -54,17 +54,118 @@ impl Image {
         }
     }
 
-    /// Copies another image on top, skipping its transparent pixels.
+    /// Copies another image on top. What is a bit transparent is mixed.
     pub fn paste(&mut self, other: &Image, x: usize, y: usize) {
         let width = other.width.min(self.width.saturating_sub(x));
         for row in 0..other.height.min(self.height.saturating_sub(y)) {
             let start = (y + row) * self.width + x;
             for (pixel, &new) in self.pixels[start..start + width].iter_mut().zip(other.row(row)) {
-                if new != CLEAR {
-                    *pixel = new;
+                match new >> 24 {
+                    255 => *pixel = new,
+                    0 => {}
+                    // over nothing, it is still a bit transparent
+                    _ if *pixel == CLEAR => *pixel = new,
+                    opacity => *pixel = blend(*pixel, new, opacity),
                 }
             }
         }
+    }
+
+    /// A drawing in its real size: with squares, or with curves if the theme is smooth.
+    pub fn enlarge(&self, scale: usize) -> Image {
+        if theme().is_smooth {
+            smooth::enlarge(self, scale)
+        } else {
+            self.upscale(scale)
+        }
+    }
+
+    /// The same for a photo, which has no shapes to follow.
+    pub fn enlarge_photo(&self, scale: usize) -> Image {
+        if theme().is_smooth {
+            smooth::soften(self, scale)
+        } else {
+            self.upscale(scale)
+        }
+    }
+
+    /// Something long: a rectangle, with round ends if the theme is smooth.
+    pub fn pill(&mut self, x: i32, y: i32, width: i32, height: i32, color: Pixel) {
+        let radius = if theme().is_smooth { width.min(height) / 2 } else { 0 };
+        self.rounded(x, y, width, height, radius, color);
+    }
+
+    /// Filled rectangle with round corners.
+    pub fn rounded(&mut self, x: i32, y: i32, width: i32, height: i32, radius: i32, color: Pixel) {
+        let radius = radius.min(width / 2).min(height / 2);
+        if radius <= 0 {
+            return self.rect(x, y, width, height, color);
+        }
+        self.rect(x, y + radius, width, height - 2 * radius, color);
+        for (row, other) in (0..radius).map(|row| (y + row, y + height - 1 - row)) {
+            self.rect(x + radius, row, width - 2 * radius, 1, color);
+            self.rect(x + radius, other, width - 2 * radius, 1, color);
+        }
+        smooth::corner(radius, |i, j, opacity| {
+            for y in [y + j, y + height - 1 - j] {
+                for x in [x + i, x + width - 1 - i] {
+                    self.mix(x, y, color, opacity);
+                }
+            }
+        });
+    }
+
+    fn mix(&mut self, x: i32, y: i32, color: Pixel, opacity: u32) {
+        if (0..self.width as i32).contains(&x) && (0..self.height as i32).contains(&y) {
+            let pixel = &mut self.pixels[y as usize * self.width + x as usize];
+            *pixel = match opacity {
+                0 => *pixel,
+                255 => color,
+                _ if *pixel == CLEAR => color & 0x00ff_ffff | opacity << 24,
+                _ => blend(*pixel, color, opacity),
+            };
+        }
+    }
+
+    /// Cuts its corners: this color is seen behind.
+    pub fn round(&mut self, radius: usize, behind: Pixel) {
+        let (width, height) = (self.width as i32, self.height as i32);
+        smooth::corner(radius as i32, |i, j, opacity| {
+            for (x, y) in [(i, j), (width - 1 - i, j), (i, height - 1 - j), (width - 1 - i, height - 1 - j)] {
+                self.mix(x, y, behind, 255 - opacity);
+            }
+        });
+    }
+
+    /// An outline with the corners of the theme.
+    pub fn outline(&mut self, x: i32, y: i32, width: i32, height: i32, thickness: i32, color: Pixel) {
+        self.ring((x, y), (width, height), theme().corners as i32, thickness, color);
+    }
+
+    /// An outline with round corners.
+    pub fn ring(
+        &mut self,
+        (x, y): (i32, i32),
+        (width, height): (i32, i32),
+        radius: i32,
+        thickness: i32,
+        color: Pixel,
+    ) {
+        let radius = radius.min(width / 2).min(height / 2);
+        if radius <= 0 {
+            return self.frame(x, y, width, height, thickness, color);
+        }
+        self.rect(x + radius, y, width - 2 * radius, thickness, color);
+        self.rect(x + radius, y + height - thickness, width - 2 * radius, thickness, color);
+        self.rect(x, y + radius, thickness, height - 2 * radius, color);
+        self.rect(x + width - thickness, y + radius, thickness, height - 2 * radius, color);
+        smooth::arc(radius, thickness, |i, j, opacity| {
+            for y in [y + j, y + height - 1 - j] {
+                for x in [x + i, x + width - 1 - i] {
+                    self.mix(x, y, color, opacity);
+                }
+            }
+        });
     }
 
     /// Each pixel becomes a square of this many.

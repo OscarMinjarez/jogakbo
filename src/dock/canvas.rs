@@ -2,7 +2,7 @@
 use super::layout::Place;
 use super::menu::{draw_cross, draw_grid, draw_pencil};
 use super::position;
-use crate::graphics::{Grid, Image, Pixel, BLACK, EMPTY, ORANGE, TILE_HEIGHT, TILE_WIDTH, WHITE};
+use crate::graphics::{theme, Grid, Image, Pixel, TILE_HEIGHT, TILE_WIDTH};
 use std::io;
 
 const MARK_WIDTH: usize = 6;
@@ -69,12 +69,12 @@ impl Overlay<'_> {
 
     fn draw(&self, image: &mut Image) {
         if let Some(target) = &self.target {
-            draw_border(image, target, MARK_WIDTH, ORANGE);
+            draw_border(image, target, MARK_WIDTH, theme().accent);
         }
         if let Some(tile) = self.image {
             image.paste(tile, self.border.x, self.border.y);
         }
-        draw_border(image, &self.border, BORDER_WIDTH, WHITE);
+        draw_border(image, &self.border, BORDER_WIDTH, theme().bright);
         if self.handles {
             draw_handles(image, &self.border);
         }
@@ -123,7 +123,7 @@ impl Canvas {
 
     /// A piece of the scene.
     pub fn copy(&self, rect: Rect) -> Image {
-        let mut image = Image::new(rect.width, rect.height, BLACK);
+        let mut image = Image::new(rect.width, rect.height, theme().page);
         for row in 0..rect.height {
             let line = &self.scene.row(rect.y + row)[rect.x..rect.x + rect.width];
             image.pixels[row * rect.width..][..rect.width].copy_from_slice(line);
@@ -133,12 +133,13 @@ impl Canvas {
 
     /// Leaves the place of a tile as if it was never there.
     pub fn clear_place(&mut self, grid: &Grid, place: Place) {
-        let mut image = Image::new(place.span.width(), place.span.height(), BLACK);
+        let mut image = Image::new(place.span.width(), place.span.height(), theme().page);
         let (left, top) = position(grid, place.cell);
         for cell in place.cells() {
             let (x, y) = position(grid, cell);
             let (x, y) = ((x - left) as i32, (y - top) as i32);
-            image.rect(x, y, TILE_WIDTH as i32, TILE_HEIGHT as i32, EMPTY);
+            let radius = theme().corners as i32;
+            image.rounded(x, y, TILE_WIDTH as i32, TILE_HEIGHT as i32, radius, theme().empty);
         }
         self.paste(&image, left, top);
     }
@@ -205,7 +206,7 @@ fn add_rect(rects: &mut Vec<Rect>, mut new: Rect) {
 
 fn draw_border(image: &mut Image, rect: &Rect, thickness: usize, color: Pixel) {
     let (x, y) = (rect.x as i32, rect.y as i32);
-    image.frame(x, y, rect.width as i32, rect.height as i32, thickness as i32, color);
+    image.outline(x, y, rect.width as i32, rect.height as i32, thickness as i32, color);
 }
 
 /// A thick line in the middle of each side, and a corner at the bottom right.
@@ -215,17 +216,22 @@ fn draw_handles(image: &mut Image, rect: &Rect) {
     let (right, bottom) = (left + rect.width as i32, top + rect.height as i32);
     let middle_x = (left + right - length) / 2;
     let middle_y = (top + bottom - length) / 2;
-    image.rect(middle_x, top, length, thick, WHITE);
-    image.rect(middle_x, bottom - thick, length, thick, WHITE);
-    image.rect(left, middle_y, thick, length, WHITE);
-    image.rect(right - thick, middle_y, thick, length, WHITE);
-    image.rect(right - length, bottom - thick, length, thick, ORANGE);
-    image.rect(right - thick, bottom - length, thick, length, ORANGE);
+    image.pill(middle_x, top, length, thick, theme().bright);
+    image.pill(middle_x, bottom - thick, length, thick, theme().bright);
+    image.pill(left, middle_y, thick, length, theme().bright);
+    image.pill(right - thick, middle_y, thick, length, theme().bright);
+    if theme().corners > 0 {
+        let radius = length / 2;
+        return image.rounded(right - length, bottom - length, length, length, radius, theme().accent);
+    }
+    image.rect(right - length, bottom - thick, length, thick, theme().accent);
+    image.rect(right - thick, bottom - length, thick, length, theme().accent);
 }
 
 fn empty_grid(grid: &Grid) -> Image {
-    let mut image = Image::new(grid.width, grid.height, BLACK);
-    let cell = Image::new(TILE_WIDTH, TILE_HEIGHT, EMPTY);
+    let mut image = Image::new(grid.width, grid.height, theme().page);
+    let mut cell = Image::new(TILE_WIDTH, TILE_HEIGHT, theme().empty);
+    cell.round(theme().corners, theme().page);
     for column in 0..grid.columns {
         for row in 0..grid.rows {
             let (x, y) = grid.position((column, row));
@@ -242,6 +248,7 @@ pub fn to_bytes(pixels: &[Pixel]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::graphics::{BLACK, WHITE};
     use std::{cell::RefCell, rc::Rc};
 
     /// A screen that only receives what the canvas says that changed.
