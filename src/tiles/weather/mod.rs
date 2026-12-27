@@ -93,7 +93,7 @@ impl Weather {
         let mut size = span.art(1);
         size.height = (span.height() - TEXT_AREA) / size.scale;
         let sky = sky::draw(kind, is_day, step, poked, size.width, size.height.max(SKY_HEIGHT));
-        tile.paste(&sky.upscale(size.scale), 0, 0);
+        tile.paste(&sky.enlarge(size.scale), 0, 0);
 
         let top = size.height * size.scale;
         let temperature = report.map_or("--°".to_string(), |report| format!("{}°", report.temperature));

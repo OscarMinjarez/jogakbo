@@ -1,5 +1,5 @@
-//! How everything looks: colors, letters, corners and the shape of the bars. The drawings are
-//! not part of it: they are always made of fat pixels.
+//! How everything looks: colors, letters, corners and whether the drawings are made of squares.
+//! Claude and the cat always are.
 //! A theme is a file, also those of the program (folder "themes"): that way, anyone can be copied.
 //!
 //! ```text

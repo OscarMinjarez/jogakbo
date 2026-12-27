@@ -1,7 +1,7 @@
 //! Only what is known and makes sense gets in; the rest is dropped.
 use super::base64;
 use crate::tiles::messages::find_app;
-use crate::tiles::music::{COVER_HEIGHT, COVER_WIDTH};
+use crate::tiles::music::{COVER_HEIGHT, COVER_WIDTH, PHOTO_HEIGHT, PHOTO_WIDTH};
 use serde_json::{json, Value};
 
 const MAX_PROGRAMS: usize = 32;
@@ -23,6 +23,11 @@ pub fn check(line: &[u8]) -> Option<(&'static str, Value)> {
     }
     if let Some(mic) = data.get("mic") {
         return Some((".mic", check_mic(mic)?));
+    }
+    if let Some(photo) = data.get("photo") {
+        let mut checked = check_image(photo, PHOTO_WIDTH, PHOTO_HEIGHT)?;
+        checked["id"] = photo["id"].as_u64()?.into();
+        return Some((".photo", checked));
     }
     Some((".music", check_music(&data)?))
 }
@@ -102,14 +107,22 @@ fn check_music(music: &Value) -> Option<Value> {
         "dur": seconds("dur")?,
     });
     if let Some(cover) = music.get("img").filter(|cover| !cover.is_null()) {
-        let (width, height) = (cover["w"].as_u64()? as usize, cover["h"].as_u64()? as usize);
-        let pixels = cover["px"].as_str()?;
-        let is_small = (1..=COVER_WIDTH).contains(&width) && (1..=COVER_HEIGHT).contains(&height);
-        if is_small && base64::decode(pixels)?.len() == width * height * 3 {
-            checked["img"] = json!({"w": width, "h": height, "px": pixels});
+        base64::decode(cover["px"].as_str()?)?;
+        if let Some(mut image) = check_image(cover, COVER_WIDTH, COVER_HEIGHT) {
+            image["photo"] = cover["photo"].as_u64().into();
+            checked["img"] = image;
         }
     }
     Some(checked)
+}
+
+/// Up to this size.
+fn check_image(image: &Value, max_width: usize, max_height: usize) -> Option<Value> {
+    let (width, height) = (image["w"].as_u64()? as usize, image["h"].as_u64()? as usize);
+    let pixels = image["px"].as_str()?;
+    let is_small = (1..=max_width).contains(&width) && (1..=max_height).contains(&height);
+    let is_whole = is_small && base64::decode(pixels)?.len() == width * height * 3;
+    is_whole.then(|| json!({"w": width, "h": height, "px": pixels}))
 }
 
 #[cfg(test)]
@@ -145,6 +158,9 @@ mod tests {
         assert_eq!((name, &music["title"], &music["img"]["w"]), (".music", &json!("á"), &json!(1)));
         let wrong_size = br#"{"state":"playing","img":{"w":2,"h":1,"px":"AAEC"}}"#;
         assert!(check(wrong_size).unwrap().1.get("img").is_none());
+        let photo = check(br#"{"photo":{"id":7,"w":1,"h":1,"px":"AAEC","x":1}}"#).unwrap();
+        assert_eq!(photo, (".photo", json!({"id": 7, "w": 1, "h": 1, "px": "AAEC"})));
+        assert!(check(br#"{"photo":{"id":7,"w":999,"h":1,"px":"AAEC"}}"#).is_none());
     }
 
     #[test]

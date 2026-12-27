@@ -1,10 +1,10 @@
 //! What is playing: every player of the desktop says it through D-Bus (MPRIS), browsers included.
-use super::cover::Cover;
+use super::cover::{Cover, Images};
 use super::dbus::{Bus, Target};
 use super::feeder::Output;
 use serde_json::{json, Value};
 use std::io;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -78,6 +78,13 @@ pub fn work(output: Output) {
         *SHOWN.lock().unwrap() = track.as_ref().map(|track| track.player.clone());
         let image = cover.follow(track.as_ref().map_or("", |track| &track.art));
         if sent.is_old(track.as_ref(), &image) {
+            // only once for each song: it is much bigger
+            let is_new = image != sent.image;
+            if let Some(images) = image.as_ref().filter(|_| is_new) {
+                if !output.send(&images.photo) {
+                    return;
+                }
+            }
             if !output.send(&describe(track.as_ref(), &app, &image)) {
                 return;
             }
@@ -108,11 +115,11 @@ pub fn ask(action: &'static str) {
 struct Sent {
     at: Option<Instant>,
     track: Option<Track>,
-    image: Option<Value>,
+    image: Option<Arc<Images>>,
 }
 
 impl Sent {
-    fn is_old(&self, track: Option<&Track>, image: &Option<Value>) -> bool {
+    fn is_old(&self, track: Option<&Track>, image: &Option<Arc<Images>>) -> bool {
         let Some(elapsed) = self.at.map(|at| at.elapsed()) else { return true };
         elapsed >= REPEAT || self.image != *image || has_changed(self.track.as_ref(), track, elapsed)
     }
@@ -185,7 +192,7 @@ fn known_app(player: &str) -> Option<&'static str> {
     BROWSERS.iter().any(|browser| name.starts_with(browser)).then_some("Browser")
 }
 
-fn describe(track: Option<&Track>, app: &str, image: &Option<Value>) -> Value {
+fn describe(track: Option<&Track>, app: &str, image: &Option<Arc<Images>>) -> Value {
     let Some(track) = track else { return json!({"state": "none"}) };
     json!({
         "state": if track.playing { "playing" } else { "paused" },
@@ -194,7 +201,7 @@ fn describe(track: Option<&Track>, app: &str, image: &Option<Value>) -> Value {
         "artist": track.artist,
         "pos": track.position,
         "dur": track.duration,
-        "img": image,
+        "img": image.as_ref().map(|images| &images.cover),
     })
 }
 

@@ -154,7 +154,7 @@ los cuadros que no caben se ocultan, y vuelven cuando hay sitio.
 
 Pulsa `t`, o elige **Tamaño y tema** en un lugar vacío. Hay seis: Pixeles (el de siempre), Suave, Claro, Nord, Dulce y
 Ámbar. **Tema nuevo** empieza como copia del actual, y muestra cómo se ve mientras cambias sus colores,
-esquinas, letra (cualquier `.ttf` u `.otf`) y estilo, que es la forma de letras y barras.
+esquinas, letra (cualquier `.ttf` u `.otf`) y estilo: suave o de pixeles.
 
 Cada uno es un archivo de la carpeta `themes`, junto a `jogakbo.conf`. Lo que falta sale de lo demás:
 
@@ -170,8 +170,8 @@ accent = #e0a458
 ```
 
 Los otros colores son `empty`, `ground`, `border`, `gray`, `bright`, `green`, `yellow` y `red`. Si editas el archivo, el dock
-cambia al momento. Los dibujos siempre son de pixeles, y Claude, el gato,
-el clima y las portadas se ven igual en todos.
+cambia al momento. El reproductor, el clima, los mensajes y el
+micrófono también cambian; Claude y el gato siempre son de pixeles, y tus imágenes se quedan como son.
 
 ### Tus propios cuadros
 

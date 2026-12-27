@@ -17,6 +17,10 @@ const COVER_SCALE: usize = 6;
 /// Size of the cover sent by the PC, in fat pixels: what a tile of 2x2 needs.
 pub const COVER_WIDTH: usize = 58;
 pub const COVER_HEIGHT: usize = 63;
+/// The same cover for the smooth themes, if the PC sends it: half of the real pixels of that tile.
+pub const PHOTO_WIDTH: usize = 174;
+pub const PHOTO_HEIGHT: usize = 189;
+const PHOTO_SCALE: usize = 2;
 /// The usual size of this tile.
 pub const SPAN: Span = Span::new(2, 2);
 /// Height of the title, the artist and the progress, below the bars.
@@ -39,6 +43,8 @@ pub struct Track {
     position: f64,
     pub duration: f64,
     cover: Option<Image>,
+    /// Which photo it has, if any.
+    photo_id: Option<u64>,
 }
 
 /// What only changes with the song or when pausing.
@@ -47,6 +53,8 @@ pub struct Artwork {
     /// Row of the background where the bars stand.
     pub bars_bottom: usize,
     pub background: Image,
+    /// The same in real pixels and without steps, for the smooth themes.
+    backdrop: Option<Image>,
     pub bar_color: Pixel,
     title: Image,
     artist: Image,
@@ -62,6 +70,9 @@ pub struct Music {
     /// When the data arrived.
     received: f64,
     track: Option<Track>,
+    /// The last photo that arrived, and which one it is.
+    photo: Option<(u64, Image)>,
+    photo_stamp: Option<SystemTime>,
     artwork: Option<Artwork>,
     song: Option<[String; 3]>,
     song_since: f64,
@@ -86,7 +97,8 @@ impl Track {
             artist: text("artist"),
             position: data["pos"].as_f64()?,
             duration: data["dur"].as_f64()?,
-            cover: read_cover(&data["img"]),
+            cover: read_image(&data["img"], COVER_WIDTH, COVER_HEIGHT),
+            photo_id: data["img"]["photo"].as_u64(),
         })
     }
 
@@ -120,19 +132,15 @@ impl Track {
 }
 
 /// The PC sends blue, green and red of each pixel.
-fn read_cover(data: &Value) -> Option<Image> {
-    if data["w"] != COVER_WIDTH || data["h"] != COVER_HEIGHT {
+fn read_image(data: &Value, width: usize, height: usize) -> Option<Image> {
+    if data["w"] != width || data["h"] != height {
         return None;
     }
     let bytes = base64::decode(data["px"].as_str()?)?;
     let colors = bytes.as_chunks().0.iter();
     let pixels: Vec<Pixel> =
         colors.map(|&[blue, green, red]| Pixel::from_le_bytes([blue, green, red, 255])).collect();
-    (pixels.len() == COVER_WIDTH * COVER_HEIGHT).then_some(Image {
-        width: COVER_WIDTH,
-        height: COVER_HEIGHT,
-        pixels,
-    })
+    (pixels.len() == width * height).then_some(Image { width, height, pixels })
 }
 
 fn minutes(seconds: f64) -> String {
@@ -148,6 +156,8 @@ impl Music {
             stamp: None,
             received: 0.0,
             track: None,
+            photo: None,
+            photo_stamp: None,
             artwork: None,
             song: None,
             song_since: 0.0,
@@ -194,6 +204,22 @@ impl Music {
             self.artwork = None;
             self.track = load_json(&path).as_ref().and_then(Track::from_json);
         }
+        if theme().is_smooth {
+            self.load_photo(run);
+        }
+    }
+
+    /// Only the smooth themes need it.
+    fn load_photo(&mut self, run: &Path) {
+        let path = run.join(".photo");
+        let stamp = modified(&path);
+        if self.photo_stamp == stamp {
+            return;
+        }
+        self.photo_stamp = stamp;
+        self.artwork = None;
+        self.photo = load_json(&path)
+            .and_then(|data| Some((data["id"].as_u64()?, read_image(&data, PHOTO_WIDTH, PHOTO_HEIGHT)?)));
     }
 
     pub fn is_playing(&self) -> bool {
@@ -226,8 +252,16 @@ impl Music {
                 self.song = Some(song);
                 self.song_since = now;
             }
-            self.artwork =
-                Some(make_artwork(track, span, text_top, &self.small, &self.medium, self.song_since));
+            let photo = self.photo.as_ref().filter(|(id, _)| track.photo_id == Some(*id));
+            let photo = photo.map(|(_, image)| image);
+            self.artwork = Some(make_artwork(
+                (track, photo),
+                span,
+                text_top,
+                &self.small,
+                &self.medium,
+                self.song_since,
+            ));
         }
         self.track.as_ref().zip(self.artwork.as_ref())
     }
@@ -249,9 +283,16 @@ impl Music {
         // in a low tile, the buttons take the place of the bars, and there is no room for lyrics
         let lyrics = self.lyrics.lines().filter(|_| span.rows > 1);
         let bars_top = if lyrics.is_some() { lyrics::HEIGHT / COVER_SCALE } else { 0 };
-        let art =
-            if span.rows > 1 { &draw_bars(track, artwork, step, 1, bars_top) } else { &artwork.background };
-        tile.paste(&art.upscale(COVER_SCALE), 0, 0);
+        if let Some(backdrop) = &artwork.backdrop {
+            tile.paste(backdrop, 0, 0);
+            if span.rows > 1 {
+                draw_smooth_bars(&mut tile, track, artwork, step, bars_top);
+            }
+        } else if span.rows > 1 {
+            tile.paste(&draw_bars(track, artwork, step, 1, bars_top).upscale(COVER_SCALE), 0, 0);
+        } else {
+            tile.paste(&artwork.background.upscale(COVER_SCALE), 0, 0);
+        }
         if let Some(lines) = lyrics {
             lyrics::draw(&mut tile, lines, position, [&self.large, &self.medium, &self.small]);
         }
@@ -289,7 +330,7 @@ impl Music {
         for (x, y, width, height) in NOTE {
             art.rect(left + x, top + y, width, height, theme().border);
         }
-        tile.paste(&art.upscale(COVER_SCALE), 0, 0);
+        tile.paste(&art.enlarge(COVER_SCALE), 0, 0);
         let text_height = if span.rows == 1 { LINE_HEIGHT } else { TEXT_HEIGHT };
         let text = self.small.centered(tr("No music"), tile.width, text_height, GRAY, theme().empty);
         tile.paste(&text, 0, tile.height - text_height);
@@ -315,6 +356,20 @@ pub fn draw_bars(track: &Track, artwork: &Artwork, step: i32, column: usize, top
         image.rect(x as i32, y, 2 * column as i32, height, artwork.bar_color);
     }
     image
+}
+
+/// The same in real pixels: round, thinner and in the middle.
+fn draw_smooth_bars(tile: &mut Image, track: &Track, artwork: &Artwork, step: i32, top: usize) {
+    const WIDTH: usize = 8;
+    let step_width = 3 * COVER_SCALE;
+    let count = (tile.width - 2 * MARGIN + step_width - WIDTH) / step_width;
+    let left = (tile.width - count * step_width + step_width - WIDTH) / 2;
+    let bottom = artwork.bars_bottom * COVER_SCALE;
+    for (bar, (_, height)) in bars(track, artwork, step, 1, top).take(count).enumerate() {
+        let height = (height * COVER_SCALE).max(WIDTH);
+        let (x, y) = (left + bar * step_width, bottom - height);
+        tile.pill(x as i32, y as i32, WIDTH as i32, height as i32, artwork.bar_color);
+    }
 }
 
 /// Where each bar starts and its height, in fat pixels. It is two columns wide.
@@ -368,7 +423,7 @@ fn scrolled(text: &Image, width: usize, elapsed: f64) -> Image {
 }
 
 fn make_artwork(
-    track: &Track,
+    (track, photo): (&Track, Option<&Image>),
     span: Span,
     text_top: usize,
     small: &Font,
@@ -381,7 +436,16 @@ fn make_artwork(
         Some(cover) => fill(cover, width, height),
         None => Image::new(width, height, theme().background),
     };
-    dim_cover(&mut background, bars_bottom, track.playing);
+    dim_cover(&mut background, bars_bottom, track.playing, 1);
+    let backdrop = theme().is_smooth.then(|| match photo {
+        Some(photo) => {
+            let scale = COVER_SCALE / PHOTO_SCALE;
+            let mut photo = fill(photo, width * scale, height * scale);
+            dim_cover(&mut photo, bars_bottom, track.playing, scale);
+            photo.enlarge_photo(PHOTO_SCALE)
+        }
+        None => background.enlarge_photo(COVER_SCALE),
+    });
     let mut title = medium.clean(&track.title);
     if title.is_empty() {
         title.push('?');
@@ -390,6 +454,7 @@ fn make_artwork(
         span,
         bars_bottom,
         background,
+        backdrop,
         bar_color: track.cover.as_ref().map_or(theme().accent, vivid_color),
         title: medium.line(&title, TITLE_HEIGHT, WHITE, CLEAR),
         artist: small.line(&small.clean(&track.artist), LINE_HEIGHT, TEXT, CLEAR),
@@ -435,11 +500,12 @@ fn vivid_color(cover: &Image) -> Pixel {
 }
 
 /// Darkens the cover a bit, more towards the bottom so that the text is readable.
-fn dim_cover(cover: &mut Image, bars_bottom: usize, playing: bool) {
+/// scale: how many of its pixels are in a fat one.
+fn dim_cover(cover: &mut Image, bars_bottom: usize, playing: bool, scale: usize) {
     let (width, bright) = (cover.width, bars_bottom - 8);
     for (i, pixel) in cover.pixels.iter_mut().enumerate() {
         let y = i / width;
-        let depth = (y + 1).saturating_sub(bright) as f64;
+        let depth = ((y + 1) as f64 / scale as f64 - bright as f64).max(0.0);
         let light = (0.75 - depth * 0.06).max(0.22);
         let light = light * if playing { 1.0 } else { 0.45 };
         let [blue, green, red, _] = pixel.to_le_bytes().map(|value| (value as f64 * light) as u8);

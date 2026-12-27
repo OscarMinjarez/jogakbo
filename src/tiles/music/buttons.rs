@@ -1,6 +1,6 @@
 //! Previous, play or pause, and next.
 use super::MARGIN;
-use crate::graphics::{Image, Pixel, Span, ART_SCALE, BLACK, BORDER, CLEAR, WHITE};
+use crate::graphics::{theme, Image, Pixel, Span, ART_SCALE, BLACK, BORDER, CLEAR, WHITE};
 
 /// What each one asks for, from left to right.
 pub const ACTIONS: [&str; 3] = ["previous", "play", "next"];
@@ -62,8 +62,28 @@ pub fn draw(tile: &mut Image, top: usize, is_playing: bool, color: Pixel, presse
             _ => (BORDER, WHITE),
         };
         tile.pill(x as i32, top as i32, width as i32, HEIGHT as i32, background);
+        if theme().is_smooth {
+            let middle = (x + width / 2, top + HEIGHT / 2);
+            draw_smooth_icon(tile, i, is_playing, (middle.0 as i32, middle.1 as i32), ink);
+            continue;
+        }
         let icon = draw_icon(icon, ink);
         tile.paste(&icon, x + (width - icon.width) / 2, top + (HEIGHT - icon.height) / 2);
+    }
+}
+
+fn draw_smooth_icon(tile: &mut Image, button: usize, is_playing: bool, (x, y): (i32, i32), ink: Pixel) {
+    if button != PLAY {
+        let is_left = button < PLAY;
+        for left in [-10, 0] {
+            tile.triangle(x + left - i32::from(!is_left), y - 8, (11, 16), is_left, ink);
+        }
+        tile.pill(if is_left { x - 13 } else { x + 10 }, y - 8, 3, 16, ink);
+    } else if is_playing {
+        tile.pill(x - 9, y - 10, 6, 20, ink);
+        tile.pill(x + 3, y - 10, 6, 20, ink);
+    } else {
+        tile.triangle(x - 7, y - 11, (19, 22), false, ink);
     }
 }
 

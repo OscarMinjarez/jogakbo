@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 const RETRY: Duration = Duration::from_secs(15);
 const CHECK: Duration = Duration::from_secs(5);
-const KINDS: [&str; 5] = ["weather", "pc", "messages", "volumes", "mic"];
+const KINDS: [&str; 6] = ["photo", "weather", "pc", "messages", "volumes", "mic"];
 const SSH_OPTIONS: [&str; 9] = [
     "-T",
     "-o",

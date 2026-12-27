@@ -85,7 +85,7 @@ impl Mic {
         };
         let mut tile = new_tile(span);
         let scale = ICON_SCALE * span.columns.min(span.rows);
-        let icon = draw_icon(state, color, step).upscale(scale);
+        let icon = draw_icon(state, color, step).enlarge(scale);
         let (x, y) = ((tile.width - icon.width) / 2, (span.footer_top().saturating_sub(icon.height)) / 2);
         tile.paste(&icon, x, y);
         draw_footer(

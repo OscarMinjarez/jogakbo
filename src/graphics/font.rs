@@ -117,7 +117,7 @@ pub fn big(text: &str, width: usize, height: usize, color: Pixel) -> Image {
     });
     let largest = sizes.into_iter().max_by_key(|(_, letter, scale)| letter * scale);
     match largest {
-        Some((font, letter, scale)) if scale > 0 => font.line(text, letter, color, CLEAR).upscale(scale),
+        Some((font, letter, scale)) if scale > 0 => font.line(text, letter, color, CLEAR).enlarge(scale),
         _ => small.line(&small.cut(text, width), small.pixel.height, color, CLEAR),
     }
 }

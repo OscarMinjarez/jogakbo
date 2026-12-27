@@ -154,7 +154,7 @@ that do not fit are hidden, and they come back when there is room.
 
 Press `t`, or choose **Size and theme** in an empty place. There are six: Pixels (the usual one), Smooth, Light, Nord,
 Candy and Amber. **New theme** starts as a copy of the current one, and shows how it looks while you change
-its colors, corners, letters (any `.ttf` or `.otf`) and style, which is the shape of letters and bars.
+its colors, corners, letters (any `.ttf` or `.otf`) and style: smooth or made of pixels.
 
 Each one is a file in the folder `themes`, next to `jogakbo.conf`. What is missing comes from the rest:
 
@@ -170,8 +170,8 @@ accent = #e0a458
 ```
 
 The other colors are `empty`, `ground`, `border`, `gray`, `bright`, `green`, `yellow` and `red`. If you edit the file, the dock
-changes at once. The drawings are always made of pixels, and Claude,
-the cat, the weather and the covers look the same in all of them.
+changes at once. The player, the weather, the messages and the
+microphone also change; Claude and the cat are always made of pixels, and your images stay as they are.
 
 ### Your own tiles
 

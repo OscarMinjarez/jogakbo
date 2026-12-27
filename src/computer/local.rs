@@ -25,7 +25,7 @@ const LEAST_SCALE: usize = 4;
 /// What the terminal may need above the image.
 const SPARE_ROWS: usize = 5;
 const STEP_SECONDS: f64 = 0.17;
-const DATA_FILES: [&str; 5] = [".music", ".weather", ".messages", ".pc", ".volumes"];
+const DATA_FILES: [&str; 6] = [".music", ".photo", ".weather", ".messages", ".pc", ".volumes"];
 
 /// Draws the dock in memory, as big as the terminal allows.
 pub struct Local {

@@ -88,11 +88,14 @@ impl Images {
         let new = match (icon, sheet) {
             (Some(icon), _) => {
                 let space = (width.saturating_sub(2 * ICON_MARGIN), height.saturating_sub(2 * ICON_MARGIN));
-                vec![place(&icons::draw(icon, color)?, space, (width, height))]
+                vec![place(&icons::draw(icon, color)?, space, (width, height), Image::enlarge)]
             }
             (_, Some(sheet)) => {
                 let pieces = split(&sheet, frames);
-                pieces.iter().map(|frame| place(frame, (width, height), (width, height))).collect()
+                pieces
+                    .iter()
+                    .map(|frame| place(frame, (width, height), (width, height), Image::upscale))
+                    .collect()
             }
             _ => return None,
         };
@@ -166,10 +169,16 @@ fn split(sheet: &Image, frames: Option<Frames>) -> Vec<Image> {
 }
 
 /// As big as it fits in the space. Small drawings grow a whole number of times, to stay sharp.
-fn place(image: &Image, space: (usize, usize), (width, height): (usize, usize)) -> Image {
+/// The icons follow the theme, but what the person drew is not touched: grow says how.
+fn place(
+    image: &Image,
+    space: (usize, usize),
+    (width, height): (usize, usize),
+    grow: fn(&Image, usize) -> Image,
+) -> Image {
     let whole = (space.0 / image.width).min(space.1 / image.height);
     let scaled = if whole >= 2 {
-        image.upscale(whole)
+        grow(image, whole)
     } else {
         let scaler = Scaler::new((image.width, image.height), (space.0.max(1), space.1.max(1)));
         let mut scaled = Image::new(scaler.to.0, scaler.to.1, CLEAR);

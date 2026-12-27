@@ -1,15 +1,17 @@
 //! The cover of what is playing, reduced to the size of its tile.
 use crate::receive::base64;
-use crate::tiles::music::{COVER_HEIGHT, COVER_WIDTH};
+use crate::tiles::music::{COVER_HEIGHT, COVER_WIDTH, PHOTO_HEIGHT, PHOTO_WIDTH};
 use crate::update::download;
 use serde_json::{json, Value};
 use std::ffi::OsString;
 use std::fs::File;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{Cursor, Read};
 use std::ops::Range;
 use std::os::unix::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
+use std::sync::Arc;
 use std::thread;
 use zune_core::colorspace::ColorSpace;
 use zune_core::options::DecoderOptions;
@@ -19,17 +21,30 @@ use zune_jpeg::JpegDecoder;
 const MAX_BYTES: u64 = 20 << 20;
 const MAX_SIDE: usize = 4096;
 
+/// In both sizes. The first one says which photo is its own.
+#[derive(Debug)]
+pub struct Images {
+    pub cover: Value,
+    pub photo: Value,
+}
+
+impl PartialEq for Images {
+    fn eq(&self, other: &Images) -> bool {
+        self.cover == other.cover
+    }
+}
+
 /// It is prepared in another thread, because it may have to be downloaded.
 #[derive(Default)]
 pub struct Cover {
     address: String,
-    image: Option<Value>,
-    search: Option<Receiver<Option<Value>>>,
+    images: Option<Arc<Images>>,
+    search: Option<Receiver<Option<Images>>>,
 }
 
 impl Cover {
     /// The one of this address, or None while it is not ready.
-    pub fn follow(&mut self, address: &str) -> Option<Value> {
+    pub fn follow(&mut self, address: &str) -> Option<Arc<Images>> {
         if self.address != address {
             *self = Cover { address: address.into(), ..Cover::default() };
             if !address.is_empty() {
@@ -40,11 +55,11 @@ impl Cover {
             }
         }
         match self.search.as_ref().map(Receiver::try_recv) {
-            Some(Ok(image)) => (self.image, self.search) = (image, None),
+            Some(Ok(images)) => (self.images, self.search) = (images.map(Arc::new), None),
             Some(Err(TryRecvError::Disconnected)) => self.search = None,
             _ => {}
         }
-        self.image.clone()
+        self.images.clone()
     }
 }
 
@@ -141,27 +156,37 @@ fn decode_jpeg(bytes: &[u8]) -> Option<Picture> {
     Some(Picture { width, height, channels: decoder.output_colorspace()?.num_components(), bytes })
 }
 
-/// Cut on both sides so that it is not deformed. Blue, green and red of each pixel.
-fn reduce(bytes: &[u8]) -> Option<Value> {
+fn reduce(bytes: &[u8]) -> Option<Images> {
     let picture = Picture::decode(bytes)?;
+    let mut hasher = DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    let id = hasher.finish();
+    let mut cover = resize(&picture, COVER_WIDTH, COVER_HEIGHT);
+    cover["photo"] = id.into();
+    let mut photo = resize(&picture, PHOTO_WIDTH, PHOTO_HEIGHT);
+    photo["id"] = id.into();
+    Some(Images { cover, photo: json!({ "photo": photo }) })
+}
+
+/// Cut on both sides so that it is not deformed. Blue, green and red of each pixel.
+fn resize(picture: &Picture, new_width: usize, new_height: usize) -> Value {
     let (width, height) = (picture.width as f64, picture.height as f64);
-    let scale = (width / COVER_WIDTH as f64).min(height / COVER_HEIGHT as f64);
+    let scale = (width / new_width as f64).min(height / new_height as f64);
     // the pixels of the picture that a pixel of the cover takes, at least one
     let range = |i: usize, new: usize, old: usize| {
         let start = (old as f64 - new as f64 * scale) / 2.0;
         let first = ((start + i as f64 * scale) as usize).min(old - 1);
         first..((start + (i + 1) as f64 * scale) as usize).clamp(first + 1, old)
     };
-    let mut colors = Vec::with_capacity(COVER_WIDTH * COVER_HEIGHT * 3);
-    for y in 0..COVER_HEIGHT {
-        for x in 0..COVER_WIDTH {
-            let (columns, rows) =
-                (range(x, COVER_WIDTH, picture.width), range(y, COVER_HEIGHT, picture.height));
+    let mut colors = Vec::with_capacity(new_width * new_height * 3);
+    for y in 0..new_height {
+        for x in 0..new_width {
+            let (columns, rows) = (range(x, new_width, picture.width), range(y, new_height, picture.height));
             let [red, green, blue] = picture.average(columns, rows);
             colors.extend([blue, green, red]);
         }
     }
-    Some(json!({"w": COVER_WIDTH, "h": COVER_HEIGHT, "px": base64::encode(&colors)}))
+    json!({"w": new_width, "h": new_height, "px": base64::encode(&colors)})
 }
 
 #[cfg(test)]
@@ -172,7 +197,11 @@ mod tests {
     #[test]
     fn a_cover_is_reduced() {
         let red = Image::new(300, 200, crate::graphics::rgb(0xff0000));
-        let cover = reduce(&red.png()).unwrap();
+        let images = reduce(&red.png()).unwrap();
+        let cover = &images.cover;
+        assert_eq!(cover["photo"], images.photo["photo"]["id"]);
+        // the whole line has to fit in what a device accepts
+        assert!(images.photo.to_string().len() < 150_000);
         let colors = base64::decode(cover["px"].as_str().unwrap()).unwrap();
         assert_eq!(colors.len(), COVER_WIDTH * COVER_HEIGHT * 3);
         assert!(colors.chunks(3).all(|color| color == [0, 0, 255]));
@@ -183,7 +212,7 @@ mod tests {
     fn only_the_middle_of_a_wide_image() {
         let mut picture = Image::new(400, 63, crate::graphics::rgb(0x0000ff));
         picture.rect(171, 0, 58, 63, crate::graphics::rgb(0x00ff00));
-        let colors = base64::decode(reduce(&picture.png()).unwrap()["px"].as_str().unwrap()).unwrap();
+        let colors = base64::decode(reduce(&picture.png()).unwrap().cover["px"].as_str().unwrap()).unwrap();
         assert!(colors.chunks(3).all(|color| color == [0, 255, 0]));
         assert!(reduce(&Image::new(1, 1, 0).png()).is_some());
     }
