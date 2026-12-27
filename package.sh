@@ -28,6 +28,7 @@ create_tar() {
   cp scripts/configure.sh scripts/install-local.sh "$folder/"
   cp LICENSE "$folder/"
   cp fonts/OFL.txt "$folder/FONTS-OFL.txt"
+  cp fonts/PHOSPHOR.txt "$folder/ICONS-MIT.txt"
   cp bin/jogakbo-aarch64 bin/jogakbo-armv7 bin/jogakbo-x86_64 "$folder/bin/"
   chmod 755 "$folder/bin/"* "$folder/"*.sh
   chmod 644 "$folder/"jogakbo.* "$folder/"*.txt "$folder/LICENSE"
@@ -40,6 +41,7 @@ create_deb() {
   documents=$root/usr/share/doc/jogakbo
   mkdir -p "$root/DEBIAN" "$documents"
   cp fonts/OFL.txt "$documents/FONTS-OFL.txt"
+  cp fonts/PHOSPHOR.txt "$documents/ICONS-MIT.txt"
   cp LICENSE "$documents/copyright"
   cat > "$root/DEBIAN/control" <<END
 Package: jogakbo

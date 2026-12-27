@@ -1,6 +1,7 @@
 //! Everything needed to draw: images, colors, letters and the grid of tiles.
 pub mod font;
 mod grid;
+mod icon;
 mod image;
 mod mode;
 mod palette;
@@ -12,6 +13,7 @@ pub mod theme;
 
 pub use font::Font;
 pub use grid::{Grid, MAX_COLUMNS, MAX_ROWS};
+pub use icon::icon;
 pub use image::Image;
 pub use mode::Mode;
 pub use palette::*;

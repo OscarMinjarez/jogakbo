@@ -4,7 +4,7 @@ mod apps;
 pub use apps::{App, APPS};
 
 use super::{draw_footer, load_json, modified, new_tile, seconds, LINE_HEIGHT};
-use crate::graphics::{font, theme, Font, Image, Span, CLEAR, FOOTER_HEIGHT, WHITE};
+use crate::graphics::{font, icon, theme, Font, Image, Span, CLEAR, FOOTER_HEIGHT, WHITE};
 use crate::lang::{fill, tr};
 use apps::ICON_SIZE;
 use serde_json::Value;
@@ -101,7 +101,7 @@ impl Messages {
         let jump = if is_new { [0, 6, 12, 6, 0, 0][step as usize % 6] } else { 0 };
         let scale = icon_scale(span);
         let (x, y) = icon_position(span, 26);
-        tile.paste(&message.app.icon().enlarge(scale), x, y - jump);
+        tile.paste(&message.app.icon(scale), x, y - jump);
         if message.count > 1 {
             self.draw_count(&mut tile, message.count, x + 68 * scale / ICON_SCALE, y - jump - 8);
         }
@@ -127,7 +127,7 @@ impl Messages {
     /// How many, on the corner of the icon.
     fn draw_count(&self, tile: &mut Image, count: u64, x: usize, y: usize) {
         let text = if count > 99 { "99+".to_string() } else { count.to_string() };
-        let text = self.font.line(&text, LINE_HEIGHT, WHITE, theme().red);
+        let text = self.font.line(&text, LINE_HEIGHT, WHITE, CLEAR);
         tile.pill(x as i32, y as i32, text.width as i32 + 12, LINE_HEIGHT as i32, theme().red);
         tile.paste(&text, x + 6, y);
     }
@@ -135,7 +135,12 @@ impl Messages {
     fn render_empty(&self, span: Span, text: &str) -> Image {
         let mut tile = new_tile(span);
         let (x, y) = icon_position(span, 40);
-        tile.paste(&envelope().enlarge(icon_scale(span)), x, y);
+        let scale = icon_scale(span);
+        // the smooth one has some space around
+        match icon("envelope", 20 * scale, theme().gray) {
+            Some(icon) => tile.paste(&icon, x - 2 * scale, y - 2 * scale),
+            None => tile.paste(&envelope().upscale(scale), x, y),
+        }
         draw_footer(&mut tile, &self.font, text, theme().gray);
         tile
     }

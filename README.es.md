@@ -332,4 +332,4 @@ Para publicar una versión, cámbiala en `Cargo.toml` y sube una etiqueta con el
 `v0.6.0`: GitHub la compila y a quien tenga una anterior le sale el aviso.
 
 Licencia: MIT. Letras: Terminus Font para el alfabeto latino, GNU Unifont para el coreano e Inter para los temas suaves, todas con licencia
-SIL Open Font License (`fonts/OFL.txt`). `fonts/hangul.py` genera la coreana.
+SIL Open Font License (`fonts/OFL.txt`). `fonts/hangul.py` genera la coreana. Iconos de los temas suaves: Phosphor Icons, MIT (`fonts/PHOSPHOR.txt`).

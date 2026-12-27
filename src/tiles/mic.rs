@@ -1,7 +1,7 @@
 //! The microphone of the PC: whether it is being used, how loud, and whether it is muted.
 //! It shows up when the PC sends it (computer/microphone.rs).
 use super::{draw_footer, load_json, modified, new_tile, seconds};
-use crate::graphics::{font, theme, Font, Image, Pixel, Span, CLEAR, WHITE};
+use crate::graphics::{font, icon, theme, Font, Image, Pixel, Span, CLEAR, WHITE};
 use crate::input::Command;
 use crate::lang::tr;
 use std::rc::Rc;
@@ -85,7 +85,8 @@ impl Mic {
         };
         let mut tile = new_tile(span);
         let scale = ICON_SCALE * span.columns.min(span.rows);
-        let icon = draw_icon(state, color, step).enlarge(scale);
+        let smooth = draw_smooth_icon(state, color, step, scale);
+        let icon = smooth.unwrap_or_else(|| draw_icon(state, color, step).upscale(scale));
         let (x, y) = ((tile.width - icon.width) / 2, (span.footer_top().saturating_sub(icon.height)) / 2);
         tile.paste(&icon, x, y);
         draw_footer(
@@ -117,29 +118,68 @@ fn draw_icon(state: State, color: Pixel, step: i32) -> Image {
     if !state.in_use {
         return icon;
     }
-    let waves = match state.level {
-        Some(level) => {
-            // it fills up from the bottom; its outline keeps the shape
-            let empty = CAPSULE_ROWS - (level.clamp(0, MAX_LEVEL) * CAPSULE_ROWS + MAX_LEVEL / 2) / MAX_LEVEL;
-            for y in 0..empty {
-                for x in 0..CAPSULE_WIDTH {
-                    let at = (y as usize) * icon.width + (SIDE + CAPSULE_X + x) as usize;
-                    if icon.pixels[at] != CLEAR {
-                        icon.pixels[at] = theme().gray;
-                    }
+    if let Some(level) = state.level {
+        // it fills up from the bottom; its outline keeps the shape
+        let empty = CAPSULE_ROWS - (level.clamp(0, MAX_LEVEL) * CAPSULE_ROWS + MAX_LEVEL / 2) / MAX_LEVEL;
+        for y in 0..empty {
+            for x in 0..CAPSULE_WIDTH {
+                let at = (y as usize) * icon.width + (SIDE + CAPSULE_X + x) as usize;
+                if icon.pixels[at] != CLEAR {
+                    icon.pixels[at] = theme().gray;
                 }
             }
-            (level + 2) / 4
         }
-        None => step / 2 % 3,
-    };
-    for wave in 0..waves {
+    }
+    for wave in 0..waves(state, step) {
         let (distance, length) = (wave * 2, 4 + wave * 2);
         let top = 4 - length / 2;
         icon.rect(SIDE + 1 - distance, top, 1, length, color);
         icon.rect(SIDE + ICON_WIDTH as i32 - 2 + distance, top, 1, length, color);
     }
     icon
+}
+
+fn waves(state: State, step: i32) -> i32 {
+    match state.level {
+        _ if state.muted || !state.in_use => 0,
+        Some(level) => (level + 2) / 4,
+        None => step / 2 % 3,
+    }
+}
+
+/// The same with the icon of the smooth themes, if this is one.
+fn draw_smooth_icon(state: State, color: Pixel, step: i32, scale: usize) -> Option<Image> {
+    // where its capsule is, in the units of the icon
+    const UNITS: usize = 256;
+    const CAPSULE: (std::ops::Range<usize>, std::ops::Range<usize>) = (80..176, 16..176);
+    let side = 18 * scale;
+    let name = if state.muted { "muted" } else { "mic" };
+    let mut microphone = icon(name, side, color)?;
+    if let Some(level) = state.level.filter(|_| state.in_use && !state.muted) {
+        // it fills up from the bottom
+        let empty = CAPSULE.1.len() * (MAX_LEVEL - level.clamp(0, MAX_LEVEL)) as usize / MAX_LEVEL as usize;
+        let gray = theme().gray & 0xff_ffff;
+        for y in CAPSULE.1.start * side / UNITS..(CAPSULE.1.start + empty) * side / UNITS {
+            for x in CAPSULE.0.start * side / UNITS..CAPSULE.0.end * side / UNITS {
+                let pixel = &mut microphone.pixels[y * side + x];
+                if *pixel != CLEAR {
+                    *pixel = *pixel & 0xff << 24 | gray;
+                }
+            }
+        }
+    }
+    let mut image = Image::new((ICON_WIDTH + 8) * scale, side, CLEAR);
+    image.paste(&microphone, (image.width - side) / 2, 0);
+    for wave in 0..waves(state, step) {
+        let unit = scale as i32;
+        let (distance, length) = ((wave * 9 + 2) * unit / 6, (4 + wave * 2) * unit);
+        let (x, y) =
+            (image.width as i32 / 2 - 8 * unit + unit / 2 - distance, side as i32 * 3 / 8 - length / 2);
+        for x in [x, image.width as i32 - x - unit * 2 / 3] {
+            image.pill(x, y, unit * 2 / 3, length, color);
+        }
+    }
+    Some(image)
 }
 
 #[test]

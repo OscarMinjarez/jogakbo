@@ -315,4 +315,4 @@ bash scripts/install.sh    # PC에서 tablet.txt의 기기에 root로 접속해 
 빌드하고, 이전 버전을 쓰는 사람에게 알림이 나타납니다.
 
 라이선스: MIT. 글꼴: 라틴 문자는 Terminus Font, 한글은 GNU Unifont, 부드러운 테마는 Inter이며 모두 SIL Open Font License입니다
-(`fonts/OFL.txt`). 한글 글꼴은 `fonts/hangul.py`로 만듭니다.
+(`fonts/OFL.txt`). 한글 글꼴은 `fonts/hangul.py`로 만듭니다. 부드러운 테마의 아이콘: Phosphor Icons, MIT(`fonts/PHOSPHOR.txt`).

@@ -332,4 +332,4 @@ To publish a version, change it in `Cargo.toml` and push a tag with the same num
 `v0.6.0`: GitHub builds it and everyone who has an older one gets the notice.
 
 License: MIT. Fonts: Terminus Font for Latin, GNU Unifont for Korean and Inter for the smooth themes, all under the SIL Open Font
-License (`fonts/OFL.txt`). `fonts/hangul.py` generates the Korean one.
+License (`fonts/OFL.txt`). `fonts/hangul.py` generates the Korean one. Icons of the smooth themes: Phosphor Icons, MIT (`fonts/PHOSPHOR.txt`).

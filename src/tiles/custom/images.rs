@@ -1,7 +1,7 @@
 //! The images of the tiles: PNG files of the person, which can have several frames, and icons.
 use super::definition::Frames;
 use super::icons;
-use crate::graphics::{blend, rgb, theme, Image, Pixel, Scaler, CLEAR};
+use crate::graphics::{blend, icon as smooth_icon, rgb, theme, Image, Pixel, Scaler, CLEAR};
 use crate::tiles::modified;
 use std::collections::HashMap;
 use std::io::{self, BufReader, ErrorKind};
@@ -88,14 +88,17 @@ impl Images {
         let new = match (icon, sheet) {
             (Some(icon), _) => {
                 let space = (width.saturating_sub(2 * ICON_MARGIN), height.saturating_sub(2 * ICON_MARGIN));
-                vec![place(&icons::draw(icon, color)?, space, (width, height), Image::enlarge)]
+                // the smooth ones already have some space around
+                let side = space.0.min(space.1) + ICON_MARGIN;
+                let drawn = icons::draw(icon, color)?;
+                match smooth_icon(icon, side, color) {
+                    Some(smooth) => vec![place(&smooth, (side, side), (width, height))],
+                    None => vec![place(&drawn, space, (width, height))],
+                }
             }
             (_, Some(sheet)) => {
                 let pieces = split(&sheet, frames);
-                pieces
-                    .iter()
-                    .map(|frame| place(frame, (width, height), (width, height), Image::upscale))
-                    .collect()
+                pieces.iter().map(|frame| place(frame, (width, height), (width, height))).collect()
             }
             _ => return None,
         };
@@ -169,16 +172,10 @@ fn split(sheet: &Image, frames: Option<Frames>) -> Vec<Image> {
 }
 
 /// As big as it fits in the space. Small drawings grow a whole number of times, to stay sharp.
-/// The icons follow the theme, but what the person drew is not touched: grow says how.
-fn place(
-    image: &Image,
-    space: (usize, usize),
-    (width, height): (usize, usize),
-    grow: fn(&Image, usize) -> Image,
-) -> Image {
+fn place(image: &Image, space: (usize, usize), (width, height): (usize, usize)) -> Image {
     let whole = (space.0 / image.width).min(space.1 / image.height);
     let scaled = if whole >= 2 {
-        grow(image, whole)
+        image.upscale(whole)
     } else {
         let scaler = Scaler::new((image.width, image.height), (space.0.max(1), space.1.max(1)));
         let mut scaled = Image::new(scaler.to.0, scaler.to.1, CLEAR);

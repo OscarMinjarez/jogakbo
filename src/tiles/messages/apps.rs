@@ -1,5 +1,5 @@
 //! The messaging apps that are known.
-use crate::graphics::{rgb, Image, Pixel, CLEAR, WHITE};
+use crate::graphics::{blend, icon, rgb, Image, Pixel, CLEAR, WHITE};
 
 pub const ICON_SIZE: usize = 16;
 
@@ -15,7 +15,37 @@ pub struct App {
 }
 
 impl App {
-    pub fn icon(&self) -> Image {
+    /// As big as the drawing at this scale.
+    pub fn icon(&self, scale: usize) -> Image {
+        self.smooth_icon(ICON_SIZE * scale).unwrap_or_else(|| self.drawing().upscale(scale))
+    }
+
+    fn smooth_icon(&self, side: usize) -> Option<Image> {
+        let mut image = Image::new(side, side, CLEAR);
+        let (whole, inside) = (side as i32, side * 3 / 4);
+        let place = (side - inside) / 2;
+        if self.key == "discord" {
+            image.rounded(0, 0, whole, whole, whole / 4, self.color);
+            image.paste(&icon(self.key, inside, WHITE)?, place, place);
+        } else {
+            // the phone is a hole
+            let (left, size) = (whole / 8, whole * 3 / 4);
+            image.rounded(left, left, size, size, size / 2, WHITE);
+            let margin = side / 11;
+            let logo = icon(self.key, side + 2 * margin, self.color)?;
+            for y in 0..side {
+                for x in 0..side {
+                    let pixel = logo.row(y + margin)[x + margin];
+                    let below = &mut image.pixels[y * side + x];
+                    *below =
+                        if *below == CLEAR { pixel } else { blend(*below, pixel | 0xff << 24, pixel >> 24) };
+                }
+            }
+        }
+        Some(image)
+    }
+
+    fn drawing(&self) -> Image {
         let mut image = Image::new(ICON_SIZE, ICON_SIZE, CLEAR);
         image.letters(0, 0, self.icon, |letter| match letter {
             b'C' => Some(self.color),
