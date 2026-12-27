@@ -2,6 +2,8 @@
 
 [English](README.md) · [Español](README.es.md) · [한국어](README.ko.md)
 
+![도크: 타일을 옮기고 테마를 바꾸는 모습(데이터는 지어낸 것)](docs/demo.gif)
+
 PC에서 일어나는 일을 한눈에 보여 줍니다. 이름은 조각보에서 따왔습니다.
 Rust로 만든 약 3MB짜리 프로그램 하나이며, 두 가지 방법으로 쓸 수 있습니다.
 
@@ -299,6 +301,8 @@ sixel을 지원하는 터미널(Windows Terminal 1.22 이상)에서는 창이 �
 보내지 않습니다.
 
 ## 빌드
+
+도움을 주고 싶다면 [`CONTRIBUTING.md`](CONTRIBUTING.md)(영어)를 보세요. 테마나 플러그인은 Rust를 몰라도 만들 수 있습니다.
 
 ```
 sh build.sh             # 프로세서별 실행 파일, bin/

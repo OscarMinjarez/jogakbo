@@ -2,6 +2,8 @@
 
 [English](README.md) · [Español](README.es.md) · [한국어](README.ko.md)
 
+![The dock: a tile is moved and the theme changes. The data is made up](docs/demo.gif)
+
 Shows at a glance what is happening on your PC. The name comes from the
 [jogakbo](https://en.wikipedia.org/wiki/Jogakbo) (조각보), the Korean patchwork cloth. It is a
 single program of about 3 MB, written in Rust, and it can be used in two ways:
@@ -316,6 +318,8 @@ sent: never messages, commands or files. From music, the title, artist, progress
 there are, and the name and time of the last one: never the text.
 
 ## Build
+
+Do you want to help? [`CONTRIBUTING.md`](CONTRIBUTING.md) says how; for a theme or a plugin you do not need Rust.
 
 ```
 sh build.sh             # one executable per processor, in bin/

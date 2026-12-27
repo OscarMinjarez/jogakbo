@@ -2,6 +2,8 @@
 
 [English](README.md) · [Español](README.es.md) · [한국어](README.ko.md)
 
+![El dock: se mueve un cuadro y cambia el tema. Los datos son inventados](docs/demo.gif)
+
 Muestra de un vistazo lo que pasa en tu PC. El nombre viene del
 [jogakbo](https://en.wikipedia.org/wiki/Jogakbo) (조각보), la tela coreana hecha de retazos. Es un
 solo programa de alrededor de 3 MB, escrito en Rust, y se puede usar de dos maneras:
@@ -316,6 +318,8 @@ portada de **cualquier** audio del navegador, no solo de YouTube. De los mensaje
 cuántos hay, y el nombre y la hora del último: nunca el texto.
 
 ## Compilar
+
+¿Quieres ayudar? [`CONTRIBUTING.md`](CONTRIBUTING.md) (en inglés) dice cómo; para un tema o un plugin no hace falta saber Rust. Puedes escribir en español.
 
 ```
 sh build.sh             # un ejecutable por procesador, en bin/
