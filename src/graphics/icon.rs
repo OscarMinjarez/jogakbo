@@ -4,7 +4,7 @@ use ab_glyph::{point, Font, FontRef, PxScale};
 
 const FILE: &[u8] = include_bytes!("../../fonts/icons.ttf");
 
-const ICONS: [(&str, char); 25] = [
+const ICONS: [(&str, char); 28] = [
     ("rocket", '\u{e3fe}'),
     ("star", '\u{e46a}'),
     ("heart", '\u{e2a8}'),
@@ -30,6 +30,9 @@ const ICONS: [(&str, char); 25] = [
     ("envelope", '\u{e218}'),
     ("whatsapp", '\u{e5d0}'),
     ("discord", '\u{e61a}'),
+    ("sun", '\u{e472}'),
+    ("moon", '\u{e330}'),
+    ("lightning", '\u{e2de}'),
 ];
 
 /// A square with one of them. None if the theme is made of pixels: then each one draws its own.

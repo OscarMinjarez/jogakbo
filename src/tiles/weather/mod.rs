@@ -1,5 +1,6 @@
 //! The weather: the one shown by the Windows taskbar or, on Linux, that of the chosen city.
 pub mod sky;
+mod smooth;
 mod words;
 
 use super::{draw_footer, load_json, modified, new_tile, seconds, LINE_HEIGHT};
@@ -92,10 +93,14 @@ impl Weather {
 
         let mut size = span.art(1);
         size.height = (span.height() - TEXT_AREA) / size.scale;
-        let sky = sky::draw(kind, is_day, step, poked, size.width, size.height.max(SKY_HEIGHT));
-        tile.paste(&sky.enlarge(size.scale), 0, 0);
-
         let top = size.height * size.scale;
+        let sky = if theme().is_smooth {
+            smooth::draw(kind, is_day, step, poked, (tile.width, top), size.scale)
+        } else {
+            sky::draw(kind, is_day, step, poked, size.width, size.height.max(SKY_HEIGHT)).upscale(size.scale)
+        };
+        tile.paste(&sky, 0, 0);
+
         let temperature = report.map_or("--°".to_string(), |report| format!("{}°", report.temperature));
         tile.paste(
             &self.large.centered(&temperature, tile.width, 34, theme().bright, theme().background),

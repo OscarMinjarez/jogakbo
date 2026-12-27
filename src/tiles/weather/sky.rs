@@ -9,9 +9,9 @@ pub const SKY_HEIGHT: usize = 33;
 pub const CLOUD: Pixel = rgb(0xdfe6ec);
 pub const DARK_CLOUD: Pixel = rgb(0x9aa7b4);
 pub const DROP: Pixel = rgb(0x6db3f2);
-const SUN: Pixel = rgb(0xf7c948);
-const MOON: Pixel = rgb(0xe8e4d0);
-const SMILE: Pixel = rgb(0x9a6a10);
+pub const SUN: Pixel = rgb(0xf7c948);
+pub const MOON: Pixel = rgb(0xe8e4d0);
+pub const SMILE: Pixel = rgb(0x9a6a10);
 
 /// poked: steps since it was touched. Everything moves faster and jumps.
 pub fn draw(kind: Kind, is_day: bool, step: i32, poked: Option<i32>, width: usize, height: usize) -> Image {
