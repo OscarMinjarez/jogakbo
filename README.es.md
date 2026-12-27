@@ -137,7 +137,7 @@ Con el dedo en una pantalla táctil, o con el mouse en una terminal que muestre 
 | Dejarlo presionado medio segundo sin mover | Sale un borde: arrastra un lado o una esquina para cambiar su tamaño, o toca la X para quitarlo. Toca fuera para terminar |
 | Tocar un lugar vacío | Eliges qué va ahí: un cuadro que quitaste o [uno tuyo](#tus-propios-cuadros) |
 
-Teclas en la terminal: `a` agrega un cuadro, `g` elige cuántos hay, flechas o `+` y `-` para el volumen, `m` silencia, espacio pausa, `n` y `b`
+Teclas en la terminal: `a` agrega un cuadro, `g` elige cuántos hay, `t` cambia el tema, flechas o `+` y `-` para el volumen, `m` silencia, espacio pausa, `n` y `b`
 cambian de canción. Los lugares y tamaños se guardan en `jogakbo.conf`. La música, el volumen
 y abrir programas necesitan una PC con Windows o Linux.
 
@@ -147,6 +147,30 @@ Normalmente salen los que quepan. Para tener siempre los mismos, pulsa `g`, o de
 toca la cuadrícula de su esquina, y elige las columnas y filas: el dock crece o se encoge para llenar la
 ventana o la pantalla. Se guarda como `grid = 7x4` (columnas x filas) en `jogakbo.conf`. Con menos lugares,
 los cuadros que no caben se ocultan, y vuelven cuando hay sitio.
+
+### Temas
+
+![Cuatro temas](docs/themes.png)
+
+Pulsa `t`, o elige **Tamaño y tema** en un lugar vacío. Hay seis: Pixeles (el de siempre), Suave, Claro, Nord, Dulce y
+Ámbar. **Tema nuevo** empieza como copia del actual, y muestra cómo se ve mientras cambias sus colores,
+esquinas, letra (cualquier `.ttf` u `.otf`) y si los dibujos son de pixeles o suaves.
+
+Cada uno es un archivo de la carpeta `themes`, junto a `jogakbo.conf`. Lo que falta sale de lo demás:
+
+```
+title = Bosque
+style = smooth
+corners = 20
+font = /usr/share/fonts/MiLetra.ttf
+page = #0b120d
+background = #16211a
+text = #c5d1c4
+accent = #e0a458
+```
+
+Los otros colores son `empty`, `ground`, `border`, `gray`, `bright`, `green`, `yellow` y `red`. Si editas el archivo, el dock
+cambia al momento. El gato, el clima y Claude conservan sus colores.
 
 ### Tus propios cuadros
 
@@ -163,8 +187,8 @@ color = green
 every = 60
 ```
 
-`source` es `clock` (reloj), `timer MINUTOS`, `disk CARPETA` o `script COMANDO`; `show` es `number` o `bar`; los
-colores son `white`, `green`, `yellow`, `orange` y `red`; `every` va en segundos y solo es para scripts.
+`source` es `clock` (reloj), `timer MINUTOS`, `disk CARPETA`, `button`, `script COMANDO` o uno de tus [plugins](#plugins); `show` es `number` o `bar`; los
+colores son `white`, `accent`, `green`, `yellow`, `orange`, `red`, `pink` y `blue`, o cualquier otro como `#rrggbb`; `every` va en segundos y solo es para scripts y plugins.
 
 Un **script** es cualquier comando: lo que escribe es lo que muestra el cuadro. Basta una línea de texto
 (`echo 42`), y una segunda va abajo. Con JSON puede decir más, y todo es opcional:
@@ -186,7 +210,7 @@ Elige **Botón** en un lugar vacío: una imagen, y lo que pasa al tocarla.
 - **Imagen**: uno de los iconos, o un PNG tuyo. Suelta el archivo sobre la terminal mientras eliges, o cópialo en
   `tiles/images`. Una tira de cuadrados se toma como animación, que se mueve siempre o solo al tocarla.
 - **Imagen presionada**: otra mientras lo tocas y hasta que termina lo que hace. Sin ella, el botón se hunde.
-- **Al tocarlo**: abre una página, un archivo o un programa, ejecuta un comando, o controla la música. El borde se
+- **Al tocarlo**: elige una o varias acciones, una tras otra: cada una empieza cuando la anterior terminó bien. El borde se
   pone verde si salió bien y rojo si falló. **Confirmar** pide tocarlo otra vez, para cosas como apagar la PC.
 
 ```
@@ -198,11 +222,47 @@ tap = run ~/bin/lampara.sh
 ```
 
 `image` es un archivo o `icon NOMBRE`; `frames`, cuántos fotogramas hay (`8`, o `4x2` en columnas y filas); `speed`, de 1 a
-5 por segundo; `play` es `always` o `touch`; `tap` es `open DIRECCIÓN`, `run COMANDO` o `music play`, `next` o
-`previous`; y `confirm = yes`. Sin título, la imagen llena el cuadro.
+5 por segundo; `play` es `always` o `touch`; y `confirm = yes`.
+Sin título, la imagen llena el cuadro. `tap` es una de estas, y de `tap2` a `tap5` va lo que sigue:
+
+| | |
+|---|---|
+| `open DIRECCIÓN` | una página, un archivo o un programa |
+| `run COMANDO` | cualquier comando |
+| `music play`, `next` o `previous` | la música |
+| `volume up`, `down` o `mute` | el volumen de la PC |
+| `mic` | silencia el micrófono, o lo abre |
+| `theme NOMBRE` | otro tema; sin nombre, el siguiente |
+| el nombre de un plugin | lo que haga |
 
 Otros cuadros también pueden tener `tap`, menos los temporizadores. Un script puede además elegir su imagen, por ejemplo para mostrar si una lámpara
 está encendida: `{"value": "Encendida", "image": "lampara.png", "frame": 1}`. Se ejecuta de nuevo cuando termina el `tap`.
+
+### Plugins
+
+Un plugin es un nuevo tipo de cuadro, una nueva acción, o las dos cosas, con sus propias opciones en los menús. Es un
+archivo de la carpeta `plugins`, junto a `jogakbo.conf`, y no hay nada que compilar. Por ejemplo, `plugins/lampara.conf`:
+
+```
+title = Lámpara
+icon = drop
+show = ./lampara.sh estado "$cuarto"
+run = ./lampara.sh cambiar "$cuarto"
+every = 30
+ask = cuarto
+cuarto = Cuarto
+cuarto.options = cocina, sala
+```
+
+- `show` es lo que muestra el cuadro, con las mismas reglas que un script; `run`, lo que se hace al tocar un cuadro. Con los
+  dos, tocar el cuadro lo hace.
+- `ask` tiene los nombres de lo que se elige en cada cuadro. De cada uno: `NOMBRE` es cómo se llama en pantalla,
+  `NOMBRE.example`, `NOMBRE.usual` y, para elegir en vez de escribir, `NOMBRE.options`.
+- Lo que se elige llega como variables (`$cuarto`, o `%cuarto%` en Windows). En `sh`, escríbelas entre comillas dobles.
+- Los comandos empiezan en la carpeta `plugins`. `icon` es uno de los iconos o un PNG de `tiles/images`.
+
+En [`scripts/plugins`](scripts/plugins) hay dos: un servicio de Linux y la temperatura de una ciudad. Corren con tus
+permisos: lee los de otras personas antes de usarlos.
 
 ## Instalar en otro aparato
 
@@ -262,8 +322,13 @@ cargo test
 bash scripts/install.sh    # desde la PC: instala en el equipo de tablet.txt, entrando como root
 ```
 
+Para añadir una pieza al programa mismo: lo que muestra un cuadro es un tipo con el trait `Source` en `src/tiles/custom/sources`,
+y lo que hace, uno con el trait `Action` en `src/tiles/custom/actions`. Cada uno declara sus opciones y va en la lista de su
+`mod.rs`; los menús, los archivos y las imágenes salen de ahí. Un tema es un archivo de `themes` y su línea en
+`src/graphics/theme.rs`.
+
 Para publicar una versión, cámbiala en `Cargo.toml` y sube una etiqueta con el mismo número, como
 `v0.6.0`: GitHub la compila y a quien tenga una anterior le sale el aviso.
 
-Licencia: MIT. Letras: Terminus Font para el alfabeto latino y GNU Unifont para el coreano, las dos con licencia
+Licencia: MIT. Letras: Terminus Font para el alfabeto latino, GNU Unifont para el coreano e Inter para los temas suaves, todas con licencia
 SIL Open Font License (`fonts/OFL.txt`). `fonts/hangul.py` genera la coreana.

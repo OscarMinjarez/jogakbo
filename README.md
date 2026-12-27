@@ -137,7 +137,7 @@ With a finger on a touch screen, or with the mouse in a terminal that shows imag
 | Hold it still for half a second | A border appears: drag a side or a corner to change its size, or press the X to remove it. Touch outside to finish |
 | Tap an empty place | Choose what goes there: a tile that was removed or [one of yours](#your-own-tiles) |
 
-Keys in the terminal: `a` adds a tile, `g` chooses how many there are, arrows or `+` and `-` for the volume, `m` mutes, space pauses, `n` and `b`
+Keys in the terminal: `a` adds a tile, `g` chooses how many there are, `t` changes the theme, arrows or `+` and `-` for the volume, `m` mutes, space pauses, `n` and `b`
 change the song. Places and sizes are saved in `jogakbo.conf`. Music, volume and
 opening programs need a PC with Windows or Linux.
 
@@ -147,6 +147,30 @@ By default there are as many as fit. To always have the same ones, press `g`, or
 grid in its corner, and choose the columns and rows: the dock grows or shrinks to fill the window or
 the screen. It is saved as `grid = 7x4` (columns x rows) in `jogakbo.conf`. With fewer places, the tiles
 that do not fit are hidden, and they come back when there is room.
+
+### Themes
+
+![Four themes](docs/themes.png)
+
+Press `t`, or choose **Size and theme** in an empty place. There are six: Pixels (the usual one), Smooth, Light, Nord,
+Candy and Amber. **New theme** starts as a copy of the current one, and shows how it looks while you change
+its colors, corners, letters (any `.ttf` or `.otf`) and whether the drawings are made of pixels or smooth.
+
+Each one is a file in the folder `themes`, next to `jogakbo.conf`. What is missing comes from the rest:
+
+```
+title = Forest
+style = smooth
+corners = 20
+font = /usr/share/fonts/MyFont.ttf
+page = #0b120d
+background = #16211a
+text = #c5d1c4
+accent = #e0a458
+```
+
+The other colors are `empty`, `ground`, `border`, `gray`, `bright`, `green`, `yellow` and `red`. If you edit the file, the dock
+changes at once. The cat, the weather and Claude keep their own colors.
 
 ### Your own tiles
 
@@ -163,8 +187,8 @@ color = green
 every = 60
 ```
 
-`source` is `clock`, `timer MINUTES`, `disk FOLDER` or `script COMMAND`; `show` is `number` or `bar`; the colors are
-`white`, `green`, `yellow`, `orange` and `red`; `every` is in seconds and only for scripts.
+`source` is `clock`, `timer MINUTES`, `disk FOLDER`, `button`, `script COMMAND` or one of your [plugins](#plugins); `show` is `number` or `bar`; the colors are
+`white`, `accent`, `green`, `yellow`, `orange`, `red`, `pink` and `blue`, or any other as `#rrggbb`; `every` is in seconds and only for scripts and plugins.
 
 A **script** is any command: what it writes is what the tile shows. A line of text is enough
 (`echo 42`), and a second one goes below. With JSON it can say more, and everything is optional:
@@ -186,7 +210,7 @@ Choose **Button** in an empty place: an image, and what happens when it is touch
 - **Image**: one of the icons, or a PNG of yours. Drop the file on the terminal while you choose, or copy it to
   `tiles/images`. A strip of squares is taken as an animation, which moves always or only when touched.
 - **Pressed image**: another one while it is touched and until what it does has ended. Without it, the button sinks.
-- **When touched**: opens a page, a file or a program, runs a command, or controls the music. The border turns
+- **When touched**: choose one or several actions, one after another: each starts when the one before ends well. The border turns
   green if it went well and red if it failed. **Ask first** needs a second touch, for things like turning off the PC.
 
 ```
@@ -198,11 +222,47 @@ tap = run ~/bin/lamp.sh
 ```
 
 `image` is a file or `icon NAME`; `frames` is how many there are (`8`, or `4x2` in columns and rows); `speed`, from 1 to 5
-for each second; `play` is `always` or `touch`; `tap` is `open ADDRESS`, `run COMMAND` or `music play`, `next` or
-`previous`; and `confirm = yes`. Without a title, the image fills the tile.
+for each second; `play` is `always` or `touch`; and `confirm = yes`.
+Without a title, the image fills the tile. `tap` is one of these, and `tap2` to `tap5` are what follows:
+
+| | |
+|---|---|
+| `open ADDRESS` | a page, a file or a program |
+| `run COMMAND` | any command |
+| `music play`, `next` or `previous` | the music |
+| `volume up`, `down` or `mute` | the volume of the PC |
+| `mic` | mutes the microphone, or opens it |
+| `theme NAME` | another theme; without a name, the one that follows |
+| the name of a plugin | what it does |
 
 Other tiles can have a `tap` too, except timers. A script can also choose its image, for example to show whether a lamp is on:
 `{"value": "On", "image": "lamp.png", "frame": 1}`. It runs again when the `tap` ends.
+
+### Plugins
+
+A plugin is a new kind of tile, a new action, or both, with its own options in the menus. It is a file in the folder `plugins`,
+next to `jogakbo.conf`, and there is nothing to compile. For example, `plugins/lamp.conf`:
+
+```
+title = Lamp
+icon = drop
+show = ./lamp.sh state "$room"
+run = ./lamp.sh toggle "$room"
+every = 30
+ask = room
+room = Room
+room.options = kitchen, bedroom
+```
+
+- `show` is what the tile shows, with the same rules as a script; `run` is what is done when a tile is touched. With both,
+  touching the tile does it.
+- `ask` has the names of what is chosen in each tile. For each one: `NAME` is how it is called on the screen, `NAME.example`,
+  `NAME.usual` and, to choose instead of writing, `NAME.options`.
+- What is chosen arrives as variables (`$room`, or `%room%` on Windows). In `sh`, write them between double quotes.
+- Commands start in the folder `plugins`. `icon` is one of the icons or a PNG of `tiles/images`.
+
+[`scripts/plugins`](scripts/plugins) has two: a service of Linux and the temperature of a city. They run with your
+permissions: read those of others before using them.
 
 ## Install on another device
 
@@ -262,8 +322,13 @@ cargo test
 bash scripts/install.sh    # from the PC: installs on the device of tablet.txt, logging in as root
 ```
 
+To add a piece to the program itself: what a tile shows is a type with the trait `Source` in `src/tiles/custom/sources`,
+and what it does, one with the trait `Action` in `src/tiles/custom/actions`. Each one declares its options and goes in the list
+of its `mod.rs`; the menus, the files and the pictures come from there. A theme is a file in `themes` and its line in
+`src/graphics/theme.rs`.
+
 To publish a version, change it in `Cargo.toml` and push a tag with the same number, such as
 `v0.6.0`: GitHub builds it and everyone who has an older one gets the notice.
 
-License: MIT. Fonts: Terminus Font for Latin and GNU Unifont for Korean, both under the SIL Open Font
+License: MIT. Fonts: Terminus Font for Latin, GNU Unifont for Korean and Inter for the smooth themes, all under the SIL Open Font
 License (`fonts/OFL.txt`). `fonts/hangul.py` generates the Korean one.
