@@ -41,7 +41,7 @@ fn theme_settings() -> Vec<Setting> {
     let tint = |key: &str, label: &str| Setting::new(key, label, "", Kind::Tint);
     vec![
         Setting::text("title", tr("Title"), ""),
-        Setting::choice("style", tr("Drawings"), &[("smooth", tr("Smooth")), ("pixel", tr("Pixels"))]),
+        Setting::choice("style", tr("Style"), &[("smooth", tr("Smooth")), ("pixel", tr("Pixels"))]),
         Setting::steps("corners", tr("Corners"), "0", corners.collect()),
         Setting::text("font", tr("Font"), "/.../Font.ttf"),
         tint("page", tr("Back")),

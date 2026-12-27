@@ -71,7 +71,7 @@ fn draw_icon(icon: &str, color: Pixel) -> Image {
     let width = icon.lines().next().unwrap_or("").len();
     let mut image = Image::new(width, icon.lines().count(), CLEAR);
     image.letters(0, 0, icon, |letter| (letter == b'W').then_some(color));
-    image.enlarge(ART_SCALE)
+    image.upscale(ART_SCALE)
 }
 
 /// Where their row starts: below the text or, in a low tile, over the cover.

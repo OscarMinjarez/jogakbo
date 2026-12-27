@@ -177,7 +177,7 @@ pub fn render(font: &Font, span: Span, activity: &Activity, step: i32, poked: Op
         Some(poked) => activity.ai.paint(happy_scene(poked)),
         None => activity.scene(step),
     };
-    tile.paste(&on_wide_floor(&art, size.width, size.height).enlarge(size.scale), 0, 0);
+    tile.paste(&on_wide_floor(&art, size.width, size.height).upscale(size.scale), 0, 0);
     let (text, color) = activity.caption();
     draw_footer(&mut tile, font, &text, color);
     tile

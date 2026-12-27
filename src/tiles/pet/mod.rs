@@ -65,7 +65,7 @@ impl Pet {
         };
 
         let mut tile = Image::new(span.width(), span.height(), theme().ground);
-        tile.paste(&stage.image.enlarge(size.scale), 0, 0);
+        tile.paste(&stage.image.upscale(size.scale), 0, 0);
         draw_footer(&mut tile, &self.font, text, theme().text);
         Some(tile)
     }

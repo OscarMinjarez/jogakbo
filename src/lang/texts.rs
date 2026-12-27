@@ -96,7 +96,7 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     ("Nord", "Nord", "노르드"),
     ("Candy", "Dulce", "캔디"),
     ("Amber", "Ámbar", "호박색"),
-    ("Drawings", "Dibujos", "그림"),
+    ("Style", "Estilo", "스타일"),
     ("Corners", "Esquinas", "모서리"),
     ("Font", "Letra", "글꼴"),
     ("Back", "Fondo", "배경"),

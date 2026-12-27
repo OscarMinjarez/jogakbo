@@ -47,8 +47,6 @@ pub struct Artwork {
     /// Row of the background where the bars stand.
     pub bars_bottom: usize,
     pub background: Image,
-    /// The same in real pixels.
-    backdrop: Image,
     pub bar_color: Pixel,
     title: Image,
     artist: Image,
@@ -251,13 +249,9 @@ impl Music {
         // in a low tile, the buttons take the place of the bars, and there is no room for lyrics
         let lyrics = self.lyrics.lines().filter(|_| span.rows > 1);
         let bars_top = if lyrics.is_some() { lyrics::HEIGHT / COVER_SCALE } else { 0 };
-        tile.paste(&artwork.backdrop, 0, 0);
-        if span.rows > 1 {
-            for (x, height) in bars(track, artwork, step, 1, bars_top) {
-                let bottom = artwork.bars_bottom * COVER_SCALE;
-                draw_bar(&mut tile, x * COVER_SCALE, bottom, height * COVER_SCALE, artwork.bar_color);
-            }
-        }
+        let art =
+            if span.rows > 1 { &draw_bars(track, artwork, step, 1, bars_top) } else { &artwork.background };
+        tile.paste(&art.upscale(COVER_SCALE), 0, 0);
         if let Some(lines) = lyrics {
             lyrics::draw(&mut tile, lines, position, [&self.large, &self.medium, &self.small]);
         }
@@ -295,7 +289,7 @@ impl Music {
         for (x, y, width, height) in NOTE {
             art.rect(left + x, top + y, width, height, theme().border);
         }
-        tile.paste(&art.enlarge(COVER_SCALE), 0, 0);
+        tile.paste(&art.upscale(COVER_SCALE), 0, 0);
         let text_height = if span.rows == 1 { LINE_HEIGHT } else { TEXT_HEIGHT };
         let text = self.small.centered(tr("No music"), tile.width, text_height, GRAY, theme().empty);
         tile.paste(&text, 0, tile.height - text_height);
@@ -334,12 +328,6 @@ fn bars(
     let room = artwork.bars_bottom.saturating_sub(top + 4).min(HIGHEST_BAR);
     let (count, playing) = (artwork.background.width.div_ceil(3 * column), track.playing);
     (0..count).map(move |bar| (bar * 3 * column, bar_height(bar, step, playing) * room / 15))
-}
-
-fn draw_bar(tile: &mut Image, x: usize, bottom: usize, height: usize, color: Pixel) {
-    let width = 2 * COVER_SCALE as i32;
-    let (x, top, height) = (x as i32, bottom as i32 - height as i32, height as i32);
-    tile.pill(x, top, width, height, color);
 }
 
 /// The bars only look like they follow the music.
@@ -394,7 +382,6 @@ fn make_artwork(
         None => Image::new(width, height, theme().background),
     };
     dim_cover(&mut background, bars_bottom, track.playing);
-    let backdrop = background.enlarge_photo(COVER_SCALE);
     let mut title = medium.clean(&track.title);
     if title.is_empty() {
         title.push('?');
@@ -403,7 +390,6 @@ fn make_artwork(
         span,
         bars_bottom,
         background,
-        backdrop,
         bar_color: track.cover.as_ref().map_or(theme().accent, vivid_color),
         title: medium.line(&title, TITLE_HEIGHT, WHITE, CLEAR),
         artist: small.line(&small.clean(&track.artist), LINE_HEIGHT, TEXT, CLEAR),

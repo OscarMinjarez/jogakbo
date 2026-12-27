@@ -101,7 +101,7 @@ impl Messages {
         let jump = if is_new { [0, 6, 12, 6, 0, 0][step as usize % 6] } else { 0 };
         let scale = icon_scale(span);
         let (x, y) = icon_position(span, 26);
-        tile.paste(&message.app.icon().enlarge(scale), x, y - jump);
+        tile.paste(&message.app.icon().upscale(scale), x, y - jump);
         if message.count > 1 {
             self.draw_count(&mut tile, message.count, x + 68 * scale / ICON_SCALE, y - jump - 8);
         }
@@ -135,7 +135,7 @@ impl Messages {
     fn render_empty(&self, span: Span, text: &str) -> Image {
         let mut tile = new_tile(span);
         let (x, y) = icon_position(span, 40);
-        tile.paste(&envelope().enlarge(icon_scale(span)), x, y);
+        tile.paste(&envelope().upscale(icon_scale(span)), x, y);
         draw_footer(&mut tile, &self.font, text, theme().gray);
         tile
     }

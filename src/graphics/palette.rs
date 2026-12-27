@@ -13,6 +13,9 @@ pub const WHITE: Pixel = rgb(0xecf5fb);
 pub const GRAY: Pixel = rgb(0x707070);
 pub const TEXT: Pixel = rgb(0xc9c5bd);
 
+/// Behind Claude, whatever the theme is, and its floor.
+pub const BACKGROUND: Pixel = rgb(0x191919);
+pub const GROUND: Pixel = rgb(0x303030);
 pub const BORDER: Pixel = rgb(0x404040);
 
 pub const ORANGE: Pixel = rgb(0xd97757);

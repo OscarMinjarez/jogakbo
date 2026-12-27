@@ -71,24 +71,6 @@ impl Image {
         }
     }
 
-    /// A drawing in its real size: with squares, or with curves if the theme is smooth.
-    pub fn enlarge(&self, scale: usize) -> Image {
-        if theme().is_smooth {
-            smooth::enlarge(self, scale)
-        } else {
-            self.upscale(scale)
-        }
-    }
-
-    /// The same for a photo, which has no shapes to follow.
-    pub fn enlarge_photo(&self, scale: usize) -> Image {
-        if theme().is_smooth {
-            smooth::soften(self, scale)
-        } else {
-            self.upscale(scale)
-        }
-    }
-
     /// Something long: a rectangle, with round ends if the theme is smooth.
     pub fn pill(&mut self, x: i32, y: i32, width: i32, height: i32, color: Pixel) {
         let radius = if theme().is_smooth { width.min(height) / 2 } else { 0 };

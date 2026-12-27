@@ -169,7 +169,7 @@ fn split(sheet: &Image, frames: Option<Frames>) -> Vec<Image> {
 fn place(image: &Image, space: (usize, usize), (width, height): (usize, usize)) -> Image {
     let whole = (space.0 / image.width).min(space.1 / image.height);
     let scaled = if whole >= 2 {
-        image.enlarge(whole)
+        image.upscale(whole)
     } else {
         let scaler = Scaler::new((image.width, image.height), (space.0.max(1), space.1.max(1)));
         let mut scaled = Image::new(scaler.to.0, scaler.to.1, CLEAR);
