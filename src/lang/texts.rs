@@ -64,6 +64,39 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     ("Mic muted", "Mic silenciado", "마이크 음소거"),
     ("Mic not in use", "Mic sin usar", "마이크 대기 중"),
     // pet
+    ("Rock", "Rock", "록"),
+    ("Metal", "Metal", "메탈"),
+    ("Electronic", "Electrónica", "일렉트로닉"),
+    ("Pop", "Pop", "팝"),
+    ("K-pop", "K-pop", "케이팝"),
+    ("J-pop", "J-pop", "제이팝"),
+    ("Hip-hop", "Hip-hop", "힙합"),
+    ("Reggaeton", "Reguetón", "레게톤"),
+    ("Tropical", "Tropical", "트로피컬"),
+    ("Banda", "Banda", "반다"),
+    ("Mariachi", "Mariachi", "마리아치"),
+    ("Corridos", "Corridos", "코리도"),
+    ("Showtime", "Espectáculo", "쇼타임"),
+    ("Ballad", "Balada", "발라드"),
+    ("Soul", "Soul", "소울"),
+    ("Disco", "Disco", "디스코"),
+    ("Jazz", "Jazz", "재즈"),
+    ("Classical", "Clásica", "클래식"),
+    ("Reggae", "Reggae", "레게"),
+    ("Country", "Country", "컨트리"),
+    ("Christmas", "Navideña", "크리스마스"),
+    ("Happy New Year", "¡Feliz año!", "새해 복 많이"),
+    ("Three Kings", "Reyes Magos", "동방 박사"),
+    ("Happy Seollal", "Feliz Seollal", "즐거운 설날"),
+    ("With love", "Con amor", "사랑해요"),
+    ("Children's Day", "Día del Niño", "어린이날"),
+    ("Mother's Day", "Día de la Madre", "어머니날"),
+    ("Viva Mexico!", "¡Viva México!", "비바 멕시코!"),
+    ("Hangul Day", "Día del hangul", "한글날"),
+    ("Happy Chuseok", "Feliz Chuseok", "즐거운 추석"),
+    ("Boo!", "¡Bu!", "으스스!"),
+    ("Day of the Dead", "Día de Muertos", "망자의 날"),
+    ("Happy holidays", "Felices fiestas", "즐거운 연말"),
     ("Dancing", "Bailando", "춤추는 중"),
     ("Under the umbrella", "Bajo el paraguas", "우산 쓰는 중"),
     ("Strolling", "Paseando", "산책 중"),
@@ -103,6 +136,16 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "가사 보기 (lrclib.net)",
     ),
     ("Approximate lyrics", "Letra aproximada", "대략적인 가사"),
+    (
+        "Dance each style, asking Apple Music",
+        "Bailar según el estilo (Apple Music)",
+        "장르별 춤 추기 (Apple Music)",
+    ),
+    (
+        "Do not ask for the style of the songs",
+        "No consultar el estilo",
+        "노래 장르 묻지 않기",
+    ),
     ("Save battery", "Ahorrar batería", "배터리 절약"),
     ("Do not save battery", "No ahorrar batería", "배터리 절약 끄기"),
     ("Hide the lyrics", "Quitar las letras", "가사 숨기기"),
@@ -331,7 +374,8 @@ jogakbo hooks IA           qué poner en claude, codex, gemini, copilot, cursor,
 jogakbo update             instalar la versión más nueva
 jogakbo simulate ANCHOxALTO salida.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=CARPETA] [home=CARPETA]
                            imagen de cómo quedaría en otra pantalla
-jogakbo states salida.png  hoja con todos los estados de Claude",
+jogakbo states salida.png  hoja con todos los estados de Claude
+jogakbo dances salida.png  hoja con todos los bailes del gato",
         "\
 jogakbo                    이 터미널에서 도크 보기 (q로 종료); --blocks: 이미지 없이
                            음량: 화살표 또는 + 와 -, m은 음소거. 음악: 스페이스, n, b
@@ -351,7 +395,8 @@ jogakbo hooks AI           claude, codex, gemini, copilot, cursor, qwen 등을
 jogakbo update             최신 버전 설치
 jogakbo simulate 너비x높이 출력.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=폴더] [home=폴더]
                            다른 화면에서의 모습을 이미지로 저장
-jogakbo states 출력.png    Claude의 모든 상태를 한 장으로 저장",
+jogakbo states 출력.png    Claude의 모든 상태를 한 장으로 저장
+jogakbo dances 출력.png    고양이의 모든 춤을 한 장으로 저장",
     ),
 ];
 
@@ -374,4 +419,5 @@ jogakbo hooks AI           what to add to claude, codex, gemini, copilot, cursor
 jogakbo update             install the latest version
 jogakbo simulate WIDTHxHEIGHT output.png [rotation=0-3] [scale=N] [mm=N] [language=en|es|ko] [data=FOLDER] [home=FOLDER]
                            image of how it would look on another screen
-jogakbo states output.png  sheet with all the states of Claude";
+jogakbo states output.png  sheet with all the states of Claude
+jogakbo dances output.png  sheet with all the dances of the cat";

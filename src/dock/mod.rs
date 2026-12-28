@@ -15,7 +15,7 @@ pub use canvas::Output;
 pub use news::News;
 #[cfg(target_os = "linux")]
 pub use simulate::print_layout;
-pub use simulate::{simulate, states};
+pub use simulate::{dances, simulate, states};
 
 use crate::config::Config;
 use crate::graphics::{font, theme, Font, Grid, Image, Span, MARGIN};
@@ -74,6 +74,8 @@ pub struct Dock {
     pub launches: Vec<(String, Start)>,
     /// Whether the lyrics go over the cover. Their tile is apart.
     has_lyrics: bool,
+    /// Whether Apple Music is asked for the style of the songs, for the cat.
+    searches_styles: bool,
     /// Whether the screen goes to sleep. None if this dock does not control its light.
     pub saves_power: Option<bool>,
     /// The name of the theme.
@@ -105,6 +107,7 @@ impl Dock {
         let grid = Grid::new(width, height);
         let custom = Custom::new(home);
         let has_lyrics = config.get("lyrics") == Some("yes");
+        let searches_styles = config.get("style_search") == Some("yes");
         let theme = config.get("theme").unwrap_or(theme::USUAL).to_string();
         // before anything is drawn
         theme::set(custom.kit.themes.find(&theme));
@@ -116,11 +119,12 @@ impl Dock {
             grid,
             font: font::small(),
             music: Music::new()
-                .with_lyrics_options(config.get("lyrics_backup") == Some("yes"), config.get("lyrics_offset")),
+                .with_lyrics_options(config.get("lyrics_backup") == Some("yes"), config.get("lyrics_offset"))
+                .with_style_search(searches_styles),
             weather: Weather::new(),
             messages: Messages::new(),
             pc: Pc::new(),
-            pet: Pet::new(),
+            pet: Pet::new(config),
             volume: Volume::new(),
             mic: Mic::new(),
             custom,
@@ -136,6 +140,7 @@ impl Dock {
             commands: vec![],
             launches: vec![],
             has_lyrics,
+            searches_styles,
             saves_power: None,
             theme,
             changes: vec![],
@@ -189,6 +194,9 @@ impl Dock {
         self.music.load(&self.run, now);
         let has_tile = self.layout.place(Tile::Lyrics).is_some();
         self.music.follow_lyrics(self.has_lyrics, has_tile, now);
+        if self.layout.place(Tile::Pet).is_some() {
+            self.music.follow_style(now);
+        }
         self.weather.load(&self.run);
         self.messages.load(&self.run);
         self.pc.load(&self.run);

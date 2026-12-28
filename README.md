@@ -26,8 +26,8 @@ single program of about 3 MB, written in Rust, and it can be used in two ways:
   browser with YouTube or Netflix.
 - **Microphone** (1 tile): whether some program is listening to you and whether it is muted. On
   Linux it also moves with your voice.
-- **Pet** (2×1): a cat that dances to the music, sleeps from 22 to 7 h and opens an umbrella
-  when it rains.
+- **Pet** (2×1): a cat that [dances each style of music in its own way](#the-cat), sleeps from 22 to 7 h and
+  opens an umbrella when it rains.
 - **Whatever you want**: clocks, timers, disks, [your own buttons](#your-own-buttons), scripts and
   [plugins](#plugins), without touching the code.
 
@@ -136,6 +136,21 @@ Touch that tile to make all the lyrics go a bit sooner or later (`lyrics_offset`
 
 With `lyrics_backup = yes`, the songs whose times LRCLIB does not have are also looked for in
 [lrcmux](https://lrcmux.dev) (Deezer, KuGou and YouTube Music), [lrc.red](https://lrc.red) and NetEase Cloud Music, so they are sent there too.
+
+### The cat
+
+It has 23 ways of dancing, with their clothes and their stage: rock, metal, banda, mariachi, corridos, ballads,
+tropical, reggaeton, disco, jazz... The groups of K-pop of men and those of women also dance in different ways.
+
+![The dances and the holidays of the cat](docs/cat.png)
+
+It knows more than 400 artists without asking anybody. For the others, choose **Size and theme** in an empty place and turn on
+the dances by style (`style_search = yes` in `jogakbo.conf`): the title and the artist of the songs of Spotify that it does not
+know are sent to the search of Apple Music. That is why it is off until you turn it on. What plays in the browser is never sent.
+
+Where it lives changes with the four seasons (`hemisphere = south` turns them around) and with the holidays: those of almost
+everywhere and those of the language, Mexico with Spanish and Korea with Korean. `holidays = mx, kr` chooses them, and
+`holidays = no` removes them.
 
 ## Touch it
 

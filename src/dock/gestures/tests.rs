@@ -313,6 +313,20 @@ fn showing_and_hiding_the_lyrics() {
     assert!(!dock.is_writing() && has_changed(&mut dock, "lyrics", "no"));
 }
 
+#[test]
+fn asking_for_the_style_of_the_songs() {
+    for (before, after) in [("no", "yes"), ("yes", "no")] {
+        let config = Config::from_text(&format!("style_search = {before}"));
+        let nowhere = Path::new("/nonexistent");
+        let mut dock = Dock::new((nowhere, nowhere), 1280, 800, None, &config);
+        dock.input(Input::Key(Key::Size), 0.0);
+        for key in [Key::Up, Key::Up, Key::Enter] {
+            dock.input(Input::Key(key), 0.0); // the last but one
+        }
+        assert!(has_changed(&mut dock, "style_search", after));
+    }
+}
+
 /// Only where the dock controls the light of the screen.
 #[test]
 fn saving_battery_from_the_menu() {

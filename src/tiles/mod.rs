@@ -6,7 +6,7 @@ pub mod messages;
 mod mic;
 pub mod music;
 mod pc;
-mod pet;
+pub mod pet;
 mod volume;
 mod weather;
 

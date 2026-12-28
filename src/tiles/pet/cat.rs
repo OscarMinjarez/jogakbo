@@ -1,26 +1,48 @@
 //! The drawings of the cat. In all of them, y is the ground.
+use super::dance::Turn;
 use crate::graphics::{rgb, Image, Pixel, ORANGE, RED, TEXT, WHITE};
 
 pub const PINK: Pixel = rgb(0xe89aa5);
-const FUR: Pixel = rgb(0xc4c8d4);
-const STRIPE: Pixel = rgb(0x8389a0);
+pub const FUR: Pixel = rgb(0xc4c8d4);
+pub const STRIPE: Pixel = rgb(0x8389a0);
 const PUPIL: Pixel = rgb(0x20242c);
 
+/// Corner of the head, to dress it.
+pub type Head = (i32, i32);
+
 /// 12x13.
-fn draw_head(image: &mut Image, x: i32, y: i32, eyes_open: bool) {
+fn draw_head(image: &mut Image, x: i32, y: i32, eyes_open: bool) -> Head {
+    draw_turned_head(image, (x, y), Turn::Front, eyes_open);
+    (x, y)
+}
+
+pub fn draw_turned_head(image: &mut Image, (x, y): Head, turn: Turn, eyes_open: bool) {
     // ears
     image.rect(x, y, 2, 1, FUR);
     image.rect(x, y + 1, 3, 2, FUR);
     image.rect(x + 10, y, 2, 1, FUR);
     image.rect(x + 9, y + 1, 3, 2, FUR);
-    image.dot(x + 1, y + 2, PINK);
-    image.dot(x + 10, y + 2, PINK);
-    // face
     image.rect(x, y + 3, 12, 9, FUR);
     image.rect(x + 1, y + 12, 10, 1, FUR);
     image.rect(x + 4, y + 3, 1, 2, STRIPE);
     image.rect(x + 7, y + 3, 1, 2, STRIPE);
-    for eye in [x + 2, x + 8] {
+    let side = match turn {
+        Turn::Front => 0,
+        Turn::Left => -3,
+        Turn::Right => 3,
+        Turn::Back => {
+            [5, 7, 9].into_iter().for_each(|row| image.rect(x + 4, y + row, 4, 1, STRIPE));
+            return;
+        }
+    };
+    image.dot(x + 1, y + 2, PINK);
+    image.dot(x + 10, y + 2, PINK);
+    draw_face(image, x, y, side, eyes_open);
+}
+
+/// side: how much it looks to one of them.
+fn draw_face(image: &mut Image, x: i32, y: i32, side: i32, eyes_open: bool) {
+    for eye in [2 + side, 8 + side].into_iter().filter(|eye| (0..11).contains(eye)).map(|eye| x + eye) {
         if eyes_open {
             image.rect(eye, y + 6, 2, 3, PUPIL);
             image.dot(eye, y + 6, WHITE);
@@ -28,9 +50,9 @@ fn draw_head(image: &mut Image, x: i32, y: i32, eyes_open: bool) {
             image.rect(eye, y + 8, 2, 1, PUPIL);
         }
     }
-    image.rect(x + 5, y + 9, 2, 1, PINK);
-    image.dot(x + 4, y + 10, STRIPE);
-    image.dot(x + 7, y + 10, STRIPE);
+    image.rect(x + 5 + side, y + 9, 2, 1, PINK);
+    image.dot(x + 4 + side, y + 10, STRIPE);
+    image.dot(x + 7 + side, y + 10, STRIPE);
 }
 
 pub struct Walk {
@@ -43,7 +65,7 @@ pub struct Walk {
 }
 
 /// Side view, 27 wide.
-pub fn draw_walker(image: &mut Image, x: i32, y: i32, pose: Walk) {
+pub fn draw_walker(image: &mut Image, x: i32, y: i32, pose: Walk) -> Head {
     const WIDTH: i32 = 27;
     let mut rect = |left: i32, top: i32, width: i32, height: i32, color: Pixel| {
         let left = if pose.facing_right { x + left } else { x + WIDTH - left - width };
@@ -67,46 +89,11 @@ pub fn draw_walker(image: &mut Image, x: i32, y: i32, pose: Walk) {
         rect(stripe, -12, 1, 4, STRIPE);
     }
     let head = if pose.facing_right { x + 15 } else { x };
-    draw_head(image, head, y - 21 + pose.step.unwrap_or(0), pose.eyes_open);
-}
-
-/// Front view, wearing headphones.
-pub fn draw_dancer(image: &mut Image, x: i32, ground: i32, step: i32, headphones: Pixel) {
-    let beat = step / 2 % 4;
-    let jump = [0, 2, 0, 2][beat as usize];
-    let lean = [-1, 0, 1, 0][beat as usize];
-    let y = ground - jump;
-    let (left_paw, right_paw) = if beat < 2 { (-7, 0) } else { (0, -7) };
-    // tail
-    image.rect(x + 11, y - 6, 4, 2, FUR);
-    image.rect(x + 14, y - 10 + jump, 2, 5, FUR);
-    // legs: one of them stays in the air
-    image.rect(x + 2, y - 3, 3, 3 + if beat == 1 { 0 } else { jump }, FUR);
-    image.rect(x + 7, y - 3, 3, 3 + if beat == 3 { 0 } else { jump }, FUR);
-    // body
-    image.rect(x + 1, y - 12, 10, 10, FUR);
-    image.rect(x + 4, y - 10, 4, 7, WHITE);
-    // paws
-    image.rect(x - 2, y - 11 + left_paw.max(-5), 3, 3, FUR);
-    image.rect(x - 3, y - 11 + left_paw, 2, 4, FUR);
-    image.rect(x + 11, y - 11 + right_paw.max(-5), 3, 3, FUR);
-    image.rect(x + 13, y - 11 + right_paw, 2, 4, FUR);
-
-    let (head_x, head_y) = (x + lean, y - 24);
-    draw_head(image, head_x, head_y, beat % 2 == 0);
-    draw_headphones(image, head_x, head_y, headphones);
-}
-
-fn draw_headphones(image: &mut Image, x: i32, y: i32, color: Pixel) {
-    image.rect(x + 2, y + 1, 8, 1, color);
-    image.rect(x - 2, y + 5, 3, 5, color);
-    image.rect(x + 11, y + 5, 3, 5, color);
-    image.rect(x - 1, y + 2, 1, 3, color);
-    image.rect(x + 12, y + 2, 1, 3, color);
+    draw_head(image, head, y - 21 + pose.step.unwrap_or(0), pose.eyes_open)
 }
 
 /// Sitting with its eyes closed, moving its head and its tail.
-pub fn draw_petted(image: &mut Image, x: i32, y: i32, poked: i32) {
+pub fn draw_petted(image: &mut Image, x: i32, y: i32, poked: i32) -> Head {
     let sway = [0, 1, 1, 0, -1, -1][poked as usize % 6];
     let tail = poked / 2 % 2;
     image.rect(x + 11, y - 2, 6, 2, FUR);
@@ -118,7 +105,7 @@ pub fn draw_petted(image: &mut Image, x: i32, y: i32, poked: i32) {
     for paw in [x + 2, x + 7] {
         image.rect(paw, y - 2, 3, 2, WHITE);
     }
-    draw_head(image, x + sway, y - 23, false);
+    draw_head(image, x + sway, y - 23, false)
 }
 
 pub fn draw_sleeper(image: &mut Image, x: i32, y: i32, step: i32) {

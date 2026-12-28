@@ -60,6 +60,12 @@ pub fn states(file: &str) -> Result<(), String> {
     write(file, sheet.png())
 }
 
+/// dances <file> [step]: every dance of the cat and every holiday, in one moment.
+pub fn dances(file: &str, step: Option<&String>) -> Result<(), String> {
+    let step = step.and_then(|step| step.parse().ok()).unwrap_or(0);
+    write(file, crate::tiles::pet::sheet(step).png())
+}
+
 /// home: folder of what the person makes.
 pub fn print_layout(config: &Config, home: &Path, grid: &Grid) {
     println!("{}", fill("Tiles: {}x{}", &[&grid.columns, &grid.rows]));

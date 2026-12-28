@@ -26,8 +26,8 @@ solo programa de alrededor de 3 MB, escrito en Rust, y se puede usar de dos mane
   navegador con YouTube o Netflix.
 - **Micrófono** (1 cuadro): si algún programa te está oyendo y si está silenciado. En Linux también
   se mueve con tu voz.
-- **Mascota** (2×1): un gato que baila con la música, duerme de 22 a 7 h y saca el paraguas
-  si llueve.
+- **Mascota** (2×1): un gato que [baila cada estilo de música a su manera](#el-gato), duerme de 22 a 7 h y saca el
+  paraguas si llueve.
 - **Lo que quieras**: relojes, temporizadores, discos, [tus propios botones](#tus-propios-botones), scripts y
   [plugins](#plugins), sin tocar el código.
 
@@ -136,6 +136,20 @@ Toca ese cuadro para que las letras salgan un poco antes o después (`lyrics_off
 
 Con `lyrics_backup = yes`, las canciones de las que LRCLIB no tiene los tiempos se buscan también en
 [lrcmux](https://lrcmux.dev) (Deezer, KuGou y YouTube Music), [lrc.red](https://lrc.red) y NetEase Cloud Music, así que también se les envían.
+
+### El gato
+
+Tiene 23 formas de bailar, con su ropa y su escenario: rock, metal, banda, mariachi, corridos, baladas, tropical, reguetón, disco,
+jazz... Los grupos de K-pop de hombres y los de mujeres también bailan distinto.
+
+![Los bailes y las fiestas del gato](docs/cat.png)
+
+Conoce a más de 400 artistas sin preguntarle a nadie. Para los demás, elige **Tamaño y tema** en un lugar vacío y enciende los
+bailes según el estilo (`style_search = yes` en `jogakbo.conf`): el título y el artista de las canciones de Spotify que no conoce se
+envían al buscador de Apple Music. Por eso está apagado hasta que lo enciendas. Lo que suena en el navegador nunca se envía.
+
+El lugar donde vive cambia con las cuatro estaciones (`hemisphere = south` las invierte) y con los días festivos: los de casi todo el
+mundo y los del idioma, México con el español y Corea con el coreano. `holidays = mx, kr` los elige, y `holidays = no` los quita.
 
 ## Tocarlo
 

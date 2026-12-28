@@ -70,6 +70,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         "hooks" => computer::show_hooks(options.first().map_or("", String::as_str)),
         "simulate" if options.len() >= 2 => dock::simulate(&options[0], &options[1], &options[2..]),
         "states" if options.len() == 1 => dock::states(&options[0]),
+        "dances" if matches!(options.len(), 1 | 2) => dock::dances(&options[0], options.get(1)),
         "version" | "--version" => {
             println!("jogakbo {}", env!("CARGO_PKG_VERSION"));
             Ok(())

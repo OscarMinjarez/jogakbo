@@ -51,7 +51,8 @@ fn is_note(text: &str) -> bool {
         || ANY.iter().any(|note| all.contains(note))
 }
 
-fn artists(text: &str) -> Vec<String> {
+/// Each one of them, written always in the same way.
+pub fn artists(text: &str) -> Vec<String> {
     const JOINTS: [&str; 7] = ["feat", "feat.", "ft", "ft.", "featuring", "with", "x"];
     let mut found = vec![];
     for part in text.split([',', ';', '&', '/']) {

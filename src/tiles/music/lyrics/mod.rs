@@ -10,6 +10,7 @@ mod tile;
 mod timing;
 
 pub use draw::HEIGHT;
+pub use matching::{artists as artist_names, main_title};
 pub use tile::{draw_tile, main_color};
 pub use timing::Timing;
 
@@ -31,8 +32,8 @@ const MAX_SONG_SECONDS: f64 = 1200.0;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Song {
-    title: String,
-    artist: String,
+    pub title: String,
+    pub artist: String,
     seconds: u32,
 }
 

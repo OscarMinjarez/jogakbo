@@ -1,6 +1,7 @@
 //! What is playing: the cover behind, bars that dance in front, title, artist and progress.
 mod buttons;
 mod lyrics;
+mod style;
 
 use super::{load_json, modified, seconds, LINE_HEIGHT};
 use crate::graphics::{font, theme, Font, Image, Pixel, Span, CLEAR, GRAY, GREEN, TEXT, WHITE, YELLOW};
@@ -11,6 +12,9 @@ use lyrics::{Lyrics, Song, Timing};
 use serde_json::Value;
 use std::rc::Rc;
 use std::{path::Path, time::SystemTime};
+use style::{Heard, Styles};
+
+pub use style::Style;
 
 /// Real pixels of each fat pixel of the cover.
 const COVER_SCALE: usize = 6;
@@ -80,6 +84,7 @@ pub struct Music {
     song_since: f64,
     has_buttons: bool,
     lyrics: Lyrics,
+    styles: Styles,
     /// How much sooner or later they go.
     timing: Timing,
     /// Whether they go over the cover.
@@ -171,6 +176,7 @@ impl Music {
             song_since: 0.0,
             has_buttons: true,
             lyrics: Lyrics::default(),
+            styles: Styles::default(),
             timing: Timing::default(),
             has_lyrics_over: false,
             pressed: None,
@@ -336,6 +342,29 @@ impl Music {
         self.lyrics.has_backup = has_backup;
         self.timing = Timing::parse(offset);
         self
+    }
+
+    /// can_ask: whether the style of what is not known can be asked to Apple Music.
+    pub fn with_style_search(mut self, can_ask: bool) -> Music {
+        self.styles.can_ask = can_ask;
+        self
+    }
+
+    /// Looks for the style of what is playing.
+    pub fn follow_style(&mut self, now: f64) {
+        let track = self.track.as_ref().filter(|track| track.playing);
+        let heard = track.map(|track| Heard {
+            title: track.title.clone(),
+            artist: track.artist.clone(),
+            is_in_browser: track.app != "Spotify",
+            song: track.song(),
+        });
+        self.styles.follow(heard, now);
+    }
+
+    /// None if it is not known.
+    pub fn style(&self) -> Option<Style> {
+        self.styles.style()
     }
 
     /// Looks for the lyrics of what is playing, to show them over the cover or in their own tile.

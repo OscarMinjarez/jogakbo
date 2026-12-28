@@ -11,14 +11,16 @@ const ROWS: usize = 1;
 const SAVE: usize = 2;
 const AUTOMATIC: usize = 3;
 const THEME: usize = 4;
-const LYRICS: usize = 5;
+const STYLES: usize = 5;
+const LYRICS: usize = 6;
 /// Only where the dock controls the light of the screen.
-const POWER: usize = 6;
+const POWER: usize = 7;
 
 pub struct SizeForm {
     pub columns: usize,
     pub rows: usize,
     pub has_lyrics: bool,
+    pub searches_styles: bool,
     pub saves_power: Option<bool>,
 }
 
@@ -42,6 +44,8 @@ impl Form for SizeForm {
             SAVE => fill("Always {} x {}", &[&self.columns, &self.rows]),
             AUTOMATIC => tr("As many as fit").into(),
             THEME => tr("Change the theme").into(),
+            STYLES if self.searches_styles => tr("Do not ask for the style of the songs").into(),
+            STYLES => tr("Dance each style, asking Apple Music").into(),
             POWER if self.saves_power == Some(true) => tr("Do not save battery").into(),
             POWER => tr("Save battery").into(),
             _ if self.has_lyrics => tr("Hide the lyrics").into(),
@@ -73,6 +77,7 @@ impl Form for SizeForm {
             SAVE => Some(Outcome::Size(Some((self.columns, self.rows)))),
             AUTOMATIC => Some(Outcome::Size(None)),
             THEME => Some(Outcome::AskTheme),
+            STYLES => Some(Outcome::StyleSearch),
             LYRICS => Some(Outcome::Lyrics),
             _ => Some(Outcome::PowerSaving),
         }

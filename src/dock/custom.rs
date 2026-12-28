@@ -1,6 +1,6 @@
 //! Adding, changing and removing tiles from the dock itself.
 use super::layout::{Cell, Tile};
-use super::menu::{draw_plus, Card, Choice, Look, Menu, Outcome};
+use super::menu::{draw_plus, Card, Choice, Look, Menu, Outcome, SizeForm};
 use super::Dock;
 use crate::graphics::{theme, Image, Span, TILE_HEIGHT, TILE_WIDTH};
 use crate::input::{Command, Input};
@@ -214,7 +214,13 @@ impl Dock {
     }
 
     fn dock_menu(&self) -> Menu {
-        Menu::dock(self.grid.columns, self.grid.rows, self.has_lyrics, self.saves_power)
+        Menu::dock(SizeForm {
+            columns: self.grid.columns,
+            rows: self.grid.rows,
+            has_lyrics: self.has_lyrics,
+            searches_styles: self.searches_styles,
+            saves_power: self.saves_power,
+        })
     }
 
     pub(super) fn ask_theme(&mut self) {
@@ -302,6 +308,10 @@ impl Dock {
             Outcome::Lyrics => {
                 self.close_menu();
                 self.change_lyrics();
+            }
+            Outcome::StyleSearch => {
+                self.close_menu();
+                self.change("style_search", if self.searches_styles { "no" } else { "yes" }.into());
             }
             Outcome::PowerSaving => {
                 self.close_menu();

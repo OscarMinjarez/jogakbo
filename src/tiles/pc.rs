@@ -7,6 +7,8 @@ use std::rc::Rc;
 use std::time::{Instant, SystemTime};
 
 const EXPIRE_SECONDS: f64 = 30.0;
+/// The first day of 1970, from Sunday.
+const THURSDAY: i64 = 4;
 const MARGIN: usize = 9;
 /// Of each segment of the bars, with the space after it.
 const SEGMENT_WIDTH: usize = 6;
@@ -96,9 +98,20 @@ impl Pc {
         self.clock(now).1 / 60
     }
 
+    /// The same as days since the first one of 1970.
+    pub fn day(&self, now: f64) -> i64 {
+        let minutes = (now as i64).div_euclid(60) + self.utc_offset.unwrap_or(0);
+        let day = minutes.div_euclid(24 * 60);
+        if self.utc_offset.is_some() {
+            return day;
+        }
+        // that of this device can be the one before or after
+        let weekday = self.clock(now).0;
+        (day - 1..=day + 1).find(|day| (day + THURSDAY).rem_euclid(7) == weekday).unwrap_or(day)
+    }
+
     /// The same as day of the week, from Sunday, and minutes of the day.
     pub fn clock(&self, now: f64) -> (i64, i64) {
-        const THURSDAY: i64 = 4; // the first day of 1970
         match self.utc_offset {
             Some(offset) => {
                 let minutes = (now as i64).div_euclid(60) + offset;
@@ -220,6 +233,7 @@ mod tests {
         assert_eq!(pc.hour(1_700_000_000.0), 15);
         assert_eq!(pc.hour(3600.0), 18);
         assert_eq!(pc.clock(3600.0), (3, 18 * 60)); // still Wednesday there
+        assert_eq!((pc.day(3600.0), pc.day(9.0 * 3600.0)), (-1, 0));
         assert_eq!(pc.clock(1_700_000_000.0), (2, 15 * 60 + 13));
     }
 }

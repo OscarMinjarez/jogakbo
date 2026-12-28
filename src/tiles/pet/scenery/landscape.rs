@@ -1,12 +1,22 @@
 //! Where the cat lives: the sky of right now, a tree and the ground.
-use super::{GROUND_Y, USUAL_HEIGHT, USUAL_WIDTH};
+use super::super::calendar::{Holiday, Season};
+use super::super::{GROUND_Y, USUAL_HEIGHT, USUAL_WIDTH};
+use super::{festivity, plants};
 use crate::graphics::{rgb, Image, GRAY, TEXT, WHITE, YELLOW};
-use crate::tiles::weather::sky::{
-    draw_cloud, draw_disc, draw_sun_or_moon, round, sky_color, CLOUD, DARK_CLOUD, DROP,
-};
+use crate::tiles::weather::sky::{draw_cloud, draw_sun_or_moon, round, sky_color, CLOUD, DARK_CLOUD, DROP};
 use crate::tiles::weather::Kind;
 
-pub fn draw(kind: Kind, is_day: bool, step: i32, width: usize, height: usize) -> Image {
+/// How it is right now.
+#[derive(Clone, Copy)]
+pub struct Outside {
+    pub kind: Kind,
+    pub is_day: bool,
+    pub season: Season,
+    pub holiday: Option<Holiday>,
+}
+
+pub fn draw(outside: Outside, step: i32, width: usize, height: usize) -> Image {
+    let Outside { kind, is_day, season, holiday } = outside;
     let mut image = Image::new(width, height, sky_color(kind, is_day));
     let top = height as i32 - USUAL_HEIGHT;
     if kind.shows_sun() && !is_day {
@@ -15,11 +25,20 @@ pub fn draw(kind: Kind, is_day: bool, step: i32, width: usize, height: usize) ->
     if kind.shows_sun() {
         draw_sun_or_moon(&mut image, width as i32 - 17, 13 + top / 3, is_day, step, false);
     }
+    if let Some(holiday) = holiday {
+        festivity::draw_sky(&mut image, holiday, step);
+    }
     if kind != Kind::Clear {
         draw_clouds(&mut image, kind, step);
     }
-    draw_ground(&mut image, kind, is_day, top + GROUND_Y);
-    draw_tree(&mut image, is_day, top + GROUND_Y);
+    draw_ground(&mut image, outside, top + GROUND_Y);
+    if !festivity::replaces_tree(holiday) {
+        plants::draw_tree(&mut image, season, is_day, top + GROUND_Y);
+    }
+    match holiday {
+        Some(holiday) => festivity::draw_things(&mut image, holiday, top + GROUND_Y, step),
+        None => plants::draw_details(&mut image, season, is_day, top + GROUND_Y, step),
+    }
     match kind {
         Kind::Rain | Kind::Drizzle => draw_rain(&mut image, kind, step),
         Kind::Storm => {
@@ -58,23 +77,15 @@ fn draw_clouds(image: &mut Image, kind: Kind, step: i32) {
     }
 }
 
-fn draw_ground(image: &mut Image, kind: Kind, is_day: bool, y: i32) {
-    let (ground, edge) = match (kind, is_day) {
-        (Kind::Snow, _) => (0x9fb0c0, 0xecf5fb),
-        (_, true) => (0x3f6b45, 0x5b9160),
-        (_, false) => (0x23402c, 0x33583d),
+fn draw_ground(image: &mut Image, outside: Outside, y: i32) {
+    let (ground, edge) = if outside.kind == Kind::Snow {
+        (rgb(0x9fb0c0), rgb(0xecf5fb))
+    } else {
+        plants::ground(outside.season, outside.is_day)
     };
     let (width, height) = (image.width as i32, image.height as i32);
-    image.rect(0, y, width, height, rgb(ground));
-    image.rect(0, y, width, 1, rgb(edge));
-}
-
-fn draw_tree(image: &mut Image, is_day: bool, ground: i32) {
-    let leaves = rgb(if is_day { 0x4f8a57 } else { 0x2b4d35 });
-    image.rect(9, ground - 14, 3, 15, rgb(0x6b4a35));
-    draw_disc(image, 10, ground - 23, 7, leaves);
-    draw_disc(image, 5, ground - 18, 5, leaves);
-    draw_disc(image, 15, ground - 18, 5, leaves);
+    image.rect(0, y, width, height, ground);
+    image.rect(0, y, width, 1, edge);
 }
 
 fn draw_rain(image: &mut Image, kind: Kind, step: i32) {
