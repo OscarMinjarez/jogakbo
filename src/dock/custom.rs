@@ -214,7 +214,7 @@ impl Dock {
     }
 
     fn dock_menu(&self) -> Menu {
-        Menu::dock(self.grid.columns, self.grid.rows, self.has_lyrics)
+        Menu::dock(self.grid.columns, self.grid.rows, self.has_lyrics, self.saves_power)
     }
 
     pub(super) fn ask_theme(&mut self) {
@@ -302,6 +302,11 @@ impl Dock {
             Outcome::Lyrics => {
                 self.close_menu();
                 self.change_lyrics();
+            }
+            Outcome::PowerSaving => {
+                self.close_menu();
+                let is_saving = self.saves_power == Some(true);
+                self.change("power_saving", if is_saving { "no" } else { "yes" }.into());
             }
             Outcome::AskTheme => self.ask_theme(),
             Outcome::Theme(name) => {

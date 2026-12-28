@@ -1,10 +1,10 @@
 //! service: keeps the dock on the screen, and attends to whoever touches it.
 use super::announce;
-use super::backlight::Backlight;
 use super::console::Console;
 use super::framebuffer::Framebuffer;
 use super::pipes::{self, TOUCHES};
 use super::placement::{Area, Placement};
+use super::power::Power;
 use super::touch::TouchScreen;
 use crate::computer::{SYSTEM_CONFIG, SYSTEM_HOME};
 use crate::config::{self, Config};
@@ -27,8 +27,6 @@ use std::time::{Duration, Instant, SystemTime};
 
 const USUAL_CONSOLE: usize = 7;
 const STEP: Duration = Duration::from_millis(200);
-/// While the screen is off, only whoever watches from a terminal sees it.
-const STEP_WHEN_OFF: Duration = Duration::from_secs(1);
 /// Between two images while something is moved: about 60 per second.
 const TOUCH_PAUSE: Duration = Duration::from_millis(15);
 const FIND_TOUCH: Duration = Duration::from_secs(10);
@@ -51,7 +49,8 @@ pub fn service() -> Result<(), String> {
     let _console = Console::open(config.number("tty", 1, 63).unwrap_or(USUAL_CONSOLE) as i32)?;
     let updates = Checker::start(&config);
     announce::start();
-    let mut light = Backlight::open(&config);
+    let mut power = Power::open(&config);
+    dock.saves_power = power.as_ref().map(Power::can_save);
 
     let mut changes: Vec<(String, String)> = vec![];
 
@@ -63,22 +62,27 @@ pub fn service() -> Result<(), String> {
             let custom = dock.custom;
             (dock, touches) = open_dock(&config)?;
             dock.keep(custom);
+            if let Some(power) = &mut power {
+                power.configure(&config);
+            }
+            dock.saves_power = power.as_ref().map(Power::can_save);
         }
-        if let Some(light) = &mut light {
-            light.update(&dock.presence(now()));
+        if let Some(power) = &mut power {
+            power.update(&dock.presence(now()), dock.news());
         }
-        let is_off = light.as_ref().is_some_and(Backlight::is_off);
+        let is_off = power.as_ref().is_some_and(Power::is_off);
         touches.only_wake = is_off;
-        let next_step = Instant::now() + if is_off { STEP_WHEN_OFF } else { STEP };
+        let next_step = Instant::now() + power.as_ref().map_or(STEP, Power::step);
         dock.notice = updates.notice();
         dock.paint(now()).map_err(|e| fill("Cannot draw: {}", &[&e]))?;
         touches.find_screen();
         while let Some(inputs) = touches.wait(next_step) {
-            if let Some(light) = light.as_mut().filter(|_| std::mem::take(&mut touches.is_touched)) {
-                light.wake();
+            if let Some(power) = power.as_mut().filter(|_| std::mem::take(&mut touches.is_touched)) {
+                power.wake();
                 if is_off {
                     break;
                 }
+                power.update(&dock.presence(now()), dock.news());
             }
             for input in &inputs {
                 dock.input(*input, now());

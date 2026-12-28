@@ -5,11 +5,14 @@ mod custom;
 mod gestures;
 mod layout;
 mod menu;
+mod news;
 mod simulate;
 
 #[cfg(target_os = "linux")]
 pub use canvas::to_bytes;
 pub use canvas::Output;
+#[cfg(target_os = "linux")]
+pub use news::News;
 #[cfg(target_os = "linux")]
 pub use simulate::print_layout;
 pub use simulate::{simulate, states};
@@ -71,6 +74,8 @@ pub struct Dock {
     pub launches: Vec<(String, Start)>,
     /// Whether the lyrics go over the cover. Their tile is apart.
     has_lyrics: bool,
+    /// Whether the screen goes to sleep. None if this dock does not control its light.
+    pub saves_power: Option<bool>,
     /// The name of the theme.
     theme: String,
     /// What has to be saved in jogakbo.conf.
@@ -131,6 +136,7 @@ impl Dock {
             commands: vec![],
             launches: vec![],
             has_lyrics,
+            saves_power: None,
             theme,
             changes: vec![],
             is_outdated: false,

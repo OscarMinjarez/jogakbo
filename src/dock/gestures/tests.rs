@@ -313,6 +313,20 @@ fn showing_and_hiding_the_lyrics() {
     assert!(!dock.is_writing() && has_changed(&mut dock, "lyrics", "no"));
 }
 
+/// Only where the dock controls the light of the screen.
+#[test]
+fn saving_battery_from_the_menu() {
+    for (now, next) in [(Some(false), "yes"), (Some(true), "no")] {
+        let mut dock = dock();
+        dock.saves_power = now;
+        dock.input(Input::Key(Key::Size), 0.0);
+        for key in [Key::Up, Key::Enter] {
+            dock.input(Input::Key(key), 0.0); // the last row
+        }
+        assert!(dock.is_outdated && has_changed(&mut dock, "power_saving", next));
+    }
+}
+
 /// Nobody has it, and no song is searched, until it is added from the menu.
 #[test]
 fn the_tile_of_the_lyrics_has_to_be_added() {

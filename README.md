@@ -312,6 +312,11 @@ The first two go from 1 to 100; night is from 22 to 7. `screen_off` are the minu
 sends nothing or, on Windows, if nobody uses it: only how many minutes have passed is sent. Music and calls keep it on.
 A touch turns it on for a minute, without doing anything else. Without these lines the light is not changed.
 
+With `power_saving = yes`, the screen also goes to sleep as that of a phone, even while you use the PC: without a touch, it is
+dimmed after 30 seconds (`dim_after`) and turned off after 120 (`sleep_after`). Another song, a message, or an AI that finishes or
+needs you turn it on for a moment. With `auto`, only when the battery is low: from 40 % until it goes over 50 %. It can also be changed by
+touching an empty place: **Size and theme**, **Save battery**.
+
 ### In a terminal
 
 A terminal with sixel (Windows Terminal 1.22 or later) shows an **exact copy** of the screen

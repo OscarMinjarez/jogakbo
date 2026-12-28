@@ -81,6 +81,13 @@ impl Messages {
         Some(self.data.as_ref()?.last.as_ref()?.app)
     }
 
+    /// Its app, who sent it and how many notices that app has.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn latest(&self) -> Option<(&'static str, String, u64)> {
+        let message = self.data.as_ref()?.last.as_ref()?;
+        Some((message.app.key, message.sender.clone(), message.count))
+    }
+
     pub fn render(&self, span: Span, step: i32, now: f64) -> Image {
         let elapsed = (now - self.received).max(0.0);
         match self.data.as_ref().filter(|_| elapsed < EXPIRE_SECONDS) {

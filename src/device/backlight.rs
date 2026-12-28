@@ -1,69 +1,43 @@
-//! The light of the screen, which is what uses the most battery: less at night, and none while
-//! nobody is there.
-use crate::config::Config;
-use crate::dock::Presence;
+//! The light of the screen, which is what uses the most battery.
 use std::fs;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
 
 const FOLDER: &str = "/sys/class/backlight";
-/// After a touch it stays on this long, whatever happens.
-const AWAKE: Duration = Duration::from_secs(60);
-
-/// What jogakbo.conf asks for. None: as it was.
-struct Rules {
-    /// From 1 to 100.
-    usual: Option<usize>,
-    at_night: Option<usize>,
-    /// Minutes without anybody.
-    off_after: Option<usize>,
-}
 
 pub struct Backlight {
     file: PathBuf,
     max: usize,
     /// When the dock was opened.
-    original: usize,
+    pub original: usize,
     /// What it has now.
     level: usize,
-    rules: Rules,
-    awake_until: Instant,
 }
 
 impl Backlight {
     /// None if this screen has no light that can be changed.
-    pub fn open(config: &Config) -> Option<Backlight> {
+    pub fn open() -> Option<Backlight> {
         let folder = fs::read_dir(FOLDER).ok()?.flatten().next()?.path();
         let read = |name: &str| fs::read_to_string(folder.join(name)).ok()?.trim().parse::<usize>().ok();
         let max = read("max_brightness").filter(|&max| max > 0)?;
         // nobody leaves it off on purpose
         let original = read("brightness").filter(|&level| level > 0).unwrap_or(max);
-        Some(Backlight {
-            file: folder.join("brightness"),
-            max,
-            original,
-            level: original,
-            rules: Rules::from_config(config),
-            awake_until: Instant::now() + AWAKE,
-        })
+        Some(Backlight { file: folder.join("brightness"), max, original, level: original })
     }
 
     pub fn is_off(&self) -> bool {
         self.level == 0
     }
 
-    pub fn wake(&mut self) {
-        self.awake_until = Instant::now() + AWAKE;
+    /// percent: from 1 to 100.
+    pub fn level_of(&self, percent: usize) -> usize {
+        (self.max * percent / 100).max(1)
     }
 
-    pub fn update(&mut self, presence: &Presence) {
-        let is_awake = Instant::now() < self.awake_until;
-        let level = match self.rules.percent(presence, is_awake) {
-            Some(0) => 0,
-            Some(percent) => (self.max * percent / 100).max(1),
-            None => self.original,
-        };
-        self.set(level);
+    /// One step towards this level. It goes up at once, but down little by little, so that there is
+    /// time to touch it. True if there are steps left.
+    pub fn go_to(&mut self, level: usize) -> bool {
+        self.set(next_level(self.level, level));
+        self.level > level
     }
 
     fn set(&mut self, level: usize) {
@@ -80,36 +54,19 @@ impl Drop for Backlight {
     }
 }
 
-impl Rules {
-    fn from_config(config: &Config) -> Rules {
-        Rules {
-            usual: config.number("brightness", 1, 100),
-            at_night: config.number("night_brightness", 1, 100),
-            off_after: config.number("screen_off", 1, 24 * 60),
-        }
-    }
-
-    fn percent(&self, presence: &Presence, is_awake: bool) -> Option<usize> {
-        let is_alone = self.off_after.is_some_and(|minutes| presence.minutes_alone >= minutes as f64);
-        if is_alone && !is_awake {
-            Some(0)
-        } else if presence.is_night {
-            self.at_night.or(self.usual)
-        } else {
-            self.usual
-        }
+fn next_level(current: usize, wanted: usize) -> usize {
+    match current.checked_sub(wanted) {
+        Some(excess) => current - excess.div_ceil(2),
+        None => wanted,
     }
 }
 
 #[test]
-fn light() {
-    let rules = Rules::from_config(&Config::from_text("brightness=30\nnight_brightness=8\nscreen_off=5"));
-    let percent = |minutes_alone, is_night, is_awake| {
-        rules.percent(&Presence { minutes_alone, is_night }, is_awake).unwrap()
-    };
-    assert_eq!([percent(0.0, false, false), percent(4.9, true, false)], [30, 8]);
-    assert_eq!([percent(5.0, false, false), percent(500.0, true, true)], [0, 8]);
-
-    let untouched = Rules::from_config(&Config::from_text("brightness = auto\nscreen_off = 0"));
-    assert_eq!(untouched.percent(&Presence { minutes_alone: 1e6, is_night: true }, false), None);
+fn little_by_little() {
+    let mut levels = vec![600];
+    while levels[levels.len() - 1] > 0 {
+        levels.push(next_level(levels[levels.len() - 1], 0));
+    }
+    assert!(levels[1] == 300 && (8..14).contains(&levels.len()));
+    assert_eq!([next_level(0, 600), next_level(600, 600), next_level(201, 200)], [600, 600, 200]);
 }

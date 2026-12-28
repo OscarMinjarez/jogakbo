@@ -312,6 +312,11 @@ Las dos primeras van de 1 a 100; la noche es de 22 a 7. `screen_off` son los min
 envía nada o, en Windows, si nadie la usa: solo se envía cuántos minutos han pasado. La música y las llamadas la mantienen
 encendida. Un toque la enciende un minuto, sin hacer nada más. Sin estas líneas, la luz no se cambia.
 
+Con `power_saving = yes`, la pantalla también se duerme como la de un teléfono, aunque estés usando la PC: si no la tocas, se
+atenúa a los 30 segundos (`dim_after`) y se apaga a los 120 (`sleep_after`). Otra canción, un mensaje, o una IA que termina o te
+necesita la encienden un momento. Con `auto`, solo si queda poca batería: desde 40 % hasta que pase de 50 %. También se cambia tocando un
+lugar vacío: **Tamaño y tema**, **Ahorrar batería**.
+
 ### En una terminal
 
 En una terminal con sixel (Windows Terminal 1.22 o posterior) se ve una **copia exacta** de la

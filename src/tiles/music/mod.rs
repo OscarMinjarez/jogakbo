@@ -232,6 +232,13 @@ impl Music {
         self.track.as_ref().is_some_and(|track| track.playing)
     }
 
+    /// Title and artist.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn song_playing(&self) -> Option<(String, String)> {
+        let track = self.track.as_ref().filter(|track| track.playing)?;
+        Some((track.title.clone(), track.artist.clone()))
+    }
+
     /// Color of the bars, taken from the cover.
     pub fn color(&self) -> Pixel {
         self.artwork

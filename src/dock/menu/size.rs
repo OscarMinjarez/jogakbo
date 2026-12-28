@@ -1,4 +1,4 @@
-//! What is of the whole dock: its theme, the lyrics and how many tiles it has. If they are chosen, it is always the same dock, larger or smaller;
+//! What is of the whole dock: its theme, the lyrics, the battery and how many tiles it has. If they are chosen, it is always the same dock, larger or smaller;
 //! otherwise, as many as fit.
 use super::form::{Control, Form};
 use super::Outcome;
@@ -12,11 +12,14 @@ const SAVE: usize = 2;
 const AUTOMATIC: usize = 3;
 const THEME: usize = 4;
 const LYRICS: usize = 5;
+/// Only where the dock controls the light of the screen.
+const POWER: usize = 6;
 
 pub struct SizeForm {
     pub columns: usize,
     pub rows: usize,
     pub has_lyrics: bool,
+    pub saves_power: Option<bool>,
 }
 
 impl Form for SizeForm {
@@ -25,7 +28,11 @@ impl Form for SizeForm {
     }
 
     fn count(&self) -> usize {
-        LYRICS + 1
+        if self.saves_power.is_some() {
+            POWER + 1
+        } else {
+            POWER
+        }
     }
 
     fn name(&self, i: usize) -> String {
@@ -35,6 +42,8 @@ impl Form for SizeForm {
             SAVE => fill("Always {} x {}", &[&self.columns, &self.rows]),
             AUTOMATIC => tr("As many as fit").into(),
             THEME => tr("Change the theme").into(),
+            POWER if self.saves_power == Some(true) => tr("Do not save battery").into(),
+            POWER => tr("Save battery").into(),
             _ if self.has_lyrics => tr("Hide the lyrics").into(),
             // whoever turns them on has to know where the names of the songs go
             _ => tr("Show lyrics, from lrclib.net").into(),
@@ -64,7 +73,8 @@ impl Form for SizeForm {
             SAVE => Some(Outcome::Size(Some((self.columns, self.rows)))),
             AUTOMATIC => Some(Outcome::Size(None)),
             THEME => Some(Outcome::AskTheme),
-            _ => Some(Outcome::Lyrics),
+            LYRICS => Some(Outcome::Lyrics),
+            _ => Some(Outcome::PowerSaving),
         }
     }
 

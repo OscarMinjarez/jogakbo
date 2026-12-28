@@ -86,6 +86,8 @@ pub enum Outcome {
     Size(Option<(usize, usize)>),
     /// To show them, or to hide them.
     Lyrics,
+    /// To let the screen go to sleep, or not.
+    PowerSaving,
     AskTheme,
     Theme(String),
     EditTheme(Option<String>),
@@ -150,8 +152,8 @@ impl Menu {
     }
 
     /// The options of the whole dock.
-    pub fn dock(columns: usize, rows: usize, has_lyrics: bool) -> Menu {
-        Menu::new(None, Screen::Edit(Box::new(SizeForm { columns, rows, has_lyrics })), 0)
+    pub fn dock(columns: usize, rows: usize, has_lyrics: bool, saves_power: Option<bool>) -> Menu {
+        Menu::new(None, Screen::Edit(Box::new(SizeForm { columns, rows, has_lyrics, saves_power })), 0)
     }
 
     /// current: the theme in use.
@@ -607,7 +609,7 @@ mod tests {
 
     #[test]
     fn choosing_the_size() {
-        let mut menu = Menu::dock(7, 4, false);
+        let mut menu = Menu::dock(7, 4, false, None);
         for target in [Target::Step(0, -1), Target::Step(1, 1), Target::Step(1, 1)] {
             assert_eq!(touch(&mut menu, target), None);
         }
@@ -706,7 +708,7 @@ mod tests {
             for mut menu in [
                 Menu::choose(Cell(0, 0), choices),
                 Menu::edit(None, script, true, kit()),
-                Menu::dock(14, 10, true),
+                Menu::dock(14, 10, true, Some(true)),
             ] {
                 let mut seen = vec![];
                 for _ in 0..menu.count() {

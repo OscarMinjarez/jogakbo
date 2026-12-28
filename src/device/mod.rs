@@ -1,10 +1,12 @@
 //! The dock on the whole screen of a Linux device, without a desktop.
 mod announce;
 mod backlight;
+mod battery;
 mod console;
 mod framebuffer;
 pub mod pipes;
 mod placement;
+mod power;
 mod service;
 mod touch;
 
