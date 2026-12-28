@@ -132,6 +132,10 @@ Si no tienen los tiempos de una canción, se ven varias líneas a la vez, bajo "
 
 También pueden tener **su propio cuadro**, con más líneas y el color principal de la portada de fondo: toca un lugar
 vacío y elige **Letra**, o escribe su lugar, como `lyrics_tile = 3,3 3x2`.
+Toca ese cuadro para que las letras salgan un poco antes o después (`lyrics_offset`, en segundos).
+
+Con `lyrics_backup = yes`, las canciones de las que LRCLIB no tiene los tiempos se buscan también en
+[lrcmux](https://lrcmux.dev) (Deezer, KuGou y YouTube Music), [lrc.red](https://lrc.red) y NetEase Cloud Music, así que también se les envían.
 
 ## Tocarlo
 

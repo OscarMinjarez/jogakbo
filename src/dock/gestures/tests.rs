@@ -325,6 +325,22 @@ fn the_tile_of_the_lyrics_has_to_be_added() {
     assert!(changes.iter().any(|(name, place)| name == "lyrics_tile" && place != "no"));
 }
 
+#[test]
+fn moving_the_lyrics_in_time() {
+    let config = Config::from_text("lyrics_tile = 3,3 3x1\nlyrics_offset = 0.5");
+    let mut dock =
+        Dock::new((Path::new("/nonexistent"), Path::new("/nonexistent")), 1280, 800, None, &config);
+    dock.paint(0.0).unwrap();
+    let place = dock.layout.place(Tile::Lyrics).unwrap();
+    let rect = place_rect(&dock.grid, place);
+    let sooner = ((rect.x + 40) as i32, (rect.y + rect.height - 20) as i32);
+    let before = dock.canvas.shown.clone();
+    touch(&mut dock, 0.1, &[sooner]);
+    assert!(dock.changes.is_empty() && dock.canvas.shown != before);
+    touch(&mut dock, 0.1, &[sooner]);
+    assert!(!dock.is_outdated && has_changed(&mut dock, "lyrics_offset", "0.75"));
+}
+
 /// The key is only for those over the cover.
 #[test]
 fn the_tile_of_the_lyrics_is_apart() {

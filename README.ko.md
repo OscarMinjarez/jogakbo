@@ -122,6 +122,10 @@ aider --notifications-command "bash ~/.local/state/jogakbo/claude-hook.sh aider 
 내용은 보내지 않습니다. 시간 정보가 없는 노래는 "대략적인 가사"로 여러 줄을 한꺼번에 보여 줍니다.
 
 가사만 보여 주는 **타일**도 있습니다. 빈 곳을 눌러 **가사**를 고르거나 `lyrics_tile = 3,3 3x2`처럼 위치를 적으세요.
+그 타일을 누르면 가사를 조금 빠르게 또는 느리게 할 수 있습니다(`lyrics_offset`, 초).
+
+`lyrics_backup = yes`를 적으면 LRCLIB에 시간 정보가 없는 노래를 [lrcmux](https://lrcmux.dev)(Deezer, KuGou, YouTube Music),
+[lrc.red](https://lrc.red), NetEase Cloud Music에서도 찾으며, 그 노래의 정보도 그곳으로 보냅니다.
 
 ## 터치와 마우스
 

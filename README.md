@@ -132,6 +132,10 @@ If they have no times for a song, several lines are seen at once, under "Approxi
 
 They can also have a **tile of their own**, with more lines and the main color of the cover behind: touch an empty
 place and choose **Lyrics**, or write its place, as in `lyrics_tile = 3,3 3x2`.
+Touch that tile to make all the lyrics go a bit sooner or later (`lyrics_offset`, in seconds).
+
+With `lyrics_backup = yes`, the songs whose times LRCLIB does not have are also looked for in
+[lrcmux](https://lrcmux.dev) (Deezer, KuGou and YouTube Music), [lrc.red](https://lrc.red) and NetEase Cloud Music, so they are sent there too.
 
 ## Touch it
 

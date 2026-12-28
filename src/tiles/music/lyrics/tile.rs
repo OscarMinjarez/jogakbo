@@ -2,7 +2,7 @@
 //! dimmer, and the color of the cover behind.
 use super::approximate::Approximate;
 use super::draw::{fit, styles, wrap, Style};
-use super::{Lines, Status, Text};
+use super::{timing, Lines, Status, Text, Timing};
 use crate::graphics::{blend, mix, Font, Image, Pixel, Span, BLACK, CLEAR, WHITE};
 use crate::lang::tr;
 
@@ -14,9 +14,19 @@ const DIMMED: [u32; 3] = [35, 50, 60];
 /// What is seen in a pause of the voice.
 const PAUSE: &str = "...";
 
-/// fonts: from the largest to the smallest.
-pub fn draw_tile(span: Span, status: &Status, position: f64, background: Pixel, fonts: [&Font; 3]) -> Image {
-    let mut tile = Image::new(span.width(), span.height(), background);
+/// position: second of the song. fonts: from the largest to the smallest.
+pub fn draw_tile(
+    span: Span,
+    status: &Status,
+    (position, now): (f64, f64),
+    timing: &Timing,
+    background: Pixel,
+    fonts: [&Font; 3],
+) -> Image {
+    // the line that is being sung is seen above the buttons, to compare it with the voice
+    let hidden = if timing.is_shown(now) { timing::HEIGHT } else { 0 };
+    let mut tile = Image::new(span.width(), span.height() - hidden, background);
+    let position = position + timing.offset;
     let text = text_color(background);
     let [_, medium, small] = fonts;
     let (current, others) = if span.columns > 1 {
@@ -33,6 +43,11 @@ pub fn draw_tile(span: Span, status: &Status, position: f64, background: Pixel, 
             let color = mix(text, background, DIMMED[0]);
             draw_message(&mut tile, message(status), color, others);
         }
+    }
+    if timing.is_shown(now) {
+        let lyrics = std::mem::replace(&mut tile, Image::new(span.width(), span.height(), background));
+        tile.paste(&lyrics, 0, 0);
+        timing.draw(&mut tile, background, text);
     }
     tile
 }
@@ -185,7 +200,9 @@ mod tests {
         let lines = Lines::parse("[00:01.00] one\n[00:05.00] two\n[00:09.00] three", &small).unwrap();
         let text = Text::Timed(lines);
         let status = Status::Found(&text);
-        let draw = |span, second| draw_tile(span, &status, second, BLACK, [&large, &medium, &small]);
+        let draw = |span, second| {
+            draw_tile(span, &status, (second, 0.0), &Timing::default(), BLACK, [&large, &medium, &small])
+        };
         let tile = draw(Span::new(2, 2), 6.0);
         let has =
             |rows: std::ops::Range<usize>, color| rows.into_iter().any(|y| tile.row(y).contains(&color));
@@ -203,7 +220,15 @@ mod tests {
         let text = (0..20).map(|i| format!("line {i}\n")).collect::<String>();
         let text = Text::Approximate(Approximate::new(&text, 200.0, &small).unwrap());
         let draw = |span, second| {
-            draw_tile(span, &Status::Found(&text), second, BLACK, [&large, &medium, &small]).pixels
+            draw_tile(
+                span,
+                &Status::Found(&text),
+                (second, 0.0),
+                &Timing::default(),
+                BLACK,
+                [&large, &medium, &small],
+            )
+            .pixels
         };
         for span in [Span::new(1, 1), Span::new(3, 1), Span::new(2, 2)] {
             assert_ne!(draw(span, 0.0), draw(span, 150.0));

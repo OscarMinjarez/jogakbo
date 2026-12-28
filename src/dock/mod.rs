@@ -110,7 +110,8 @@ impl Dock {
             canvas: Canvas::new(&grid, output),
             grid,
             font: font::small(),
-            music: Music::new(),
+            music: Music::new()
+                .with_lyrics_options(config.get("lyrics_backup") == Some("yes"), config.get("lyrics_offset")),
             weather: Weather::new(),
             messages: Messages::new(),
             pc: Pc::new(),
@@ -294,7 +295,7 @@ impl Dock {
         let Some(place) = self.layout.place(tile) else { return };
         // these have no animation of their own: a border says that they were touched
         let is_pressed = self.poked(tile).is_some_and(|steps| steps < PRESSED_STEPS);
-        if is_pressed && matches!(tile, Tile::Messages | Tile::Pc | Tile::Mic | Tile::Lyrics) {
+        if is_pressed && matches!(tile, Tile::Messages | Tile::Pc | Tile::Mic) {
             let (width, height) = (image.width as i32, image.height as i32);
             image.outline(0, 0, width, height, PRESSED_BORDER, theme().bright);
         }

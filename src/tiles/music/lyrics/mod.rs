@@ -1,13 +1,17 @@
 //! The lyrics of the song, from lrclib.net. Only if jogakbo.conf has "lyrics = yes" or a place for
 //! their tile, because the title, the artist and the length of each song are sent there.
 mod approximate;
+mod backup;
 mod draw;
 mod lines;
 mod lrclib;
+mod matching;
 mod tile;
+mod timing;
 
 pub use draw::HEIGHT;
 pub use tile::{draw_tile, main_color};
+pub use timing::Timing;
 
 use crate::graphics::{Font, Image};
 use approximate::Approximate;
@@ -18,7 +22,7 @@ use std::thread;
 
 /// Songs that are skipped sooner than this are not searched.
 const SETTLE_SECONDS: f64 = 2.0;
-/// Without internet, it tries again after this long.
+/// Without internet, it tries again after this long, or with the next song.
 const RETRY_SECONDS: f64 = 60.0;
 /// Songs whose lyrics are kept in memory.
 const MAX_REMEMBERED: usize = 20;
@@ -81,9 +85,12 @@ pub enum Status<'a> {
 #[derive(Default)]
 pub struct Lyrics {
     pub is_enabled: bool,
+    /// Whether to look in other places for what lrclib.net does not have.
+    pub has_backup: bool,
     song: Option<Song>,
     since: f64,
-    search: Option<(Song, Receiver<Answer>)>,
+    /// Those of the songs from before may still be going.
+    searches: Vec<(Song, Receiver<Answer>)>,
     retry_at: f64,
     /// The songs already searched, the latest one at the end.
     remembered: Vec<(Song, Option<Text>)>,
@@ -98,11 +105,14 @@ impl Lyrics {
         if self.song != song {
             self.song = song;
             self.since = now;
+            self.retry_at = 0.0;
         }
         self.receive(font, now);
         let is_settled = now - self.since >= SETTLE_SECONDS && now >= self.retry_at;
-        if is_settled && self.search.is_none() && self.remembered().is_none() {
-            self.search = self.song.clone().map(search);
+        if is_settled && self.remembered().is_none() {
+            let song = self.song.clone();
+            let song = song.filter(|song| self.searches.iter().all(|(other, _)| other != song));
+            self.searches.extend(song.map(|song| search(song, self.has_backup)));
         }
     }
 
@@ -128,16 +138,19 @@ impl Lyrics {
     }
 
     fn receive(&mut self, font: &Font, now: f64) {
-        let Some((song, answers)) = &self.search else { return };
-        match answers.try_recv() {
-            Err(TryRecvError::Empty) => return,
-            Ok(Ok(found)) => {
-                let text = found.and_then(|found| Text::new(&found, song, font));
-                self.remember(song.clone(), text);
+        for (song, answers) in std::mem::take(&mut self.searches) {
+            match answers.try_recv() {
+                Err(TryRecvError::Empty) => self.searches.push((song, answers)),
+                Ok(Ok(found)) => {
+                    let text = found.and_then(|found| Text::new(&found, &song, font));
+                    self.remember(song, text);
+                }
+                Ok(Err(_)) | Err(TryRecvError::Disconnected) if self.song.as_ref() == Some(&song) => {
+                    self.retry_at = now + RETRY_SECONDS;
+                }
+                _ => {}
             }
-            Ok(Err(_)) | Err(TryRecvError::Disconnected) => self.retry_at = now + RETRY_SECONDS,
         }
-        self.search = None;
     }
 
     pub(super) fn remember(&mut self, song: Song, text: Option<Text>) {
@@ -148,9 +161,48 @@ impl Lyrics {
     }
 }
 
-fn search(song: Song) -> (Song, Receiver<Answer>) {
+fn search(song: Song, has_backup: bool) -> (Song, Receiver<Answer>) {
     let (sender, answers) = channel();
     let wanted = song.clone();
-    thread::spawn(move || sender.send(lrclib::find(&wanted)));
+    thread::spawn(move || sender.send(find(&wanted, has_backup)));
     (song, answers)
+}
+
+/// Those with times first, wherever they are.
+fn find(song: &Song, has_backup: bool) -> Answer {
+    let answer = lrclib::find(song);
+    if !has_backup || matches!(answer, Ok(Some(Found::Timed(_)))) {
+        return answer;
+    }
+    backup::find(song).map_or(answer, |lyrics| Ok(Some(Found::Timed(lyrics))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::graphics::font;
+
+    #[test]
+    fn a_failure_does_not_stop_the_next_song() {
+        let font = font::small();
+        let song = |title: &str| Song::new(title, "Someone", 200.0);
+        let mut lyrics = Lyrics { is_enabled: true, ..Lyrics::default() };
+        lyrics.follow(song("one"), &font, 0.0);
+        let (fails, answers) = channel();
+        lyrics.searches.push((song("one").unwrap(), answers));
+        fails.send(Err(lrclib::Unreachable)).unwrap();
+        lyrics.follow(song("one"), &font, 1.0);
+        assert!(matches!(lyrics.status(1.0), Status::Offline));
+
+        // one that is slow is still useful if the song is heard again
+        let (slow, answers) = channel();
+        lyrics.searches.push((song("one").unwrap(), answers));
+        lyrics.follow(song("two"), &font, 2.0);
+        assert!(matches!(lyrics.status(2.0), Status::Searching));
+        slow.send(Ok(Some(Found::Timed("[00:01.00] text".into())))).unwrap();
+        lyrics.follow(song("two"), &font, 3.0);
+        assert!(lyrics.searches.is_empty() && matches!(lyrics.status(3.0), Status::Searching));
+        lyrics.follow(song("one"), &font, 3.5);
+        assert!(lyrics.text().is_some());
+    }
 }

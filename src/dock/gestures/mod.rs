@@ -334,10 +334,10 @@ impl Dock {
                 self.poke(tile);
             }
             Tile::Lyrics => {
-                if self.music.is_spotify() {
-                    self.commands.push(Command::Open("spotify"));
-                    self.poke(tile);
-                }
+                let Some(place) = self.layout.place(tile) else { return };
+                let offset = self.music.tap_lyrics(place.span, x, y, now);
+                self.changes.extend(offset.map(|offset| ("lyrics_offset".into(), offset)));
+                self.is_stale = true;
             }
             Tile::Volume if self.volume.grab(y) => self.commands.extend(self.volume.slide(x, now)),
             Tile::Volume => self.commands.extend(self.volume.tap(x, y, now)),

@@ -7,7 +7,7 @@ use crate::graphics::{font, theme, Font, Image, Pixel, Span, CLEAR, GRAY, GREEN,
 use crate::input::Command;
 use crate::lang::tr;
 use crate::receive::base64;
-use lyrics::{Lyrics, Song};
+use lyrics::{Lyrics, Song, Timing};
 use serde_json::Value;
 use std::rc::Rc;
 use std::{path::Path, time::SystemTime};
@@ -80,6 +80,8 @@ pub struct Music {
     song_since: f64,
     has_buttons: bool,
     lyrics: Lyrics,
+    /// How much sooner or later they go.
+    timing: Timing,
     /// Whether they go over the cover.
     has_lyrics_over: bool,
     /// The last button that was pressed, and when.
@@ -169,6 +171,7 @@ impl Music {
             song_since: 0.0,
             has_buttons: true,
             lyrics: Lyrics::default(),
+            timing: Timing::default(),
             has_lyrics_over: false,
             pressed: None,
         }
@@ -296,7 +299,7 @@ impl Music {
             tile.paste(&artwork.background.upscale(COVER_SCALE), 0, 0);
         }
         if let Some(text) = lyrics {
-            text.draw(&mut tile, position, [&self.large, &self.medium, &self.small]);
+            text.draw(&mut tile, position + self.timing.offset, [&self.large, &self.medium, &self.small]);
         }
 
         let top = self.text_top(span);
@@ -320,6 +323,14 @@ impl Music {
         tile
     }
 
+    /// Whether to look in other places for the lyrics that lrclib.net does not have.
+    /// offset: how many seconds sooner they go.
+    pub fn with_lyrics_options(mut self, has_backup: bool, offset: Option<&str>) -> Music {
+        self.lyrics.has_backup = has_backup;
+        self.timing = Timing::parse(offset);
+        self
+    }
+
     /// Looks for the lyrics of what is playing, to show them over the cover or in their own tile.
     pub fn follow_lyrics(&mut self, over: bool, in_tile: bool, now: f64) {
         self.has_lyrics_over = over;
@@ -332,12 +343,19 @@ impl Music {
         let status = self.lyrics.status(now);
         let color = self.track.as_ref().filter(|track| track.app == "Spotify");
         let color = color.and_then(|track| track.main_color).unwrap_or(theme().background);
-        lyrics::draw_tile(span, &status, self.position(now), color, [&self.large, &self.medium, &self.small])
+        lyrics::draw_tile(
+            span,
+            &status,
+            (self.position(now), now),
+            &self.timing,
+            color,
+            [&self.large, &self.medium, &self.small],
+        )
     }
 
-    /// Whether what is playing comes from Spotify.
-    pub fn is_spotify(&self) -> bool {
-        self.track.as_ref().is_some_and(|track| track.app == "Spotify")
+    /// Shows the buttons to move the lyrics in time, or uses them. The new value to save, if any.
+    pub fn tap_lyrics(&mut self, span: Span, x: i32, y: i32, now: f64) -> Option<String> {
+        self.timing.tap(span, x, y, now).then(|| self.timing.offset.to_string())
     }
 
     /// A musical note.
