@@ -54,6 +54,12 @@ impl Frame {
     }
 }
 
+/// The last row stays free: in most terminals, an image there would scroll everything.
+pub fn free_rows() -> usize {
+    let is_safe = std::env::var("TERM_PROGRAM").is_ok_and(|name| name == "madang");
+    usize::from(!is_safe)
+}
+
 /// Where the image comes from.
 pub trait Source {
     /// The image for a terminal of this size, in cells, and with cells of this size, in pixels.

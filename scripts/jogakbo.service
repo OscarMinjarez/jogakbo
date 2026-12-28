@@ -6,7 +6,8 @@ After=systemd-user-sessions.service rotate-console.service girar-consola.service
 Group=jogakbo
 RuntimeDirectory=jogakbo
 RuntimeDirectoryMode=0775
-RuntimeDirectoryPreserve=restart
+# the PC stays connected, for the dock in a terminal of this device
+RuntimeDirectoryPreserve=yes
 ExecStart=/opt/jogakbo/jogakbo service
 Restart=on-failure
 RestartSec=3

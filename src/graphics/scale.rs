@@ -7,6 +7,9 @@ const ONE: u64 = 256;
 /// If it is this close to a whole number of times, it is made exact, which looks sharper.
 const NEARLY: f64 = 0.04;
 
+/// Up to here nobody notices that it is a bit wider or higher, and it is better than an empty strip.
+const STRETCH: f64 = 1.15;
+
 pub struct Scaler {
     pub from: (usize, usize),
     pub to: (usize, usize),
@@ -22,7 +25,19 @@ impl Scaler {
         let whole = times.floor();
         let times = if whole >= 1.0 && times - whole < NEARLY { whole } else { times };
         let side = |length: usize| ((length as f64 * times) as usize).max(1);
-        let to = (side(from.0), side(from.1));
+        Scaler::exact(from, (side(from.0), side(from.1)))
+    }
+
+    /// The same, but without leaving strips around if they would be narrow.
+    pub fn filling(from: (usize, usize), space: (usize, usize)) -> Scaler {
+        let (across, down) = (space.0 as f64 / from.0 as f64, space.1 as f64 / from.1 as f64);
+        if from == space || across.max(down) > across.min(down) * STRETCH {
+            return Scaler::new(from, space);
+        }
+        Scaler::exact(from, space)
+    }
+
+    fn exact(from: (usize, usize), to: (usize, usize)) -> Scaler {
         Scaler { from, to, columns: covered(from.0, to.0), rows: covered(from.1, to.1) }
     }
 
@@ -117,6 +132,9 @@ mod tests {
         assert_eq!(to((2560, 1600)), (2560, 1600));
         assert_eq!(to((640, 4000)), (640, 400));
         assert_eq!(to((1920, 1080)), (1728, 1080));
+        let filling = |space| Scaler::filling((1280, 800), space).to;
+        assert_eq!(filling((1272, 700)), (1272, 700));
+        assert_eq!(filling((640, 4000)), (640, 400));
     }
 
     #[test]

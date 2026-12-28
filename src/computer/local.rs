@@ -6,7 +6,7 @@ use crate::config::{self, Config};
 use crate::dock::Dock;
 use crate::graphics::{Grid, Pixel, Scaler};
 use crate::input::{Command, Input};
-use crate::terminal::{Frame, Size, Source};
+use crate::terminal::{free_rows, Frame, Size, Source};
 use crate::tiles::custom::RESULT_PREFIX;
 use crate::tiles::seconds;
 use crate::tiles::Custom;
@@ -97,14 +97,21 @@ impl Local {
         }
     }
 
+    #[cfg(any(windows, target_os = "linux"))]
     fn obey(&mut self, command: Command) {
-        #[cfg(any(windows, target_os = "linux"))]
-        if let Some(data) = &self.data {
-            super::obey(command, &data.mixer);
+        match &self.data {
+            Some(data) => super::obey(command, &data.mixer),
+            // the data is of another PC, and so are its buttons
+            #[cfg(target_os = "linux")]
+            None => crate::device::pipes::ask_the_pc(vec![command]),
+            #[cfg(windows)]
+            None => {}
         }
-        #[cfg(not(any(windows, target_os = "linux")))]
-        drop(command); // there is nobody to obey yet
     }
+
+    /// There is nobody to obey yet.
+    #[cfg(not(any(windows, target_os = "linux")))]
+    fn obey(&mut self, _: Command) {}
 }
 
 /// Creates the folder, without the data from the last time.
@@ -130,7 +137,7 @@ impl Source for Local {
         let chosen = self.config.grid();
         let max = if chosen.is_some() { MAX_IMAGE } else { MAX_SIZE };
         let width = (columns * cell_width).min(max.0);
-        let height = (rows.saturating_sub(1) * cell_height).saturating_sub(SPARE_ROWS).min(max.1);
+        let height = (rows.saturating_sub(free_rows()) * cell_height).saturating_sub(SPARE_ROWS).min(max.1);
         let (dock_width, dock_height) =
             chosen.map_or((width, height), |(columns, rows)| Grid::size_for(columns, rows));
         let grid = Grid::new(dock_width, dock_height);
@@ -216,7 +223,7 @@ struct ScaledView {
 
 impl ScaledView {
     fn new(size: Size, space: Size) -> ScaledView {
-        let scaler = Scaler::new(size, space);
+        let scaler = Scaler::filling(size, space);
         let result = vec![0; scaler.to.0 * scaler.to.1];
         ScaledView { scaler, space, source: vec![], result }
     }

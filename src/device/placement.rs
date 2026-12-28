@@ -15,7 +15,7 @@ pub type Area = (usize, usize, usize, usize);
 
 impl Placement {
     pub fn new(dock: (usize, usize), (width, height): (usize, usize)) -> Placement {
-        let scaler = Scaler::new(dock, (width, height));
+        let scaler = Scaler::filling(dock, (width, height));
         let (left, top) = ((width - scaler.to.0) / 2, (height - scaler.to.1) / 2);
         Placement { scaler, left, top, width, height }
     }

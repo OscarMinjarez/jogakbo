@@ -3,7 +3,7 @@
 //! The image is split into blocks that start on whole cells, and only the ones that change are
 //! sent. A gap is left at the top so that the fat pixels of the music tile, which are 6 pixels
 //! tall, line up with the bands of the format, which are too.
-use super::{Frame, Size};
+use super::{free_rows, Frame, Size};
 use crate::graphics::{Pixel, BLACK};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
@@ -54,9 +54,9 @@ impl PixelView {
         self.frame.height + self.lift
     }
 
-    /// The last row of the terminal stays free: writing there would scroll it.
     pub fn fits(&self, (columns, rows): Size) -> bool {
-        columns * self.cell.0 >= self.frame.width && rows.saturating_sub(1) * self.cell.1 >= self.height()
+        columns * self.cell.0 >= self.frame.width
+            && rows.saturating_sub(free_rows()) * self.cell.1 >= self.height()
     }
 
     /// Everything will be sent again.
@@ -69,7 +69,7 @@ impl PixelView {
     fn origin(&self, (columns, rows): Size) -> Size {
         let width = self.frame.width.div_ceil(self.cell.0);
         let height = self.height().div_ceil(self.cell.1);
-        ((columns - width) / 2, (rows - 1 - height) / 2)
+        ((columns - width) / 2, (rows - free_rows() - height) / 2)
     }
 
     /// Pixel of the image in the middle of a cell; the cells count from 1.

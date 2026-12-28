@@ -46,6 +46,7 @@ pub fn service() -> Result<(), String> {
             libc::signal(signal, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
         }
     }
+    let _copy = PublicCopy;
     let _console = Console::open(config.number("tty", 1, 63).unwrap_or(USUAL_CONSOLE) as i32)?;
     let updates = Checker::start(&config);
     announce::start();
@@ -197,6 +198,15 @@ fn create_copy((width, height): (usize, usize)) -> io::Result<File> {
     let copy = OpenOptions::new().write(true).create_new(true).mode(0o644).open(&path)?;
     copy.set_len((width * height * 4) as u64)?;
     Ok(copy)
+}
+
+/// Dropping it, nobody sees an old image as if it were the dock.
+struct PublicCopy;
+
+impl Drop for PublicCopy {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(PUBLIC);
+    }
 }
 
 /// The fingers on the screen, and what is touched in a terminal that shows it.
