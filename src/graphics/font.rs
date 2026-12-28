@@ -290,6 +290,11 @@ impl PixelFont {
 }
 
 impl Font {
+    /// Whether its letters are made of squares.
+    pub fn is_pixel(&self) -> bool {
+        self.smooth.is_none()
+    }
+
     pub fn has(&self, character: char) -> bool {
         self.smooth_for(character).is_some() || self.pixel.has(character)
     }

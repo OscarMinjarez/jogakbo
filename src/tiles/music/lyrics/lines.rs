@@ -41,6 +41,12 @@ fn parse_line(line: &str, font: &Font) -> Vec<(f64, String)> {
     seconds.into_iter().map(|second| (second, text.clone())).collect()
 }
 
+/// The second in which each line starts, in the order in which they are written.
+pub fn times(text: &str) -> Vec<f64> {
+    let lines = text.lines().take(MAX_LINES);
+    lines.filter_map(|line| parse_time(line.trim().strip_prefix('[')?.split_once(']')?.0)).collect()
+}
+
 fn parse_time(text: &str) -> Option<f64> {
     let (minutes, seconds) = text.split_once(':')?;
     let seconds: f64 = seconds.parse().ok().filter(|seconds| (0.0..60.0).contains(seconds))?;
