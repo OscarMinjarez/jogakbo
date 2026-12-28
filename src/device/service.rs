@@ -1,5 +1,6 @@
 //! service: keeps the dock on the screen, and attends to whoever touches it.
 use super::announce;
+use super::backlight::Backlight;
 use super::console::Console;
 use super::framebuffer::Framebuffer;
 use super::pipes::{self, TOUCHES};
@@ -26,6 +27,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 const USUAL_CONSOLE: usize = 7;
 const STEP: Duration = Duration::from_millis(200);
+/// While the screen is off, only whoever watches from a terminal sees it.
+const STEP_WHEN_OFF: Duration = Duration::from_secs(1);
 /// Between two images while something is moved: about 60 per second.
 const TOUCH_PAUSE: Duration = Duration::from_millis(15);
 const FIND_TOUCH: Duration = Duration::from_secs(10);
@@ -48,6 +51,7 @@ pub fn service() -> Result<(), String> {
     let _console = Console::open(config.number("tty", 1, 63).unwrap_or(USUAL_CONSOLE) as i32)?;
     let updates = Checker::start(&config);
     announce::start();
+    let mut light = Backlight::open(&config);
 
     let mut changes: Vec<(String, String)> = vec![];
 
@@ -60,11 +64,22 @@ pub fn service() -> Result<(), String> {
             (dock, touches) = open_dock(&config)?;
             dock.keep(custom);
         }
-        let next_step = Instant::now() + STEP;
+        if let Some(light) = &mut light {
+            light.update(&dock.presence(now()));
+        }
+        let is_off = light.as_ref().is_some_and(Backlight::is_off);
+        touches.only_wake = is_off;
+        let next_step = Instant::now() + if is_off { STEP_WHEN_OFF } else { STEP };
         dock.notice = updates.notice();
         dock.paint(now()).map_err(|e| fill("Cannot draw: {}", &[&e]))?;
         touches.find_screen();
         while let Some(inputs) = touches.wait(next_step) {
+            if let Some(light) = light.as_mut().filter(|_| std::mem::take(&mut touches.is_touched)) {
+                light.wake();
+                if is_off {
+                    break;
+                }
+            }
             for input in &inputs {
                 dock.input(*input, now());
             }
@@ -187,6 +202,12 @@ struct Touches {
     touch_screen: Option<TouchScreen>,
     find_at: Instant,
     terminal: Option<File>,
+    /// The glass was touched since the last time somebody looked.
+    is_touched: bool,
+    /// The screen is off: a touch only turns it on.
+    only_wake: bool,
+    /// That finger is still there.
+    is_waking: bool,
     /// A line from the terminal that is not complete.
     pending: String,
 }
@@ -199,6 +220,9 @@ impl Touches {
             touch_screen: None,
             find_at: Instant::now(),
             terminal: pipes::open_for_reading(TOUCHES, libc::O_NONBLOCK),
+            is_touched: false,
+            only_wake: false,
+            is_waking: false,
             pending: String::new(),
         }
     }
@@ -227,6 +251,8 @@ impl Touches {
         if files[0].revents != 0 {
             match self.touch_screen.as_mut().and_then(|touch_screen| touch_screen.read(&self.screen)) {
                 Some(touched) => {
+                    self.is_touched |= !touched.is_empty();
+                    let touched = self.without_waking(touched);
                     let placement = self.placement.as_ref();
                     let convert = |x, y| Some(placement.map_or((x, y), |place| place.point((x, y))));
                     inputs.extend(touched.into_iter().filter_map(|input| input.map_position(convert)));
@@ -238,6 +264,16 @@ impl Touches {
             inputs.extend(self.read_terminal());
         }
         Some(inputs)
+    }
+
+    /// Nobody wants to pause the music only to see the dock.
+    fn without_waking(&mut self, touched: Vec<Input>) -> Vec<Input> {
+        self.is_waking |= self.only_wake && !touched.is_empty();
+        if !self.is_waking {
+            return touched;
+        }
+        self.is_waking = !touched.iter().any(|input| matches!(input, Input::Release(..)));
+        vec![]
     }
 
     fn read_terminal(&mut self) -> Vec<Input> {

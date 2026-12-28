@@ -290,6 +290,22 @@ El tamaño, el giro y el lugar de cada cuadro se detectan solos. Se cambian en
 | `jogakbo info` | qué pantalla se detecta y dónde queda cada cuadro |
 | `jogakbo simulate 1920x1080 salida.png` | imagen de cómo quedaría en otra pantalla |
 
+### Ahorrar batería
+
+La luz de la pantalla gasta mucho más que el dock. En `/etc/jogakbo.conf`, por ejemplo:
+
+```
+brightness = 30
+night_brightness = 8
+screen_off = 5
+```
+
+Las dos primeras van de 1 a 100; la noche es de 22 a 7. `screen_off` son los minutos para apagar la pantalla si la PC no
+envía nada o, en Windows, si nadie la usa: solo se envía cuántos minutos han pasado. La música y las llamadas la mantienen
+encendida. Un toque la enciende un minuto, sin hacer nada más. Sin estas líneas, la luz no se cambia.
+
+### En una terminal
+
 En una terminal con sixel (Windows Terminal 1.22 o posterior) se ve una **copia exacta** de la
 pantalla si la ventana es bastante grande: 128×42 para 1280×800. Si no, sale una versión con
 bloques de color.

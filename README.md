@@ -290,6 +290,22 @@ Size, rotation and the place of each tile are detected automatically. Change the
 | `jogakbo info` | which screen is detected and where each tile goes |
 | `jogakbo simulate 1920x1080 output.png` | image of how it would look on another screen |
 
+### Saving battery
+
+The light of the screen uses much more than the dock. In `/etc/jogakbo.conf`, for example:
+
+```
+brightness = 30
+night_brightness = 8
+screen_off = 5
+```
+
+The first two go from 1 to 100; night is from 22 to 7. `screen_off` are the minutes until the screen turns off if the PC
+sends nothing or, on Windows, if nobody uses it: only how many minutes have passed is sent. Music and calls keep it on.
+A touch turns it on for a minute, without doing anything else. Without these lines the light is not changed.
+
+### In a terminal
+
 A terminal with sixel (Windows Terminal 1.22 or later) shows an **exact copy** of the screen
 if the window is big enough: 128×42 for 1280×800. Otherwise you get a version made of
 colored blocks.

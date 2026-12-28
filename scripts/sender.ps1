@@ -76,6 +76,9 @@ public static class DockPc{
   [StructLayout(LayoutKind.Sequential)] class Mem{public uint len=64;public uint load;public ulong total,free,a,b,c,d,e;}
   [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle,out long kernel,out long user);
   [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx([In,Out] Mem m);
+  [StructLayout(LayoutKind.Sequential)] struct LastInput{public uint len,time;}
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput i);
+  public static uint IdleMinutes(){LastInput i=new LastInput(); i.len=8; if(!GetLastInputInfo(ref i))return 0; return unchecked((uint)Environment.TickCount-i.time)/60000;}
   static long n0,t0;
   public static double Cpu(){long n,k,u; if(!GetSystemTimes(out n,out k,out u))return 0; long t=k+u,dt=t-t0,dn=n-n0; t0=t;n0=n; return dt<=0?0:Math.Max(0,Math.Min(100,100.0*(dt-dn)/dt));}
   public static double[] Memory(){Mem m=new Mem(); GlobalMemoryStatusEx(m); double g=1073741824.0; return new double[]{(m.total-m.free)/g,m.total/g};}
@@ -83,7 +86,7 @@ public static class DockPc{
 '@
 [void][DockPc]::Cpu()
 function Machine{ $r=[DockPc]::Memory()
-  [ordered]@{cpu=[math]::Round([DockPc]::Cpu(),1);used=[math]::Round($r[0],1);total=[math]::Round($r[1],1);utc=[int][TimeZoneInfo]::Local.GetUtcOffset([DateTime]::Now).TotalMinutes} }
+  [ordered]@{cpu=[math]::Round([DockPc]::Cpu(),1);used=[math]::Round($r[0],1);total=[math]::Round($r[1],1);utc=[int][TimeZoneInfo]::Local.GetUtcOffset([DateTime]::Now).TotalMinutes;idle=[int][DockPc]::IdleMinutes()} }
 function Ascii($t){[regex]::Replace($t,'[^\x20-\x7e]',{param($c)'\u{0:x4}' -f [int][char]$c.Value})}
 $ssh=$null;$retryAt=[DateTime]::MinValue;$trackKey='';$changedAt=[DateTime]::Now;$cover=$null;$sent='';$sentAt=[DateTime]::MinValue;$checked=0;$lastApp='';$weatherSent='';$weatherSentAt=$weatherReadAt=$messagesSentAt=$messagesReadAt=$pcSentAt=[DateTime]::MinValue;$messagesSent=''
 $end=if($Seconds){[DateTime]::Now.AddSeconds($Seconds)}else{[DateTime]::MaxValue}

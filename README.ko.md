@@ -275,6 +275,22 @@ curl -fsSL https://raw.githubusercontent.com/OscarMinjarez/jogakbo/main/install.
 | `jogakbo info` | 감지된 화면과 각 타일의 위치 |
 | `jogakbo simulate 1920x1080 output.png` | 다른 화면에서의 모습을 이미지로 저장 |
 
+### 배터리 아끼기
+
+화면 밝기가 독보다 전력을 훨씬 많이 씁니다. `/etc/jogakbo.conf` 예:
+
+```
+brightness = 30
+night_brightness = 8
+screen_off = 5
+```
+
+앞의 두 값은 1에서 100까지이며, 밤은 22시부터 7시까지입니다. `screen_off`는 PC가 아무것도 보내지 않거나, Windows에서 아무도
+PC를 쓰지 않을 때 화면을 끄기까지의 분입니다. 지난 시간(분)만 전송합니다. 음악이나 통화 중에는 켜져 있습니다. 화면을 누르면
+다른 동작 없이 1분 동안 켜집니다. 이 줄이 없으면 밝기를 바꾸지 않습니다.
+
+### 터미널에서
+
 sixel을 지원하는 터미널(Windows Terminal 1.22 이상)에서는 창이 충분히 크면 화면과 **똑같은
 모습**이 보입니다(1280×800은 128×42 필요). 그렇지 않으면 색 블록으로 된 버전이 나옵니다.
 

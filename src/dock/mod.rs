@@ -77,6 +77,14 @@ pub struct Dock {
     pub is_outdated: bool,
 }
 
+/// Whether there is somebody to look at it.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub struct Presence {
+    /// Since the PC sent something, or since somebody used it.
+    pub minutes_alone: f64,
+    pub is_night: bool,
+}
+
 impl Dock {
     /// run: folder where the data arrives. home: that of what the person makes.
     /// Without an output, the image stays in memory and nothing is said about the configuration.
@@ -154,6 +162,16 @@ impl Dock {
             self.draw_volume();
         }
         self.canvas.show(self.gestures.overlay(&self.grid, &self.layout), false)
+    }
+
+    /// Listening to music or talking also counts as being there.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn presence(&self, now: f64) -> Presence {
+        let is_in_use = self.music.is_playing() || self.mic.is_in_use();
+        Presence {
+            minutes_alone: self.pc.minutes_alone(now, is_in_use),
+            is_night: !(7..22).contains(&self.pc.hour(now)),
+        }
     }
 
     fn load(&mut self, now: f64) {

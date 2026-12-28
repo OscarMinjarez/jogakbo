@@ -66,6 +66,11 @@ impl Mic {
         });
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn is_in_use(&self) -> bool {
+        self.state.is_some_and(|state| state.in_use)
+    }
+
     pub fn is_visible(&self) -> bool {
         self.state.is_some()
     }
