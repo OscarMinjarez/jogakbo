@@ -80,7 +80,11 @@ pub fn view(only_blocks: bool, only_local: bool) -> Result<(), String> {
     let remote = if only_local { None } else { remote_source() };
     let source = match remote {
         Some(source) => source,
-        None => Box::new(Local::open()?),
+        None => {
+            #[cfg(any(windows, target_os = "linux"))]
+            crate::connect::keep_sending();
+            Box::new(Local::open()?)
+        }
     };
     let cell = if only_blocks { None } else { capabilities::sixel_cell_size() };
     let mut view = View::new(source, cell);

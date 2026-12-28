@@ -3,12 +3,12 @@
 use super::feeder::Feeder;
 use super::mixer::Mixer;
 use super::user_dir;
+use crate::connect::{find_again, ssh_to, Device, Lock, BACKGROUND};
 use crate::lang::tr;
 use std::collections::BTreeMap;
-use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::path::PathBuf;
+use std::process::{Child, Stdio};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::thread;
@@ -17,57 +17,41 @@ use std::time::{Duration, Instant};
 const RETRY: Duration = Duration::from_secs(15);
 const CHECK: Duration = Duration::from_secs(5);
 const KINDS: [&str; 6] = ["photo", "weather", "pc", "messages", "volumes", "mic"];
-const SSH_OPTIONS: [&str; 9] = [
-    "-T",
-    "-o",
-    "BatchMode=yes",
-    "-o",
-    "ConnectTimeout=5",
-    "-o",
-    "ServerAliveInterval=10",
-    "-o",
-    "ServerAliveCountMax=2",
-];
+/// A connection that ends before this did not work.
+const WORKED: Duration = Duration::from_secs(20);
+/// After so many, the device may have another address.
+const FAILURES_TO_SEARCH: u32 = 2;
+const SEARCH_AGAIN: Duration = Duration::from_secs(60);
+const USAGE: &str = "jogakbo connect, jogakbo send user@ip";
 const REMOTE_PROGRAM: &str = "/opt/jogakbo/feed-in";
 
-/// Without a device, the one of the last time.
-pub fn send(device: Option<&str>) -> Result<(), String> {
-    let dir = user_dir();
+/// option: the device, or that it is in the background. Without a device, the one of the last time.
+pub fn send(option: Option<&str>) -> Result<(), String> {
     let error = |e: io::Error| e.to_string();
-    fs::create_dir_all(&dir).map_err(error)?;
-    let device = remember_device(&dir, device).map_err(error)?;
-    if !is_device(&device) {
-        return Err("jogakbo send user@ip".into());
+    let is_hidden = option == Some(BACKGROUND);
+    if let Some(address) = option.filter(|_| !is_hidden) {
+        Device::new(address).ok_or(USAGE)?.save().map_err(error)?;
     }
-    // only one at a time: it lasts as long as the file is open
-    let lock = File::create(dir.join("send.lock")).map_err(error)?;
-    if lock.try_lock().is_err() {
-        return Err(tr("Already sending").into());
+    let device = Device::load().ok_or(USAGE)?;
+    let lock = Lock::take().map_err(error)?.ok_or(tr("Already sending"))?;
+    Sending::new(user_dir(), device).run(|| lock.must_stop() || is_hidden && lock.is_outdated());
+    if !lock.must_stop() {
+        lock.restart().map_err(error)?;
     }
-    Sending::new(dir, device).run()
-}
-
-fn remember_device(dir: &Path, device: Option<&str>) -> io::Result<String> {
-    let path = dir.join("device.txt");
-    if let Some(device) = device {
-        fs::write(&path, format!("{device}\n"))?;
-    }
-    Ok(fs::read_to_string(path).unwrap_or_default().trim().to_string())
-}
-
-/// "user@ip", without anything that ssh could take as an option.
-fn is_device(text: &str) -> bool {
-    let is_valid = |byte: u8| byte.is_ascii_alphanumeric() || b"@.-_:".contains(&byte);
-    text.contains('@') && !text.starts_with('-') && text.bytes().all(is_valid)
+    Ok(())
 }
 
 struct Sending {
     dir: PathBuf,
-    device: String,
+    device: Device,
     mixer: Arc<Mixer>,
     feeder: Option<Feeder>,
     connection: Option<Child>,
     retry_at: Instant,
+    connected_at: Instant,
+    /// Connections in a row that did not work.
+    failures: u32,
+    search_at: Instant,
     /// The last line of each kind, for when the connection starts again.
     last_lines: BTreeMap<&'static str, String>,
     lines: Receiver<String>,
@@ -75,7 +59,7 @@ struct Sending {
 }
 
 impl Sending {
-    fn new(dir: PathBuf, device: String) -> Sending {
+    fn new(dir: PathBuf, device: Device) -> Sending {
         let (line_sender, lines) = channel();
         let to_lines = line_sender.clone();
         let mixer = Mixer::start(move |line| {
@@ -88,14 +72,17 @@ impl Sending {
             feeder: None,
             connection: None,
             retry_at: Instant::now(),
+            connected_at: Instant::now(),
+            failures: 0,
+            search_at: Instant::now(),
             last_lines: BTreeMap::new(),
             lines,
             line_sender,
         }
     }
 
-    fn run(mut self) -> ! {
-        loop {
+    fn run(mut self, must_end: impl Fn() -> bool) {
+        while !must_end() {
             self.keep_feeder();
             let Ok(line) = self.lines.recv_timeout(CHECK) else { continue };
             let kind = kind_of(&line);
@@ -122,20 +109,39 @@ impl Sending {
     /// True if it has just been opened.
     fn keep_connection(&mut self) -> bool {
         if self.connection.as_mut().is_some_and(|ssh| !matches!(ssh.try_wait(), Ok(None))) {
-            self.connection = None;
+            self.disconnect();
         }
         if self.connection.is_some() || Instant::now() < self.retry_at {
             return false;
         }
+        if self.failures >= FAILURES_TO_SEARCH && Instant::now() >= self.search_at {
+            self.search();
+        }
         self.retry_at = Instant::now() + RETRY;
+        self.connected_at = Instant::now();
         self.connection = self.connect();
         self.connection.is_some()
     }
 
+    fn disconnect(&mut self) {
+        let Some(mut ssh) = self.connection.take() else { return };
+        let _ = ssh.kill();
+        let _ = ssh.wait();
+        self.failures = if self.connected_at.elapsed() < WORKED { self.failures + 1 } else { 0 };
+    }
+
+    /// Routers may give the device another address.
+    fn search(&mut self) {
+        self.search_at = Instant::now() + SEARCH_AGAIN;
+        if let Some(device) = find_again(&self.device) {
+            let _ = device.save();
+            self.device = device;
+            self.failures = 0;
+        }
+    }
+
     fn connect(&self) -> Option<Child> {
-        let mut ssh = ssh()?
-            .args(SSH_OPTIONS)
-            .args([&self.device, REMOTE_PROGRAM])
+        let mut ssh = ssh_to(&self.device, REMOTE_PROGRAM)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -155,24 +161,15 @@ impl Sending {
         let Some(ssh) = &mut self.connection else { return };
         let Some(input) = &mut ssh.stdin else { return };
         if input.write_all(text.as_bytes()).and_then(|_| input.flush()).is_err() {
-            let _ = ssh.kill();
-            let _ = ssh.wait();
-            self.connection = None;
+            self.disconnect();
         }
     }
 }
 
-#[cfg(windows)]
-fn ssh() -> Option<Command> {
-    let program = Path::new(&std::env::var_os("SystemRoot")?).join(r"System32\OpenSSH\ssh.exe");
-    let mut ssh = Command::new(program);
-    std::os::windows::process::CommandExt::creation_flags(&mut ssh, super::NO_WINDOW);
-    Some(ssh)
-}
-
-#[cfg(target_os = "linux")]
-fn ssh() -> Option<Command> {
-    Some(Command::new("ssh"))
+impl Drop for Sending {
+    fn drop(&mut self) {
+        self.disconnect();
+    }
 }
 
 /// What a line is about. Music has no name of its own.
@@ -192,10 +189,4 @@ fn for_each_line(
             }
         }
     });
-}
-
-#[test]
-fn devices() {
-    assert!(is_device("ana@192.168.1.20") && is_device("ana@fe80::1"));
-    assert!(!is_device("-oProxyCommand=x@y") && !is_device("ana@host;ls") && !is_device("host"));
 }

@@ -191,6 +191,47 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "터미널에서 도크를 여세요 (SSH에서는 ssh -t 사용)",
     ),
     ("Already sending", "Ya se están enviando", "이미 보내는 중입니다"),
+    ("No device yet: jogakbo connect", "Aún no hay aparato: jogakbo connect", "아직 기기가 없습니다: jogakbo connect"),
+    ("Device: {}", "Aparato: {}", "기기: {}"),
+    ("Sending now", "Enviando ahora", "지금 보내는 중"),
+    ("Not sending now", "Ahora no se envía nada", "지금은 보내지 않음"),
+    ("Starts with the PC", "Se inicia con la PC", "PC를 켜면 시작됨"),
+    ("Does not start with the PC", "No se inicia con la PC", "PC를 켜도 시작되지 않음"),
+    (
+        "It does not stop: end jogakbo by hand",
+        "No se detiene: cierra jogakbo a mano",
+        "멈추지 않습니다: jogakbo를 직접 종료하세요",
+    ),
+    ("Looking for docks in your network...", "Buscando docks en tu red...", "네트워크에서 독을 찾는 중..."),
+    (
+        "No dock answers. It must be on, in the same network, with version {} or later. If you know its address: jogakbo connect user@ip",
+        "Ningún dock contesta. Debe estar encendido, en la misma red y con la versión {} o posterior. Si sabes su dirección: jogakbo connect usuario@ip",
+        "응답하는 독이 없습니다. 켜져 있고, 같은 네트워크에 있고, 버전 {} 이상이어야 합니다. 주소를 안다면: jogakbo connect 사용자@ip",
+    ),
+    ("Found: {}", "Encontrado: {}", "찾음: {}"),
+    ("Number: ", "Número: ", "번호: "),
+    ("User of {}: ", "Usuario de {}: ", "{}의 사용자: "),
+    ("That is not a user name", "Eso no es un nombre de usuario", "사용자 이름이 아닙니다"),
+    ("Cancelled", "Cancelado", "취소됨"),
+    ("Password of {}, only this time:", "Contraseña de {}, solo esta vez:", "{}의 비밀번호, 이번 한 번만:"),
+    (
+        "The device did not let this PC in",
+        "El aparato no dejó entrar a esta PC",
+        "기기가 이 PC의 접속을 허용하지 않았습니다",
+    ),
+    ("Missing: {}", "Falta: {}", "없음: {}"),
+    (
+        "{} cannot give data to the dock. In that device: ",
+        "{} no puede dar datos al dock. En ese aparato: ",
+        "{} 사용자는 독에 데이터를 줄 수 없습니다. 그 기기에서: ",
+    ),
+    ("Connected: {}", "Conectado: {}", "연결됨: {}"),
+    (
+        "From now on the data is sent by itself, also when the PC starts.",
+        "Desde ahora los datos se envían solos, también al iniciar la PC.",
+        "이제부터 데이터가 자동으로 전송되며, PC를 켤 때도 마찬가지입니다.",
+    ),
+    ("To stop it: jogakbo auto off", "Para detenerlo: jogakbo auto off", "멈추려면: jogakbo auto off"),
     ("Only on Windows and Linux", "Solo en Windows y Linux", "Windows와 리눅스에서만 가능합니다"),
     ("Only on Linux", "Solo en Linux", "리눅스에서만 가능합니다"),
     ("Tiles: {}x{}", "Cuadros: {}x{}", "타일: {}x{}"),
@@ -257,7 +298,9 @@ jogakbo                    ver el dock en esta terminal (q para salir); --blocks
 jogakbo local              el de esta computadora, aunque haya uno en su pantalla
 jogakbo info               qué pantalla se detecta y cómo quedaría el dock
 jogakbo service            dibujar en la pantalla (lo arranca el sistema)
-jogakbo send usuario@ip    enviar los datos de esta PC a otro aparato
+jogakbo connect            buscar un dock en tu red y enviarle siempre los datos de esta PC
+jogakbo auto [on|off]      ver si se envían solos, encenderlo o apagarlo
+jogakbo send usuario@ip    enviarlos solo mientras esta terminal esté abierta
 jogakbo hooks IA           qué poner en claude, codex, gemini, copilot, cursor, qwen u otra
                            para que salga en el dock
 jogakbo update             instalar la versión más nueva
@@ -274,7 +317,9 @@ jogakbo                    이 터미널에서 도크 보기 (q로 종료); --bl
 jogakbo local              화면에 도크가 있어도 이 컴퓨터의 도크 보기
 jogakbo info               감지된 화면과 도크 배치 보기
 jogakbo service            화면에 그리기 (시스템이 실행)
-jogakbo send 사용자@ip     이 PC의 데이터를 다른 기기로 보내기
+jogakbo connect            네트워크에서 독을 찾아 이 PC의 데이터를 항상 보내기
+jogakbo auto [on|off]      자동 전송 상태 보기, 켜기, 끄기
+jogakbo send 사용자@ip     이 터미널이 열려 있는 동안에만 보내기
 jogakbo hooks AI           claude, codex, gemini, copilot, cursor, qwen 등을
                            도크에 표시하기 위한 설정 보기
 jogakbo update             최신 버전 설치
@@ -294,7 +339,9 @@ jogakbo                    view the dock in this terminal (q to quit); --blocks:
 jogakbo local              the one of this computer, even if there is one on its screen
 jogakbo info               which screen is detected and how the dock would look
 jogakbo service            draw on the screen (started by the system)
-jogakbo send user@ip       send the data of this PC to another device
+jogakbo connect            find a dock in your network and always send it the data of this PC
+jogakbo auto [on|off]      see whether it is sent by itself, or turn it on or off
+jogakbo send user@ip       send it only while this terminal is open
 jogakbo hooks AI           what to add to claude, codex, gemini, copilot, cursor, qwen
                            or another one for it to appear in the dock
 jogakbo update             install the latest version

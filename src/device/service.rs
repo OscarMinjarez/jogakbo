@@ -1,4 +1,5 @@
 //! service: keeps the dock on the screen, and attends to whoever touches it.
+use super::announce;
 use super::console::Console;
 use super::framebuffer::Framebuffer;
 use super::pipes::{self, TOUCHES};
@@ -46,6 +47,7 @@ pub fn service() -> Result<(), String> {
     }
     let _console = Console::open(config.number("tty", 1, 63).unwrap_or(USUAL_CONSOLE) as i32)?;
     let updates = Checker::start(&config);
+    announce::start();
 
     let mut changes: Vec<(String, String)> = vec![];
 

@@ -303,14 +303,21 @@ de la PC; el clima se traduce si no es el mismo del dock. Para añadir un idioma
 
 ## Enviar datos desde la PC al aparato
 
-Hace falta entrar por SSH con clave, sin contraseña.
+El aparato debe aceptar conexiones SSH.
 
-1. Escribe `usuario@ip` en `~/.local/state/jogakbo/device.txt` (`%LOCALAPPDATA%\jogakbo` en Windows).
-   El paso 2 lo hace por ti.
-2. `jogakbo send usuario@ip` (después basta `jogakbo send`); funciona hasta que se cierra.
-   También trae de vuelta lo que se toca allá. En Windows, para el clima debe estar visible
-   el botón de widgets en la barra. Para los mensajes, la app debe mostrar avisos.
+1. En la PC, una sola vez: `jogakbo connect`. Busca los docks de tu red (versión 0.8.1 o posterior) y
+   conecta el que elijas. La primera vez pide su usuario y su contraseña, que recibe `ssh` y no se guarda:
+   para entrar después se usa tu clave SSH, que se crea si no tienes.
+2. No hay más que hacer: los datos se envían solos, sin ventana, también al iniciar la PC y después de
+   actualizar. También vuelve lo que se toca allá. Si el aparato cambia de dirección, se busca de nuevo, y solo
+   recibe datos si tiene la misma clave de antes.
 3. Claude y otras IA: [lo mismo](#claude-y-otras-ia) que en una terminal.
+
+`jogakbo auto` dice si se está enviando, y `jogakbo auto off` lo apaga. En Windows también aparece en Configuración >
+Aplicaciones > Inicio. Si el dock no se encuentra, usa `jogakbo connect usuario@ip`; el aparato contesta en el puerto 48651/udp,
+que el instalador abre donde hay `/etc/nftables.d`, como en postmarketOS. En otros cortafuegos hay que abrirlo a mano.
+
+En Windows, para el clima debe estar visible el botón de widgets en la barra. Para los mensajes, la app debe mostrar avisos.
 
 Los datos viajan por SSH. De Claude y otras IA solo se envían su nombre, un código de sesión, el tipo de actividad y
 la hora: nunca mensajes, comandos ni archivos. De la música se envían título, artista, avance y

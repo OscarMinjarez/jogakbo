@@ -8,6 +8,8 @@ type Handle = *mut c_void;
 
 const STD_INPUT: u32 = -10i32 as u32;
 const STD_OUTPUT: u32 = -11i32 as u32;
+const STD_ERROR: u32 = -12i32 as u32;
+const INHERIT: u32 = 1;
 const VIRTUAL_TERMINAL_INPUT: u32 = 0x0200;
 const EXTENDED_FLAGS: u32 = 0x0080;
 const PROCESSED_OUTPUT: u32 = 0x0001;
@@ -44,6 +46,7 @@ struct BufferInfo {
 #[link(name = "kernel32")]
 extern "system" {
     fn GetStdHandle(which: u32) -> Handle;
+    fn SetHandleInformation(object: Handle, which: u32, value: u32) -> i32;
     fn GetConsoleMode(console: Handle, mode: *mut u32) -> i32;
     fn SetConsoleMode(console: Handle, mode: u32) -> i32;
     fn GetConsoleScreenBufferInfo(console: Handle, info: *mut BufferInfo) -> i32;
@@ -61,6 +64,14 @@ fn input() -> Handle {
 
 fn output() -> Handle {
     unsafe { GetStdHandle(STD_OUTPUT) }
+}
+
+/// What is started next does not keep the output of this program open: whoever reads it would wait
+/// forever.
+pub fn keep_output_private() {
+    for which in [STD_INPUT, STD_OUTPUT, STD_ERROR] {
+        unsafe { SetHandleInformation(GetStdHandle(which), INHERIT, 0) };
+    }
 }
 
 /// Windows ends the program when this returns: gives the main thread time to finish.

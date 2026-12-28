@@ -9,7 +9,7 @@ if [ "$1" = --remove ]; then
   elif command -v rc-service >/dev/null; then rc-service jogakbo stop || true; rc-update -q del jogakbo default || true; fi
   rm -f /etc/systemd/system/jogakbo.service /etc/init.d/jogakbo
   [ ! -L /usr/bin/jogakbo ] || rm -f /usr/bin/jogakbo
-  rm -rf /opt/jogakbo; echo "Dock removed. /etc/jogakbo.conf is kept."; exit 0
+  rm -rf /opt/jogakbo /etc/nftables.d/50_jogakbo.nft; echo "Dock removed. /etc/jogakbo.conf is kept."; exit 0
 fi
 D=${DESTDIR:-}; p=${ARCH:-$(uname -m)}
 case $p in aarch64|arm64) p=aarch64;; armv7*|armv8l) p=armv7;; x86_64|amd64) p=x86_64;; esac

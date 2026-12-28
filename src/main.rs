@@ -4,8 +4,12 @@
 //! It is adjusted in jogakbo.conf.
 mod computer;
 mod config;
+#[cfg(any(windows, target_os = "linux"))]
+mod connect;
 #[cfg(target_os = "linux")]
 mod device;
+#[cfg(any(windows, target_os = "linux"))]
+mod discovery;
 mod dock;
 mod graphics;
 mod input;
@@ -59,6 +63,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
         "info" | "--info" => info(),
         "service" => service(),
         "send" => send(options.first().map(String::as_str)),
+        "connect" => connect(options.first().map(String::as_str)),
+        "auto" => auto(options.first().map(String::as_str)),
         "update" => update::update(),
         "claude" => computer::show_hooks("claude"),
         "hooks" => computer::show_hooks(options.first().map_or("", String::as_str)),
@@ -90,9 +96,22 @@ fn service() -> Result<(), String> {
 }
 
 #[cfg(any(windows, target_os = "linux"))]
-use computer::send;
+use {
+    computer::send,
+    connect::{auto, connect},
+};
 
 #[cfg(not(any(windows, target_os = "linux")))]
 fn send(_: Option<&str>) -> Result<(), String> {
+    Err(tr("Only on Windows and Linux").into())
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn connect(_: Option<&str>) -> Result<(), String> {
+    Err(tr("Only on Windows and Linux").into())
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn auto(_: Option<&str>) -> Result<(), String> {
     Err(tr("Only on Windows and Linux").into())
 }

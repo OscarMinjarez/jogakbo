@@ -56,9 +56,10 @@
 
     Write-Host "Jogakbo $version is in $program"
     if ($env:JOGAKBO_UPDATE) {
-        Write-Host 'Close and open again the docks that are open, and jogakbo send.'
+        Write-Host 'Close and open again the docks that are open. What jogakbo connect left sending changes by itself.'
     } else {
         Add-ToPath $folder
         Write-Host 'Open it with: jogakbo'
+        Write-Host 'To see it on a tablet or another device that has it: jogakbo connect'
     }
 }

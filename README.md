@@ -303,14 +303,21 @@ To add a language, see `src/lang/texts.rs`.
 
 ## Send data from the PC to the device
 
-You need key-based SSH access, without a password.
+The device must accept SSH connections.
 
-1. Write `user@ip` in `~/.local/state/jogakbo/device.txt` (`%LOCALAPPDATA%\jogakbo` on Windows).
-   Step 2 does it for you.
-2. `jogakbo send user@ip` (later, `jogakbo send` is enough); it runs until it is closed. It
-   also brings back what is touched there. On Windows, the widgets button must be visible on
-   the taskbar for the weather. For messages, the app must show notifications.
+1. On the PC, only once: `jogakbo connect`. It looks for the docks in your network (version 0.8.1 or later) and
+   connects the one you choose. The first time it asks for its user and password, which goes to `ssh` and is not kept:
+   later it enters with your SSH key, which is created if you have none.
+2. Nothing else to do: the data is sent by itself, without a window, also when the PC starts and after an
+   update. What is touched there comes back too. If the device gets another address, it is looked for again, and it
+   only gets data if it has the same key as before.
 3. Claude and other AIs: [the same](#claude-and-other-ais) as in a terminal.
+
+`jogakbo auto` says whether it is sending, and `jogakbo auto off` turns it off. On Windows it is also in Settings > Apps >
+Startup. If the dock is not found, use `jogakbo connect user@ip`; the device answers on port 48651/udp, which the installer
+opens where there is `/etc/nftables.d`, as in postmarketOS. In other firewalls it has to be opened by hand.
+
+On Windows, the widgets button must be visible on the taskbar for the weather. For messages, the app must show notifications.
 
 Data travels over SSH. From Claude and other AIs only their name, a session code, the kind of activity and the time are
 sent: never messages, commands or files. From music, the title, artist, progress and cover of

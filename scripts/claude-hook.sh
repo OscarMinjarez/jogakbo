@@ -5,15 +5,15 @@
 #   claude-hook.sh [AI]                    its hooks call it, with their JSON (without a name, Claude)
 #   claude-hook.sh AI STATE [SESSION]      from any other program. STATE: ready, thinking, writing, reading,
 #                                          running, web, agents, working, waiting, compacting, done, error or end
-# The address of the tablet (user@ip) is next to this file: in tablet.txt or, after `jogakbo send`, in device.txt.
+# The address of the tablet (user@ip) is next to this file: in tablet.txt or, after `jogakbo connect`, in device.txt.
 # The open dock leaves its path in "exe"
 simple() { v=$(printf %s "$1" | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C tr -cd 'a-z0-9'); }
 simple "${1:-claude}"; ai=${v:0:20}; [ -n "$ai" ] || exit 0
 # some of them want an answer: nothing is changed
 if [ $# -lt 2 ]; then case $ai in cursor) echo '{"continue":true}';; gemini) echo '{}';; esac; fi
 here=${BASH_SOURCE[0]%/*}
-read -r tablet 2>/dev/null < "$here/tablet.txt" || read -r tablet 2>/dev/null < "$here/device.txt"
-tablet=${tablet%$'\r'}
+read -r tablet 2>/dev/null < "$here/tablet.txt" || { read -r tablet; read -r key; } 2>/dev/null < "$here/device.txt"
+tablet=${tablet%$'\r'}; key=${key%$'\r'}      # key: how known_hosts calls it, if it has another address now
 read -r exe 2>/dev/null < "${LOCALAPPDATA:-$HOME/.local/state}/jogakbo/exe"; [ -x "$exe" ] || exe=
 if [ $# -ge 2 ]; then
   case $2 in
@@ -62,5 +62,5 @@ if [ "$e" = end ]; then rm -f "$d/$id"; else echo "$e $t" > "$d/$id"; fi
 [ -n "$tablet" ] || exit 0
 s=/c/Windows/System32/OpenSSH/ssh.exe; [ -x "$s" ] || s=ssh      # on Linux and macOS, the system one
 MSYS_NO_PATHCONV=1 "$s" -n -T -o BatchMode=yes -o ConnectTimeout=3 \
-  -o ServerAliveInterval=3 -o ServerAliveCountMax=1 "$tablet" "/opt/jogakbo/claude-in $id $e $t ${pe:-none} $ai" >/dev/null 2>&1 &
+  -o ServerAliveInterval=3 -o ServerAliveCountMax=1 ${key:+-o "HostKeyAlias=$key"} "$tablet" "/opt/jogakbo/claude-in $id $e $t ${pe:-none} $ai" >/dev/null 2>&1 &
 exit 0

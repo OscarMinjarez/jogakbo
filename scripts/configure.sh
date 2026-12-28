@@ -11,6 +11,12 @@ if [ -n "$u" ] && [ "$u" != root ]; then
   if command -v usermod >/dev/null; then usermod -aG jogakbo "$u"; else addgroup "$u" jogakbo; fi
   echo "$u can send data to the dock"
 elif ! grep -q '^jogakbo:.*:.*:.' /etc/group; then echo "Choose who sends data: sudo sh /opt/jogakbo/configure.sh USER"; fi
+# where only what is listed can come in, such as postmarketOS: the PCs that look for this dock
+f=/etc/nftables.d/50_jogakbo.nft
+if [ -d /etc/nftables.d ] && [ ! -e $f ] && command -v nft >/dev/null; then
+  printf 'table inet filter {\n\tchain input {\n\t\tudp dport 48651 accept comment "jogakbo: PCs that look for the dock"\n\t}\n}\n' > $f
+  if nft list chain inet filter input >/dev/null 2>&1; then nft -f $f || true; fi
+fi
 # console already rotated by the Huawei service: keep that rotation
 if ls /etc/systemd/system/multi-user.target.wants/ 2>/dev/null | grep -qxE '(rotate-console|girar-consola)\.service'; then sed -i 's/^rotation = auto$/rotation = 1/' /etc/jogakbo.conf; fi
 [ -d /run/systemd/system ] && sd=1 || sd=
