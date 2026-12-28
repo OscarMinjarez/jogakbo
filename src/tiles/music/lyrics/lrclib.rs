@@ -7,7 +7,7 @@ use std::cmp::Ordering;
 
 const SITE: &str = "https://lrclib.net/api";
 /// Another recording of the song would not go at the same pace.
-const MAX_DIFFERENCE: f64 = 3.0;
+pub const MAX_DIFFERENCE: f64 = 3.0;
 /// The same if only the silence at the end changes.
 const MAX_END_DIFFERENCE: f64 = 20.0;
 /// Something else would say other things, such as a mix of several songs.

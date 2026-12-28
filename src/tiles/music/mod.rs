@@ -7,7 +7,7 @@ use crate::graphics::{font, theme, Font, Image, Pixel, Span, CLEAR, GRAY, GREEN,
 use crate::input::Command;
 use crate::lang::tr;
 use crate::receive::base64;
-use lyrics::{Lyrics, Song};
+use lyrics::{Lyrics, Song, Timing};
 use serde_json::Value;
 use std::rc::Rc;
 use std::{path::Path, time::SystemTime};
@@ -43,6 +43,8 @@ pub struct Track {
     position: f64,
     pub duration: f64,
     cover: Option<Image>,
+    /// The color that takes the most of the cover.
+    main_color: Option<Pixel>,
     /// Which photo it has, if any.
     photo_id: Option<u64>,
 }
@@ -78,6 +80,10 @@ pub struct Music {
     song_since: f64,
     has_buttons: bool,
     lyrics: Lyrics,
+    /// How much sooner or later they go.
+    timing: Timing,
+    /// Whether they go over the cover.
+    has_lyrics_over: bool,
     /// The last button that was pressed, and when.
     pressed: Option<(usize, f64)>,
 }
@@ -90,6 +96,7 @@ impl Track {
             "paused" => false,
             _ => return None,
         };
+        let cover = read_image(&data["img"], COVER_WIDTH, COVER_HEIGHT);
         Some(Track {
             playing,
             app: text("app"),
@@ -97,7 +104,8 @@ impl Track {
             artist: text("artist"),
             position: data["pos"].as_f64()?,
             duration: data["dur"].as_f64()?,
-            cover: read_image(&data["img"], COVER_WIDTH, COVER_HEIGHT),
+            main_color: cover.as_ref().map(lyrics::main_color),
+            cover,
             photo_id: data["img"]["photo"].as_u64(),
         })
     }
@@ -163,12 +171,10 @@ impl Music {
             song_since: 0.0,
             has_buttons: true,
             lyrics: Lyrics::default(),
+            timing: Timing::default(),
+            has_lyrics_over: false,
             pressed: None,
         }
-    }
-
-    pub fn with_lyrics(is_enabled: bool) -> Music {
-        Music { lyrics: Lyrics::new(is_enabled), ..Music::new() }
     }
 
     /// For where nothing can be touched.
@@ -274,14 +280,13 @@ impl Music {
 
     pub fn render(&mut self, span: Span, step: i32, now: f64) -> Image {
         let position = self.position(now);
-        self.lyrics.follow(self.track.as_ref().and_then(Track::song), &self.small, now);
         if self.playing(span, now).is_none() {
             return self.render_silence(span);
         }
         let (Some(track), Some(artwork)) = (&self.track, &self.artwork) else { unreachable!() };
         let mut tile = Image::new(span.width(), span.height(), theme().background);
         // in a low tile, the buttons take the place of the bars, and there is no room for lyrics
-        let lyrics = self.lyrics.text().filter(|_| span.rows > 1);
+        let lyrics = self.lyrics.text().filter(|_| self.has_lyrics_over && span.rows > 1);
         let bars_top = if lyrics.is_some() { lyrics::HEIGHT / COVER_SCALE } else { 0 };
         if let Some(backdrop) = &artwork.backdrop {
             tile.paste(backdrop, 0, 0);
@@ -294,7 +299,7 @@ impl Music {
             tile.paste(&artwork.background.upscale(COVER_SCALE), 0, 0);
         }
         if let Some(text) = lyrics {
-            text.draw(&mut tile, position, [&self.large, &self.medium, &self.small]);
+            text.draw(&mut tile, position + self.timing.offset, [&self.large, &self.medium, &self.small]);
         }
 
         let top = self.text_top(span);
@@ -316,6 +321,41 @@ impl Music {
         let buttons_top = buttons::top(span, TEXT_AREA);
         buttons::draw(&mut tile, buttons_top, track.playing, artwork.bar_color, pressed);
         tile
+    }
+
+    /// Whether to look in other places for the lyrics that lrclib.net does not have.
+    /// offset: how many seconds sooner they go.
+    pub fn with_lyrics_options(mut self, has_backup: bool, offset: Option<&str>) -> Music {
+        self.lyrics.has_backup = has_backup;
+        self.timing = Timing::parse(offset);
+        self
+    }
+
+    /// Looks for the lyrics of what is playing, to show them over the cover or in their own tile.
+    pub fn follow_lyrics(&mut self, over: bool, in_tile: bool, now: f64) {
+        self.has_lyrics_over = over;
+        self.lyrics.is_enabled = over || in_tile;
+        self.lyrics.follow(self.track.as_ref().and_then(Track::song), &self.small, now);
+    }
+
+    /// The tile of the lyrics.
+    pub fn render_lyrics(&self, span: Span, now: f64) -> Image {
+        let status = self.lyrics.status(now);
+        let color = self.track.as_ref().filter(|track| track.app == "Spotify");
+        let color = color.and_then(|track| track.main_color).unwrap_or(theme().background);
+        lyrics::draw_tile(
+            span,
+            &status,
+            (self.position(now), now),
+            &self.timing,
+            color,
+            [&self.large, &self.medium, &self.small],
+        )
+    }
+
+    /// Shows the buttons to move the lyrics in time, or uses them. The new value to save, if any.
+    pub fn tap_lyrics(&mut self, span: Span, x: i32, y: i32, now: f64) -> Option<String> {
+        self.timing.tap(span, x, y, now).then(|| self.timing.offset.to_string())
     }
 
     /// A musical note.

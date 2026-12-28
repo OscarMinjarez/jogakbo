@@ -113,7 +113,7 @@ impl Dock {
         is_known
     }
 
-    /// Shows or hides them.
+    /// Shows or hides those over the cover; their tile stays as it is.
     pub(super) fn change_lyrics(&mut self) {
         self.change("lyrics", if self.has_lyrics { "no" } else { "yes" }.into());
     }
@@ -272,6 +272,7 @@ impl Dock {
             Tile::Pet => tr("Pet"),
             Tile::Volume => tr("Volume"),
             Tile::Mic => tr("Microphone"),
+            Tile::Lyrics => tr("Lyrics"),
             Tile::Custom(name) => {
                 let definition = tile.custom_name().and_then(|name| self.custom.find(name));
                 return definition.map_or(name.into(), |definition| self.custom.title(definition));

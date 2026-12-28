@@ -17,6 +17,19 @@ impl Lines {
         lines.iter().any(|(_, text)| !text.is_empty()).then_some(Lines(lines))
     }
 
+    /// Those already sung, from the last one; the one that is being sung, which is empty in a
+    /// pause, or None before the first one; and those that follow.
+    pub fn around(
+        &self,
+        position: f64,
+    ) -> (impl Iterator<Item = &str>, Option<&str>, impl Iterator<Item = &str>) {
+        let (sung, next) = self.0.split_at(self.0.partition_point(|(second, _)| *second <= position));
+        let text = |(_, text): &'_ (f64, String)| !text.is_empty();
+        let before = sung.iter().rev().skip(1).filter(move |line| text(line)).map(|(_, text)| text.as_str());
+        let after = next.iter().filter(move |line| text(line)).map(|(_, text)| text.as_str());
+        (before, sung.last().map(|(_, text)| text.as_str()), after)
+    }
+
     /// The line that is being sung and the one that follows.
     pub fn at(&self, position: f64) -> (&str, &str) {
         let started = self.0.partition_point(|(second, _)| *second <= position);
@@ -67,6 +80,19 @@ mod tests {
         assert_eq!(lines.at(13.0), ("", "둘"));
         assert_eq!(lines.at(20.0), ("", "둘")); // the font does not have these letters
         assert_eq!(lines.at(99.0), ("둘", ""));
+    }
+
+    #[test]
+    fn the_lines_around() {
+        let text = "[00:01.00] one\n[00:02.00] two\n[00:03.00]\n[00:04.00] three\n[00:05.00] four";
+        let lines = Lines::parse(text, &font::small()).unwrap();
+        let around = |second: f64| {
+            let (before, current, after) = lines.around(second);
+            (before.collect::<Vec<_>>().join(" "), current, after.collect::<Vec<_>>().join(" "))
+        };
+        assert_eq!(around(0.0), (String::new(), None, "one two three four".into()));
+        assert_eq!(around(3.5), ("two one".into(), Some(""), "three four".into()));
+        assert_eq!(around(9.0), ("three two one".into(), Some("four"), String::new()));
     }
 
     #[test]
