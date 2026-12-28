@@ -281,7 +281,7 @@ impl Music {
         let (Some(track), Some(artwork)) = (&self.track, &self.artwork) else { unreachable!() };
         let mut tile = Image::new(span.width(), span.height(), theme().background);
         // in a low tile, the buttons take the place of the bars, and there is no room for lyrics
-        let lyrics = self.lyrics.lines().filter(|_| span.rows > 1);
+        let lyrics = self.lyrics.text().filter(|_| span.rows > 1);
         let bars_top = if lyrics.is_some() { lyrics::HEIGHT / COVER_SCALE } else { 0 };
         if let Some(backdrop) = &artwork.backdrop {
             tile.paste(backdrop, 0, 0);
@@ -293,8 +293,8 @@ impl Music {
         } else {
             tile.paste(&artwork.background.upscale(COVER_SCALE), 0, 0);
         }
-        if let Some(lines) = lyrics {
-            lyrics::draw(&mut tile, lines, position, [&self.large, &self.medium, &self.small]);
+        if let Some(text) = lyrics {
+            text.draw(&mut tile, position, [&self.large, &self.medium, &self.small]);
         }
 
         let top = self.text_top(span);

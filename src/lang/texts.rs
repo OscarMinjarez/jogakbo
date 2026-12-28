@@ -88,6 +88,7 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "Mostrar letras, de lrclib.net",
         "가사 보기 (lrclib.net)",
     ),
+    ("Approximate lyrics", "Letra aproximada", "대략적인 가사"),
     ("Hide the lyrics", "Quitar las letras", "가사 숨기기"),
     ("Change the theme", "Cambiar el tema", "테마 바꾸기"),
     ("Theme", "Tema", "테마"),

@@ -119,7 +119,7 @@ aider --notifications-command "bash ~/.local/state/jogakbo/claude-hook.sh aider 
 `l` 키를 누르거나 빈 곳에서 **크기와 테마**를 고르면 켜고 끌 수 있습니다(`jogakbo.conf`의 `lyrics = yes`). Spotify 노래의 가사가 커버 위에 한 줄씩
 나옵니다. 타일 높이가 두 칸 이상이어야 합니다. 가사는 [LRCLIB](https://lrclib.net)에서 가져오며, 이때
 노래의 제목, 가수, 길이를 보냅니다. 그래서 직접 켜기 전에는 꺼져 있습니다. 브라우저에서 재생하는
-내용은 보내지 않습니다.
+내용은 보내지 않습니다. 시간 정보가 없는 노래는 "대략적인 가사"로 여러 줄을 한꺼번에 보여 줍니다.
 
 ## 터치와 마우스
 

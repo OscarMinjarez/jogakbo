@@ -128,6 +128,7 @@ Press `l`, or choose **Size and theme** in an empty place, to show or hide them 
 cover, line by line, if the tile is at least two rows high. They come from
 [LRCLIB](https://lrclib.net), so the title, the artist and the length of each song are sent there;
 that is why they are off until you turn them on. What plays in the browser is never sent.
+If they have no times for a song, several lines are seen at once, under "Approximate lyrics".
 
 ## Touch it
 

@@ -1,13 +1,16 @@
 //! The lyrics of the song, from lrclib.net. Only if jogakbo.conf has "lyrics = yes", because the
 //! title, the artist and the length of each song are sent there.
+mod approximate;
 mod draw;
 mod lines;
 mod lrclib;
 
-pub use draw::{draw, HEIGHT};
-pub use lines::Lines;
+pub use draw::HEIGHT;
 
-use crate::graphics::Font;
+use crate::graphics::{Font, Image};
+use approximate::Approximate;
+use lines::Lines;
+use lrclib::Found;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::thread;
 
@@ -35,7 +38,32 @@ impl Song {
 }
 
 /// What a search ended in: the lyrics, that there are none, or that it was not possible.
-type Answer = Result<Option<String>, lrclib::Unreachable>;
+type Answer = Result<Option<Found>, lrclib::Unreachable>;
+
+pub enum Text {
+    /// With the second of each line.
+    Timed(Lines),
+    Approximate(Approximate),
+}
+
+impl Text {
+    fn new(found: &Found, song: &Song, font: &Font) -> Option<Text> {
+        match found {
+            Found::Timed(text) => Lines::parse(text, font).map(Text::Timed),
+            Found::Plain(text) => {
+                Approximate::new(text, f64::from(song.seconds), font).map(Text::Approximate)
+            }
+        }
+    }
+
+    /// fonts: from the largest to the smallest.
+    pub fn draw(&self, tile: &mut Image, position: f64, fonts: [&Font; 3]) {
+        match self {
+            Text::Timed(lines) => draw::draw(tile, lines, position, fonts),
+            Text::Approximate(lyrics) => lyrics.draw(tile, position, fonts[2]),
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct Lyrics {
@@ -45,7 +73,7 @@ pub struct Lyrics {
     search: Option<(Song, Receiver<Answer>)>,
     retry_at: f64,
     /// The songs already searched, the latest one at the end.
-    remembered: Vec<(Song, Option<Lines>)>,
+    remembered: Vec<(Song, Option<Text>)>,
 }
 
 impl Lyrics {
@@ -70,33 +98,33 @@ impl Lyrics {
     }
 
     /// Those of the song that is playing, if they were found.
-    pub fn lines(&self) -> Option<&Lines> {
+    pub fn text(&self) -> Option<&Text> {
         self.remembered()?.as_ref()
     }
 
-    fn remembered(&self) -> Option<&Option<Lines>> {
+    fn remembered(&self) -> Option<&Option<Text>> {
         let song = self.song.as_ref()?;
-        self.remembered.iter().find(|(other, _)| other == song).map(|(_, lines)| lines)
+        self.remembered.iter().find(|(other, _)| other == song).map(|(_, text)| text)
     }
 
     fn receive(&mut self, font: &Font, now: f64) {
         let Some((song, answers)) = &self.search else { return };
         match answers.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Ok(Ok(text)) => {
-                let lines = text.and_then(|text| Lines::parse(&text, font));
-                self.remember(song.clone(), lines);
+            Ok(Ok(found)) => {
+                let text = found.and_then(|found| Text::new(&found, song, font));
+                self.remember(song.clone(), text);
             }
             Ok(Err(_)) | Err(TryRecvError::Disconnected) => self.retry_at = now + RETRY_SECONDS,
         }
         self.search = None;
     }
 
-    pub(super) fn remember(&mut self, song: Song, lines: Option<Lines>) {
+    pub(super) fn remember(&mut self, song: Song, text: Option<Text>) {
         if self.remembered.len() >= MAX_REMEMBERED {
             self.remembered.remove(0);
         }
-        self.remembered.push((song, lines));
+        self.remembered.push((song, text));
     }
 }
 

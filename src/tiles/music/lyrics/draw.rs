@@ -5,7 +5,7 @@ use crate::graphics::{Font, Image, Pixel, CLEAR, TEXT, WHITE};
 /// Height that they take, at the top of the tile.
 pub const HEIGHT: usize = 120;
 const TOP: usize = 10;
-const MARGIN: usize = 12;
+pub const MARGIN: usize = 12;
 const NEXT_HEIGHT: usize = 24;
 /// How much of the light of the cover is left behind the letters.
 const LIGHT: f64 = 0.4;
@@ -71,7 +71,7 @@ fn fit<'a>(text: &str, width: usize, [usual, long]: [Style<'a>; 2]) -> (Style<'a
 }
 
 /// Divides the text into lines, between words.
-fn wrap(font: &Font, text: &str, width: usize) -> Vec<String> {
+pub fn wrap(font: &Font, text: &str, width: usize) -> Vec<String> {
     let mut lines: Vec<String> = vec![];
     for word in text.split_whitespace() {
         match lines.last_mut() {
@@ -85,7 +85,7 @@ fn wrap(font: &Font, text: &str, width: usize) -> Vec<String> {
     lines
 }
 
-fn darken(tile: &mut Image) {
+pub fn darken(tile: &mut Image) {
     let end = tile.width * HEIGHT.min(tile.height);
     for pixel in &mut tile.pixels[..end] {
         let [blue, green, red, _] = pixel.to_le_bytes().map(|value| (f64::from(value) * LIGHT) as u8);
