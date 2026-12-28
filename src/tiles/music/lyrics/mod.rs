@@ -89,7 +89,7 @@ pub struct Lyrics {
     pub has_backup: bool,
     song: Option<Song>,
     since: f64,
-    /// Those of the songs from before may still be going.
+    /// Each one can answer twice. Those of the songs from before may still be going.
     searches: Vec<(Song, Receiver<Answer>)>,
     retry_at: f64,
     /// The songs already searched, the latest one at the end.
@@ -139,21 +139,26 @@ impl Lyrics {
 
     fn receive(&mut self, font: &Font, now: f64) {
         for (song, answers) in std::mem::take(&mut self.searches) {
-            match answers.try_recv() {
-                Err(TryRecvError::Empty) => self.searches.push((song, answers)),
-                Ok(Ok(found)) => {
-                    let text = found.and_then(|found| Text::new(&found, &song, font));
-                    self.remember(song, text);
+            let is_over = loop {
+                match answers.try_recv() {
+                    Ok(Ok(found)) => {
+                        let text = found.and_then(|found| Text::new(&found, &song, font));
+                        self.remember(song.clone(), text);
+                    }
+                    Err(TryRecvError::Empty) => break false,
+                    Ok(Err(_)) | Err(TryRecvError::Disconnected) => break true,
                 }
-                Ok(Err(_)) | Err(TryRecvError::Disconnected) if self.song.as_ref() == Some(&song) => {
-                    self.retry_at = now + RETRY_SECONDS;
-                }
-                _ => {}
+            };
+            if !is_over {
+                self.searches.push((song, answers));
+            } else if self.song.as_ref() == Some(&song) && self.remembered().is_none() {
+                self.retry_at = now + RETRY_SECONDS;
             }
         }
     }
 
     pub(super) fn remember(&mut self, song: Song, text: Option<Text>) {
+        self.remembered.retain(|(other, _)| *other != song);
         if self.remembered.len() >= MAX_REMEMBERED {
             self.remembered.remove(0);
         }
@@ -164,17 +169,29 @@ impl Lyrics {
 fn search(song: Song, has_backup: bool) -> (Song, Receiver<Answer>) {
     let (sender, answers) = channel();
     let wanted = song.clone();
-    thread::spawn(move || sender.send(find(&wanted, has_backup)));
+    thread::spawn(move || {
+        find(&wanted, has_backup, |answer| {
+            let _ = sender.send(answer); // the dock may have been closed
+        });
+    });
     (song, answers)
 }
 
-/// Those with times first, wherever they are.
-fn find(song: &Song, has_backup: bool) -> Answer {
-    let answer = lrclib::find(song);
-    if !has_backup || matches!(answer, Ok(Some(Found::Timed(_)))) {
-        return answer;
+/// Those with times first, wherever they are. The other places can take long: meanwhile, the
+/// approximate ones are already seen.
+fn find(song: &Song, has_backup: bool, answer: impl Fn(Answer)) {
+    let found = lrclib::find(song);
+    if !has_backup || matches!(found, Ok(Some(Found::Timed(_)))) {
+        return answer(found);
     }
-    backup::find(song).map_or(answer, |lyrics| Ok(Some(Found::Timed(lyrics))))
+    if matches!(found, Ok(Some(Found::Plain(_)))) {
+        answer(found);
+        if let Some(lyrics) = backup::find(song) {
+            answer(Ok(Some(Found::Timed(lyrics))));
+        }
+    } else {
+        answer(backup::find(song).map_or(found, |lyrics| Ok(Some(Found::Timed(lyrics)))));
+    }
 }
 
 #[cfg(test)]
@@ -200,9 +217,34 @@ mod tests {
         lyrics.follow(song("two"), &font, 2.0);
         assert!(matches!(lyrics.status(2.0), Status::Searching));
         slow.send(Ok(Some(Found::Timed("[00:01.00] text".into())))).unwrap();
+        drop(slow);
         lyrics.follow(song("two"), &font, 3.0);
         assert!(lyrics.searches.is_empty() && matches!(lyrics.status(3.0), Status::Searching));
         lyrics.follow(song("one"), &font, 3.5);
         assert!(lyrics.text().is_some());
+    }
+
+    #[test]
+    fn approximate_until_the_times_arrive() {
+        let font = font::small();
+        let song = || Song::new("one", "Someone", 200.0);
+        let mut lyrics = Lyrics { is_enabled: true, ..Lyrics::default() };
+        let (sender, answers) = channel();
+        lyrics.searches.push((song().unwrap(), answers));
+        sender.send(Ok(Some(Found::Plain("text".into())))).unwrap();
+        lyrics.follow(song(), &font, 0.0);
+        assert!(matches!(lyrics.text(), Some(Text::Approximate(_))) && lyrics.searches.len() == 1);
+        sender.send(Ok(Some(Found::Timed("[00:01.00] text".into())))).unwrap();
+        drop(sender);
+        lyrics.follow(song(), &font, 1.0);
+        assert!(matches!(lyrics.text(), Some(Text::Timed(_))) && lyrics.searches.is_empty());
+        assert_eq!((lyrics.remembered.len(), lyrics.retry_at), (1, 0.0));
+
+        // one that ends without an answer is not repeated all the time
+        let other = || Song::new("two", "Someone", 200.0);
+        lyrics.follow(other(), &font, 2.0);
+        lyrics.searches.push((other().unwrap(), channel().1));
+        lyrics.follow(other(), &font, 3.0);
+        assert!(matches!(lyrics.status(3.0), Status::Offline));
     }
 }

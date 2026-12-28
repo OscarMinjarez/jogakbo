@@ -1,5 +1,6 @@
 //! Asks lrclib.net for the lyrics of a song.
 use super::lines::times;
+use super::matching::main_title;
 use super::Song;
 use crate::update::download::{self, encode};
 use serde_json::Value;
@@ -34,10 +35,10 @@ pub fn find(song: &Song) -> Result<Option<Found>, Unreachable> {
     if let Some(version) = that_lasts(&known, seconds).or_else(|| with_another_end(&known, seconds)) {
         return Ok(version.timed());
     }
-    let (title, artist) = (plain_title(&song.title), first_artist(&song.artist));
-    if (title, artist) != (&song.title, &song.artist) {
+    let (title, artist) = (main_title(&song.title), first_artist(&song.artist));
+    if (title.as_str(), artist) != (&song.title, &song.artist) {
         // what was removed may say that it is another recording: only if it lasts the same
-        known.extend(search(&self::query(title, artist))?);
+        known.extend(search(&self::query(&title, artist))?);
         if let Some(version) = that_lasts(&known, seconds) {
             return Ok(version.timed());
         }
@@ -60,18 +61,6 @@ fn query(title: &str, artist: &str) -> String {
 /// For an unknown song it answers with an empty list, so an error is that there is no internet.
 fn search(query: &str) -> Result<Vec<Version>, Unreachable> {
     get(&format!("{SITE}/search?{query}")).as_ref().map(versions).ok_or(Unreachable)
-}
-
-/// Without what Spotify adds: "Song (feat. Someone) - 2011 Remaster".
-fn plain_title(title: &str) -> &str {
-    let guest = ["(feat", "[feat", "(ft.", "[ft.", "(with ", "[with ", "(con "];
-    let ends = guest.into_iter().chain([" - "]).filter_map(|mark| title.find(mark));
-    let plain = title[..ends.min().unwrap_or(title.len())].trim();
-    if plain.is_empty() {
-        title
-    } else {
-        plain
-    }
 }
 
 fn first_artist(artists: &str) -> &str {
@@ -149,16 +138,7 @@ mod tests {
     }
 
     #[test]
-    fn what_spotify_adds() {
-        for (title, plain) in [
-            ("El Rey - Remasterizado", "El Rey"),
-            ("Song (feat. Someone) - Remix", "Song"),
-            ("I Will Survive", "I Will Survive"),
-            ("(I Can't Get No) Satisfaction", "(I Can't Get No) Satisfaction"),
-            (" - ", " - "),
-        ] {
-            assert_eq!(plain_title(title), plain);
-        }
+    fn the_first_artist() {
         assert_eq!((first_artist("Queen, David Bowie"), first_artist("Queen")), ("Queen", "Queen"));
     }
 

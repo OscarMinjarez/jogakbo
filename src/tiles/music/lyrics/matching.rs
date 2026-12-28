@@ -29,22 +29,26 @@ fn without_notes(title: &str) -> String {
     main.unwrap_or(plain).trim().to_string()
 }
 
+/// To search it: also without what may say that it is another recording, such as " - Live". Who uses
+/// it has to check that it lasts the same.
+pub fn main_title(title: &str) -> String {
+    let plain = without_notes(title);
+    let main = plain.split_once(" - ").map_or(plain.as_str(), |(main, _)| main).trim();
+    if main.is_empty() { title } else { main }.to_string()
+}
+
 fn is_note(text: &str) -> bool {
-    const FIRST: [&str; 5] = ["feat", "ft", "featuring", "with", "from"];
-    const ANY: [&str; 7] = [
-        " remaster ",
-        " remastered ",
-        " mono ",
-        " stereo ",
-        " radio edit ",
-        " single version ",
-        " album version ",
-    ];
+    const FIRST: [&str; 6] = ["feat", "ft", "featuring", "with", "con", "from"];
+    const ANY: [&str; 5] = [" mono ", " stereo ", " radio edit ", " single version ", " album version "];
     let words = text.to_lowercase();
     let words: Vec<&str> =
         words.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).collect();
+    // "remastered", "remasterizado", "remasterisé"
+    let is_remaster = words.iter().any(|word| word.starts_with("remaster"));
     let all = format!(" {} ", words.join(" "));
-    words.first().is_some_and(|first| FIRST.contains(first)) || ANY.iter().any(|note| all.contains(note))
+    is_remaster
+        || words.first().is_some_and(|first| FIRST.contains(first))
+        || ANY.iter().any(|note| all.contains(note))
 }
 
 fn artists(text: &str) -> Vec<String> {
@@ -73,11 +77,26 @@ mod tests {
             ("Get Lucky (feat. Somebody & Other) - Radio Edit", "Get Lucky"),
             ("Here Comes The Sun - Remastered 2009", "Here Comes The Sun"),
             ("A Song (2011 Remaster) [Live]", "A Song [Live]"),
+            ("El Rey - Remasterizado", "El Rey"),
+            ("El Rey (Versión Remasterizada 2010)", "El Rey"),
             ("A Song - Live", "A Song - Live"),
             ("(I Can't Get No) Satisfaction", "(I Can't Get No) Satisfaction"),
             ("Open (never closed", "Open (never closed"),
         ] {
             assert_eq!(without_notes(title), plain);
+        }
+    }
+
+    #[test]
+    fn titles_to_search() {
+        for (title, main) in [
+            ("El Rey - Remasterizado", "El Rey"),
+            ("Song (feat. Someone) - Remix", "Song"),
+            ("Amor Eterno - En Vivo", "Amor Eterno"),
+            ("(I Can't Get No) Satisfaction", "(I Can't Get No) Satisfaction"),
+            ("(feat. Someone)", "(feat. Someone)"),
+        ] {
+            assert_eq!(main_title(title), main);
         }
     }
 
