@@ -113,6 +113,11 @@ impl Dock {
         is_known
     }
 
+    /// Shows or hides them.
+    pub(super) fn change_lyrics(&mut self) {
+        self.change("lyrics", if self.has_lyrics { "no" } else { "yes" }.into());
+    }
+
     /// Something of jogakbo.conf that needs another dock.
     fn change(&mut self, name: &str, value: String) {
         self.changes.push((name.into(), value));
@@ -177,7 +182,7 @@ impl Dock {
             // on an odd step, some do not draw themselves
             Choice::Show(tile, _) => self.render(*tile, Span::new(1, 1), self.step / 2 * 2, now, None),
             Choice::New(definition, _) => return self.preview_custom(definition, now),
-            Choice::Dock => Some(Menu::dock(self.grid.columns, self.grid.rows).picture()),
+            Choice::Dock => Some(self.dock_menu().picture()),
             Choice::NewTheme => Some(sample(&self.theme)),
             Choice::EditTheme(name) => Some(sample(name)),
             Choice::Value(card) | Choice::Theme(card) => match &card.look {
@@ -205,7 +210,11 @@ impl Dock {
 
     /// The options of the whole dock.
     pub(super) fn ask_dock(&mut self) {
-        self.menu = Some(Menu::dock(self.grid.columns, self.grid.rows));
+        self.menu = Some(self.dock_menu());
+    }
+
+    fn dock_menu(&self) -> Menu {
+        Menu::dock(self.grid.columns, self.grid.rows, self.has_lyrics)
     }
 
     pub(super) fn ask_theme(&mut self) {
@@ -288,6 +297,10 @@ impl Dock {
                     "grid",
                     size.map_or("auto".into(), |(columns, rows)| format!("{columns}x{rows}")),
                 );
+            }
+            Outcome::Lyrics => {
+                self.close_menu();
+                self.change_lyrics();
             }
             Outcome::AskTheme => self.ask_theme(),
             Outcome::Theme(name) => {

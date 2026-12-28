@@ -29,6 +29,20 @@
         if (($env:Path -split ';') -notcontains $folder) { $env:Path += ";$folder" }
     }
 
+    # The list of GitHub knows the latest version at once; the link can take some minutes, but it has
+    # no limit of questions.
+    function Find-Version {
+        if ($url -match '^https://github\.com/(.+)$') {
+            try {
+                $list = "https://api.github.com/repos/$($Matches[1])/releases/latest"
+                $tag = "$((Invoke-RestMethod $list -TimeoutSec 15 -UseBasicParsing).tag_name)"
+                if ($tag -match '^v(\d+\.\d+\.\d+)$') { return $Matches[1] }
+            } catch { }
+        }
+        Invoke-WebRequest "$url/releases/latest/download/version.txt" -OutFile $sums -UseBasicParsing
+        "$(Get-Content $sums -TotalCount 1)".Trim()
+    }
+
     # A running program cannot be replaced, but it can be renamed.
     function Move-OldProgram {
         Get-ChildItem $folder -Filter 'jogakbo.exe.old*' | Remove-Item -Force -ErrorAction SilentlyContinue
@@ -37,8 +51,7 @@
 
     New-Item -ItemType Directory -Force $folder | Out-Null
     try {
-        Invoke-WebRequest "$url/releases/latest/download/version.txt" -OutFile $sums -UseBasicParsing
-        $version = "$(Get-Content $sums -TotalCount 1)".Trim()
+        $version = Find-Version
         if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'jogakbo: unknown version' }
 
         $release = "$url/releases/download/v$version"

@@ -297,6 +297,22 @@ fn choosing_how_many_tiles() {
     assert!(dock.is_outdated && has_changed(&mut dock, "grid", "6x4"));
 }
 
+#[test]
+fn showing_and_hiding_the_lyrics() {
+    let mut dock = dock();
+    dock.input(Input::Char('l').shortcut().unwrap(), 0.0);
+    assert!(dock.is_outdated && has_changed(&mut dock, "lyrics", "yes"));
+
+    let config = Config::from_text("lyrics = yes");
+    let mut dock =
+        Dock::new((Path::new("/nonexistent"), Path::new("/nonexistent")), 1280, 800, None, &config);
+    dock.input(Input::Key(Key::Size), 0.0);
+    for key in [Key::Up, Key::Enter] {
+        dock.input(Input::Key(key), 0.0); // the last row
+    }
+    assert!(!dock.is_writing() && has_changed(&mut dock, "lyrics", "no"));
+}
+
 /// From the finger to what the PC has to do, and back.
 #[test]
 fn a_button_of_the_person() {

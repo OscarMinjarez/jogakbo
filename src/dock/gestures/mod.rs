@@ -201,6 +201,12 @@ impl Dock {
                 }
                 None
             }
+            Key::Lyrics => {
+                if self.gestures.is_idle() {
+                    self.change_lyrics();
+                }
+                None
+            }
             Key::Escape => {
                 self.gestures.selected = None;
                 None

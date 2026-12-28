@@ -83,6 +83,12 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     ("As many as fit", "Los que quepan", "들어가는 만큼"),
     ("The dock", "El dock", "도크"),
     ("Size and theme", "Tamaño y tema", "크기와 테마"),
+    (
+        "Show lyrics, from lrclib.net",
+        "Mostrar letras, de lrclib.net",
+        "가사 보기 (lrclib.net)",
+    ),
+    ("Hide the lyrics", "Quitar las letras", "가사 숨기기"),
     ("Change the theme", "Cambiar el tema", "테마 바꾸기"),
     ("Theme", "Tema", "테마"),
     ("Choose a theme", "Elige un tema", "테마 선택"),
@@ -295,6 +301,7 @@ jogakbo                    ver el dock en esta terminal (q para salir); --blocks
                            o déjalo presionado sin mover para cambiar su tamaño o quitarlo;
                            toca un lugar vacío, o la tecla a, para agregar otro;
                            g: cuántos cuadros hay; t: el tema
+                           l: letras de Spotify, de lrclib.net
 jogakbo local              el de esta computadora, aunque haya uno en su pantalla
 jogakbo info               qué pantalla se detecta y cómo quedaría el dock
 jogakbo service            dibujar en la pantalla (lo arranca el sistema)
@@ -314,6 +321,7 @@ jogakbo                    이 터미널에서 도크 보기 (q로 종료); --bl
                            움직이지 않고 길게 눌러 크기를 바꾸거나 없애기,
                            빈 곳을 누르거나 a 키로 타일 추가,
                            g: 타일 개수; t: 테마
+                           l: Spotify 가사 (lrclib.net)
 jogakbo local              화면에 도크가 있어도 이 컴퓨터의 도크 보기
 jogakbo info               감지된 화면과 도크 배치 보기
 jogakbo service            화면에 그리기 (시스템이 실행)
@@ -336,6 +344,7 @@ jogakbo                    view the dock in this terminal (q to quit); --blocks:
                            or hold it still to change its size or remove it;
                            tap an empty place, or press a, to add another one;
                            g: how many tiles there are; t: the theme
+                           l: lyrics of Spotify, from lrclib.net
 jogakbo local              the one of this computer, even if there is one on its screen
 jogakbo info               which screen is detected and how the dock would look
 jogakbo service            draw on the screen (started by the system)

@@ -65,8 +65,24 @@ fn find_newer() -> Option<Version> {
     latest().filter(|&latest| Some(latest) > Version::parse(CURRENT))
 }
 
+/// The list of GitHub knows it at once; the link to the latest one can take some minutes, but it
+/// has no limit of questions.
 fn latest() -> Option<Version> {
-    Version::parse(&download::text(&format!("{}/releases/latest/download/version.txt", repository()))?)
+    let repository = repository();
+    from_list(&repository).or_else(|| {
+        Version::parse(&download::text(&format!("{repository}/releases/latest/download/version.txt"))?)
+    })
+}
+
+fn from_list(repository: &str) -> Option<Version> {
+    let name = repository.strip_prefix("https://github.com/")?;
+    let text = download::text(&format!("https://api.github.com/repos/{name}/releases/latest"))?;
+    tag(&text)
+}
+
+fn tag(release: &str) -> Option<Version> {
+    let release: serde_json::Value = serde_json::from_str(release).ok()?;
+    Version::parse(release["tag_name"].as_str()?.strip_prefix('v')?)
 }
 
 /// Another one can be used, for tests or copies of the project.
@@ -100,6 +116,14 @@ mod tests {
             assert_eq!(Version::parse(wrong), None, "{wrong}");
         }
         assert!(Version::parse(CURRENT).is_some());
+    }
+
+    #[test]
+    fn tags() {
+        assert_eq!(tag(r#"{"tag_name":"v1.2.3"}"#), Version::parse("1.2.3"));
+        for wrong in [r#"{"message":"rate limit"}"#, r#"{"tag_name":"1.2.3"}"#, "<html>"] {
+            assert_eq!(tag(wrong), None);
+        }
     }
 
     #[test]

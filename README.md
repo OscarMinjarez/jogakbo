@@ -124,10 +124,10 @@ Nothing has to be configured except the weather:
 
 ### Lyrics
 
-With `lyrics = yes` in `jogakbo.conf`, the lyrics of the songs of Spotify go over the
+Press `l`, or choose **Size and theme** in an empty place, to show or hide them (`lyrics = yes` in `jogakbo.conf`). The lyrics of the songs of Spotify go over the
 cover, line by line, if the tile is at least two rows high. They come from
 [LRCLIB](https://lrclib.net), so the title, the artist and the length of each song are sent there;
-that is why they are off unless you turn them on. What plays in the browser is never sent.
+that is why they are off until you turn them on. What plays in the browser is never sent.
 
 ## Touch it
 
@@ -141,7 +141,7 @@ With a finger on a touch screen, or with the mouse in a terminal that shows imag
 | Hold it still for half a second | A border appears: drag a side or a corner to change its size, or press the X to hide it. The pencil of your own tiles changes their options. Touch outside to finish |
 | Tap an empty place | Choose what goes there: a tile that was removed or [one of yours](#your-own-tiles) |
 
-Keys in the terminal: `a` adds a tile, `g` chooses how many there are, `t` changes the theme, arrows or `+` and `-` for the volume, `m` mutes, space pauses, `n` and `b`
+Keys in the terminal: `a` adds a tile, `g` chooses how many there are, `t` changes the theme, `l` shows the lyrics, arrows or `+` and `-` for the volume, `m` mutes, space pauses, `n` and `b`
 change the song. Places and sizes are saved in `jogakbo.conf`. Music, volume and
 opening programs need a PC with Windows or Linux.
 
@@ -175,7 +175,7 @@ accent = #e0a458
 
 The other colors are `empty`, `ground`, `border`, `gray`, `bright`, `green`, `yellow` and `red`. If you edit the file, the dock
 changes at once. With a smooth style, the player, the weather, the messages, the microphone and the icons of
-your buttons are drawn with curves, and the cover is sharp if the PC that sends it has Linux; Claude and the cat are always made of pixels, and your images stay as they are.
+your buttons are drawn with curves, and the cover is sharp; Claude and the cat are always made of pixels, and your images stay as they are.
 
 ### Your own tiles
 

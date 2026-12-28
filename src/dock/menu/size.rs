@@ -1,4 +1,4 @@
-//! What is of the whole dock: its theme and how many tiles it has. If they are chosen, it is always the same dock, larger or smaller;
+//! What is of the whole dock: its theme, the lyrics and how many tiles it has. If they are chosen, it is always the same dock, larger or smaller;
 //! otherwise, as many as fit.
 use super::form::{Control, Form};
 use super::Outcome;
@@ -11,10 +11,12 @@ const ROWS: usize = 1;
 const SAVE: usize = 2;
 const AUTOMATIC: usize = 3;
 const THEME: usize = 4;
+const LYRICS: usize = 5;
 
 pub struct SizeForm {
     pub columns: usize,
     pub rows: usize,
+    pub has_lyrics: bool,
 }
 
 impl Form for SizeForm {
@@ -23,7 +25,7 @@ impl Form for SizeForm {
     }
 
     fn count(&self) -> usize {
-        THEME + 1
+        LYRICS + 1
     }
 
     fn name(&self, i: usize) -> String {
@@ -32,7 +34,10 @@ impl Form for SizeForm {
             ROWS => tr("Rows").into(),
             SAVE => fill("Always {} x {}", &[&self.columns, &self.rows]),
             AUTOMATIC => tr("As many as fit").into(),
-            _ => tr("Change the theme").into(),
+            THEME => tr("Change the theme").into(),
+            _ if self.has_lyrics => tr("Hide the lyrics").into(),
+            // whoever turns them on has to know where the names of the songs go
+            _ => tr("Show lyrics, from lrclib.net").into(),
         }
     }
 
@@ -58,7 +63,8 @@ impl Form for SizeForm {
         match i {
             SAVE => Some(Outcome::Size(Some((self.columns, self.rows)))),
             AUTOMATIC => Some(Outcome::Size(None)),
-            _ => Some(Outcome::AskTheme),
+            THEME => Some(Outcome::AskTheme),
+            _ => Some(Outcome::Lyrics),
         }
     }
 

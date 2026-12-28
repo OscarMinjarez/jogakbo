@@ -1,6 +1,7 @@
 # Sends to the tablet what is playing in Spotify or the browser (as reported by Windows), the weather shown
 # by the taskbar, messaging notifications and the CPU and memory in use.
-# From music it sends title, artist, position and the cover, cropped and reduced to 58x63.
+# From music it sends title, artist, position and the cover, cropped and reduced to 58x63 and,
+# once for each song, to 174x189 for the smooth themes.
 # From messages only the app, how many there are and who the last one is from: never the text.
 # -Stdout writes everything to the standard output instead: the dock of this same PC starts it that way,
 # and -Owner is its process: when it ends, this ends too.
@@ -18,17 +19,32 @@ $TProps=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaPro
 $TStream=[Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
 $manager=Await ($TManager::RequestAsync()) $TManager
 $apps='spotify|msedge|chrome|firefox|308046B0AF4A39CB|brave|opera|vivaldi|zen|youtube'
+# Cut on both sides so that it is not deformed. Blue, green and red of each pixel.
+function Resize($image,$width,$height){
+  $scale=[math]::Min($image.Width/$width,$image.Height/$height); $cutWidth=$width*$scale; $cutHeight=$height*$scale
+  $from=New-Object Drawing.RectangleF (($image.Width-$cutWidth)/2),(($image.Height-$cutHeight)/2),$cutWidth,$cutHeight
+  $to=New-Object Drawing.RectangleF 0,0,$width,$height
+  $format=[Drawing.Imaging.PixelFormat]::Format24bppRgb
+  $small=New-Object Drawing.Bitmap $width,$height,$format
+  $graphics=[Drawing.Graphics]::FromImage($small)
+  $graphics.InterpolationMode='HighQualityBicubic'; $graphics.PixelOffsetMode='Half'
+  $graphics.DrawImage($image,$to,$from,[Drawing.GraphicsUnit]::Pixel); $graphics.Dispose()
+  $colors=New-Object byte[] ($width*$height*3)
+  $data=$small.LockBits((New-Object Drawing.Rectangle 0,0,$width,$height),'ReadOnly',$format)
+  for($y=0;$y -lt $height;$y++){
+    [Runtime.InteropServices.Marshal]::Copy([IntPtr]($data.Scan0.ToInt64()+$y*$data.Stride),$colors,$y*$width*3,$width*3)}
+  $small.UnlockBits($data); $small.Dispose()
+  @{w=$width;h=$height;px=[Convert]::ToBase64String($colors)}}
+# In both sizes: the small one, for the pixel themes, says which photo is its own.
 function Cover($ref){
   if(-not $ref){return $null}
   try{ $ras=Await ($ref.OpenReadAsync()) $TStream; if(-not $ras){return $null}
-    $net=$asStream.Invoke($null,@($ras)); $img=[Drawing.Image]::FromStream($net)
-    $w=58;$h=63; $e=[math]::Min($img.Width/$w,$img.Height/$h); $rw=$w*$e; $rh=$h*$e  # centered crop
-    $b=New-Object Drawing.Bitmap $w,$h,([Drawing.Imaging.PixelFormat]::Format24bppRgb); $g=[Drawing.Graphics]::FromImage($b)
-    $g.InterpolationMode='HighQualityBicubic'; $g.PixelOffsetMode='Half'; $g.DrawImage($img,(New-Object Drawing.RectangleF 0,0,$w,$h),(New-Object Drawing.RectangleF (($img.Width-$rw)/2),(($img.Height-$rh)/2),$rw,$rh),[Drawing.GraphicsUnit]::Pixel); $g.Dispose()
-    $px=New-Object byte[] ($w*$h*3); $k=0
-    for($y=0;$y -lt $h;$y++){for($x=0;$x -lt $w;$x++){$c=$b.GetPixel($x,$y);$px[$k]=$c.B;$px[$k+1]=$c.G;$px[$k+2]=$c.R;$k+=3}}
-    $b.Dispose();$img.Dispose();$net.Dispose()
-    @{w=$w;h=$h;px=[Convert]::ToBase64String($px)}
+    $net=$asStream.Invoke($null,@($ras)); $image=[Drawing.Image]::FromStream($net)
+    $small=Resize $image 58 63; $photo=Resize $image 174 189
+    $image.Dispose();$net.Dispose()
+    $hash=[Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::ASCII.GetBytes($photo.px))
+    $photo.id=$small.photo=[long][BitConverter]::ToUInt32($hash,0)
+    @{small=$small;photo=$photo}
   }catch{$null}}
 function Connect{
   if($Stdout){return [pscustomobject]@{HasExited=$false;StandardInput=(New-Object IO.StreamWriter([Console]::OpenStandardOutput()))}}
@@ -112,7 +128,7 @@ try{ while([DateTime]::Now -lt $end){
       }}
     if($m.state -eq 'none'){$trackKey='';$cover=$null}
     if($ssh -and $ssh.HasExited){$ssh=$null}
-    if(-not $ssh -and $now -gt $retryAt){$retryAt=$now.AddSeconds(15);$ssh=Connect;$sent='';$basePos=$null;$weatherSent=$messagesSent='';$weatherReadAt=[DateTime]::MinValue}
+    if(-not $ssh -and $now -gt $retryAt){$retryAt=$now.AddSeconds(15);$ssh=Connect;$sent='';$photoSent=$basePos=$null;$weatherSent=$messagesSent='';$weatherReadAt=[DateTime]::MinValue}
     if($ssh){
       if(($now-$weatherReadAt).TotalSeconds -ge 10){
         $weatherReadAt=$now; $c=Weather
@@ -123,10 +139,12 @@ try{ while([DateTime]::Now -lt $end){
         $messagesReadAt=$now; $c=Notices
         if($c -and ($c.key -ne $messagesSent -or ($now-$messagesSentAt).TotalSeconds -ge 60)){
           $ssh.StandardInput.WriteLine((Ascii (ConvertTo-Json @{messages=$c.d} -Compress -Depth 5)));$ssh.StandardInput.Flush();$messagesSent=$c.key;$messagesSentAt=$now}}
-      $key="$($m.state)|$trackKey|$(if($cover){$cover.px})"
+      $key="$($m.state)|$trackKey|$(if($cover){$cover.photo.id})"
       $jumped=$false; if($m.state -eq 'playing' -and $basePos -ne $null){$jumped=[math]::Abs(($m.pos-$basePos)-($now-$sentAt).TotalSeconds) -gt 2}
       if($key -ne $sent -or $jumped -or ($now-$sentAt).TotalSeconds -ge 10){
-        $m.img=$cover
+        if($cover -and $cover.photo.id -ne $photoSent){
+          $ssh.StandardInput.WriteLine((ConvertTo-Json @{photo=$cover.photo} -Compress));$photoSent=$cover.photo.id}
+        $m.img=if($cover){$cover.small}
         $ssh.StandardInput.WriteLine((Ascii (ConvertTo-Json $m -Compress -Depth 4)));$ssh.StandardInput.Flush()
         $sent=$key;$sentAt=$now;$basePos=$m.pos
       }}

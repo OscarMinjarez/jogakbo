@@ -124,7 +124,7 @@ No hay que configurar nada, salvo el clima:
 
 ### Letras
 
-Con `lyrics = yes` en `jogakbo.conf`, la letra de las canciones de Spotify sale sobre
+Pulsa `l`, o elige **Tamaño y tema** en un lugar vacío, para verlas o quitarlas (`lyrics = yes` en `jogakbo.conf`). La letra de las canciones de Spotify sale sobre
 la portada, línea por línea, si el cuadro tiene al menos dos filas de alto. Viene de
 [LRCLIB](https://lrclib.net), así que se le envían el título, el artista y la duración de cada
 canción; por eso está apagado hasta que lo enciendas. Lo que suena en el navegador nunca se envía.
@@ -141,7 +141,7 @@ Con el dedo en una pantalla táctil, o con el mouse en una terminal que muestre 
 | Dejarlo presionado medio segundo sin mover | Sale un borde: arrastra un lado o una esquina para cambiar su tamaño, o toca la X para ocultarlo. El lápiz de tus cuadros cambia sus opciones. Toca fuera para terminar |
 | Tocar un lugar vacío | Eliges qué va ahí: un cuadro que quitaste o [uno tuyo](#tus-propios-cuadros) |
 
-Teclas en la terminal: `a` agrega un cuadro, `g` elige cuántos hay, `t` cambia el tema, flechas o `+` y `-` para el volumen, `m` silencia, espacio pausa, `n` y `b`
+Teclas en la terminal: `a` agrega un cuadro, `g` elige cuántos hay, `t` cambia el tema, `l` muestra las letras, flechas o `+` y `-` para el volumen, `m` silencia, espacio pausa, `n` y `b`
 cambian de canción. Los lugares y tamaños se guardan en `jogakbo.conf`. La música, el volumen
 y abrir programas necesitan una PC con Windows o Linux.
 
@@ -175,7 +175,7 @@ accent = #e0a458
 
 Los otros colores son `empty`, `ground`, `border`, `gray`, `bright`, `green`, `yellow` y `red`. Si editas el archivo, el dock
 cambia al momento. Con el estilo suave, el reproductor, el clima, los mensajes, el micrófono y los iconos de
-tus botones se dibujan con curvas, y la portada sale nítida si la PC que la envía tiene Linux; Claude y el gato siempre son de pixeles, y tus imágenes se quedan como son.
+tus botones se dibujan con curvas, y la portada sale nítida; Claude y el gato siempre son de pixeles, y tus imágenes se quedan como son.
 
 ### Tus propios cuadros
 

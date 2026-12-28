@@ -40,9 +40,22 @@ get() {
   [ -n "$expected" ] && [ "${actual%% *}" = "$expected" ] || fail "$1 arrived damaged"
 }
 
+# The list of GitHub knows the latest version at once; the link can take some minutes, but it has no
+# limit of questions.
 find_version() {
-  download "$url/releases/latest/download/version.txt" "$folder/version.txt"
-  version=$(cat "$folder/version.txt")
+  version=
+  case $url in
+    https://github.com/*)
+      list=https://api.github.com/repos/${url#https://github.com/}/releases/latest
+      if (download "$list" "$folder/list") 2>/dev/null; then
+        version=$(sed -n 's/.*"tag_name": *"v\([0-9.]*\)".*/\1/p' "$folder/list" | head -n 1)
+      fi
+      ;;
+  esac
+  if [ -z "$version" ]; then
+    download "$url/releases/latest/download/version.txt" "$folder/version.txt"
+    version=$(cat "$folder/version.txt")
+  fi
   case $version in
     '' | *[!0-9.]*) fail "unknown version" ;;
   esac

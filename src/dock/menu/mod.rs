@@ -84,6 +84,8 @@ pub enum Outcome {
     AskDock,
     /// Columns and rows, or as many as fit.
     Size(Option<(usize, usize)>),
+    /// To show them, or to hide them.
+    Lyrics,
     AskTheme,
     Theme(String),
     EditTheme(Option<String>),
@@ -148,8 +150,8 @@ impl Menu {
     }
 
     /// The options of the whole dock.
-    pub fn dock(columns: usize, rows: usize) -> Menu {
-        Menu::new(None, Screen::Edit(Box::new(SizeForm { columns, rows })), 0)
+    pub fn dock(columns: usize, rows: usize, has_lyrics: bool) -> Menu {
+        Menu::new(None, Screen::Edit(Box::new(SizeForm { columns, rows, has_lyrics })), 0)
     }
 
     /// current: the theme in use.
@@ -605,7 +607,7 @@ mod tests {
 
     #[test]
     fn choosing_the_size() {
-        let mut menu = Menu::dock(7, 4);
+        let mut menu = Menu::dock(7, 4, false);
         for target in [Target::Step(0, -1), Target::Step(1, 1), Target::Step(1, 1)] {
             assert_eq!(touch(&mut menu, target), None);
         }
@@ -701,9 +703,11 @@ mod tests {
             let tile = || Image::new(TILE_WIDTH, TILE_HEIGHT, WHITE);
             let choices = (0..12).map(|_| Choice::New(one("clock"), String::new())).collect();
             let script = one(&format!("script {}", "x".repeat(200)));
-            for mut menu in
-                [Menu::choose(Cell(0, 0), choices), Menu::edit(None, script, true, kit()), Menu::dock(14, 10)]
-            {
+            for mut menu in [
+                Menu::choose(Cell(0, 0), choices),
+                Menu::edit(None, script, true, kit()),
+                Menu::dock(14, 10, true),
+            ] {
                 let mut seen = vec![];
                 for _ in 0..menu.count() {
                     let previews = menu.visible_choices(&grid).iter().map(|_| tile()).collect();

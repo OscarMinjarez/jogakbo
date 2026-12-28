@@ -69,6 +69,7 @@ pub struct Dock {
     pub commands: Vec<Command>,
     /// What the tiles of the person want to open or run, with their names.
     pub launches: Vec<(String, Start)>,
+    has_lyrics: bool,
     /// The name of the theme.
     theme: String,
     /// What has to be saved in jogakbo.conf.
@@ -97,6 +98,7 @@ impl Dock {
     ) -> Dock {
         let grid = Grid::new(width, height);
         let custom = Custom::new(home);
+        let has_lyrics = config.get("lyrics") == Some("yes");
         let theme = config.get("theme").unwrap_or(theme::USUAL).to_string();
         // before anything is drawn
         theme::set(custom.kit.themes.find(&theme));
@@ -107,7 +109,7 @@ impl Dock {
             canvas: Canvas::new(&grid, output),
             grid,
             font: font::small(),
-            music: Music::with_lyrics(config.get("lyrics") == Some("yes")),
+            music: Music::with_lyrics(has_lyrics),
             weather: Weather::new(),
             messages: Messages::new(),
             pc: Pc::new(),
@@ -126,6 +128,7 @@ impl Dock {
             notice: None,
             commands: vec![],
             launches: vec![],
+            has_lyrics,
             theme,
             changes: vec![],
             is_outdated: false,
