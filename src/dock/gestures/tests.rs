@@ -313,6 +313,33 @@ fn showing_and_hiding_the_lyrics() {
     assert!(!dock.is_writing() && has_changed(&mut dock, "lyrics", "no"));
 }
 
+/// Nobody has it, and no song is searched, until it is added from the menu.
+#[test]
+fn the_tile_of_the_lyrics_has_to_be_added() {
+    let mut dock = dock();
+    assert_eq!(dock.layout.place(Tile::Lyrics), None);
+    dock.input(Input::Key(Key::Add), 0.0);
+    dock.input(Input::Key(Key::Enter), 0.0); // the only one of the program that is not shown
+    assert!(dock.layout.place(Tile::Lyrics).is_some() && !dock.has_lyrics);
+    let changes = std::mem::take(&mut dock.changes);
+    assert!(changes.iter().any(|(name, place)| name == "lyrics_tile" && place != "no"));
+}
+
+/// The key is only for those over the cover.
+#[test]
+fn the_tile_of_the_lyrics_is_apart() {
+    let config = Config::from_text("lyrics_tile = 3,3 3x1\nlyrics = yes");
+    let mut dock =
+        Dock::new((Path::new("/nonexistent"), Path::new("/nonexistent")), 1280, 800, None, &config);
+    assert!(dock.has_lyrics);
+    dock.input(Input::Char('l').shortcut().unwrap(), 0.0);
+    assert_eq!(std::mem::take(&mut dock.changes), [("lyrics".into(), "no".into())]);
+    dock.remove(Tile::Lyrics);
+    let changes = std::mem::take(&mut dock.changes);
+    assert!(changes.contains(&("lyrics_tile".into(), "no".into())));
+    assert!(changes.iter().all(|(name, _)| name != "lyrics"));
+}
+
 /// From the finger to what the PC has to do, and back.
 #[test]
 fn a_button_of_the_person() {

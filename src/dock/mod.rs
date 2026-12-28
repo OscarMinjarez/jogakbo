@@ -69,6 +69,7 @@ pub struct Dock {
     pub commands: Vec<Command>,
     /// What the tiles of the person want to open or run, with their names.
     pub launches: Vec<(String, Start)>,
+    /// Whether the lyrics go over the cover. Their tile is apart.
     has_lyrics: bool,
     /// The name of the theme.
     theme: String,
@@ -109,7 +110,7 @@ impl Dock {
             canvas: Canvas::new(&grid, output),
             grid,
             font: font::small(),
-            music: Music::with_lyrics(has_lyrics),
+            music: Music::new(),
             weather: Weather::new(),
             messages: Messages::new(),
             pc: Pc::new(),
@@ -179,6 +180,8 @@ impl Dock {
 
     fn load(&mut self, now: f64) {
         self.music.load(&self.run, now);
+        let has_tile = self.layout.place(Tile::Lyrics).is_some();
+        self.music.follow_lyrics(self.has_lyrics, has_tile, now);
         self.weather.load(&self.run);
         self.messages.load(&self.run);
         self.pc.load(&self.run);
@@ -221,7 +224,7 @@ impl Dock {
     }
 
     fn draw_others(&mut self, now: f64) {
-        for tile in [Tile::Music, Tile::Weather, Tile::Messages, Tile::Pc, Tile::Pet] {
+        for tile in [Tile::Music, Tile::Weather, Tile::Messages, Tile::Pc, Tile::Pet, Tile::Lyrics] {
             let Some(place) = self.layout.place(tile) else { continue };
             let poked = self.poked(tile);
             // these are slow: half of the steps are enough
@@ -250,6 +253,7 @@ impl Dock {
             Tile::Pet => {
                 return self.pet.render(span, step, now, (&self.music, &self.weather, &self.pc), poked)
             }
+            Tile::Lyrics => self.music.render_lyrics(span, now),
             Tile::Volume => return self.volume.render(span),
             Tile::Mic => return self.mic.render(span, step),
             Tile::Custom(_) => {
@@ -290,7 +294,7 @@ impl Dock {
         let Some(place) = self.layout.place(tile) else { return };
         // these have no animation of their own: a border says that they were touched
         let is_pressed = self.poked(tile).is_some_and(|steps| steps < PRESSED_STEPS);
-        if is_pressed && matches!(tile, Tile::Messages | Tile::Pc | Tile::Mic) {
+        if is_pressed && matches!(tile, Tile::Messages | Tile::Pc | Tile::Mic | Tile::Lyrics) {
             let (width, height) = (image.width as i32, image.height as i32);
             image.outline(0, 0, width, height, PRESSED_BORDER, theme().bright);
         }

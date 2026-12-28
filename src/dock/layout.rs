@@ -19,6 +19,7 @@ pub enum Tile {
     Pet,
     Volume,
     Mic,
+    Lyrics,
     /// One made by the person, with its name in jogakbo.conf.
     Custom(&'static str),
 }
@@ -28,7 +29,7 @@ const CUSTOM_PREFIX: &str = "tile.";
 
 impl Tile {
     /// Those of the program, in the order in which they take their place.
-    pub const ALL: [Tile; 8] = [
+    pub const ALL: [Tile; 9] = [
         Tile::Music,
         Tile::Claude,
         Tile::Weather,
@@ -37,6 +38,7 @@ impl Tile {
         Tile::Pet,
         Tile::Volume,
         Tile::Mic,
+        Tile::Lyrics,
     ];
 
     pub fn custom(name: &str) -> Tile {
@@ -71,6 +73,7 @@ impl Tile {
             Tile::Pet => "pet",
             Tile::Volume => "volume",
             Tile::Mic => "mic",
+            Tile::Lyrics => "lyrics_tile",
             Tile::Custom(name) => name,
         }
     }
@@ -78,7 +81,7 @@ impl Tile {
     /// Its size unless it is stretched.
     pub fn usual_span(self) -> Span {
         match self {
-            Tile::Music => Span::new(2, 2),
+            Tile::Music | Tile::Lyrics => Span::new(2, 2),
             Tile::Pet | Tile::Volume => Span::new(2, 1),
             _ => Span::new(1, 1),
         }
@@ -136,7 +139,9 @@ impl Layout {
         let mut layout = Layout::default();
         let mut automatic = vec![];
         for &tile in Tile::ALL.iter().chain(custom) {
-            let value = config.get(tile.name()).unwrap_or("auto");
+            // the lyrics are only for who asks for them
+            let usual = if tile == Tile::Lyrics { "no" } else { "auto" };
+            let value = config.get(tile.name()).unwrap_or(usual);
             if value == "no" {
                 continue;
             }
@@ -269,10 +274,11 @@ mod tests {
         Layout::from_config(&Config::from_text(config), &[], &Grid::new(width, height), false)
     }
 
-    /// In the order of Tile::ALL.
-    fn cells(config: &str, width: usize, height: usize) -> [Option<(usize, usize)>; Tile::ALL.len()] {
+    /// In the order of Tile::ALL, without the lyrics.
+    fn cells(config: &str, width: usize, height: usize) -> [Option<(usize, usize)>; 8] {
         let layout = layout(config, width, height);
-        Tile::ALL.map(|tile| layout.place(tile).map(|place| (place.cell.0, place.cell.1)))
+        std::array::from_fn(|i| Tile::ALL[i])
+            .map(|tile| layout.place(tile).map(|place| (place.cell.0, place.cell.1)))
     }
 
     fn moved(layout: &Layout, grid: &Grid, tile: Tile, cell: Cell) -> Option<Layout> {
@@ -328,6 +334,15 @@ mod tests {
     }
 
     #[test]
+    fn the_lyrics_are_only_for_who_asks() {
+        for config in ["", "lyrics_tile = no", "lyrics = yes"] {
+            assert_eq!(layout(config, 1280, 800).place(Tile::Lyrics), None, "{config}");
+        }
+        let layout = layout("lyrics_tile = 3,3 3x2", 1280, 800);
+        assert_eq!(layout.place(Tile::Lyrics), Some(Place { cell: Cell(2, 2), span: Span::new(3, 2) }));
+    }
+
+    #[test]
     fn tiles_of_the_person() {
         let grid = Grid::new(1280, 800);
         let (disk, clock) = (Tile::custom("disk"), Tile::custom("clock"));
@@ -366,13 +381,13 @@ mod tests {
     fn moving_and_stretching_keep_every_tile() {
         let grid = Grid::new(1280, 800);
         let start = layout("", 1280, 800);
-        for tile in Tile::ALL {
+        for (tile, _) in start.tiles() {
             for cell in all_cells(&grid) {
                 for span in [tile.usual_span(), Span::new(1, 1), Span::new(3, 2), Span::new(2, 4)] {
                     let place = Place { cell, span };
                     let Some(layout) = start.with(&grid, tile, place) else { continue };
                     assert_eq!(layout.place(tile), Some(place));
-                    assert_eq!(layout.tiles().count(), Tile::ALL.len());
+                    assert_eq!(layout.tiles().count(), start.tiles().count());
                     assert_nothing_overlaps(&layout, &grid);
                 }
             }

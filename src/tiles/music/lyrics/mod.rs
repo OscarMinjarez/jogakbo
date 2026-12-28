@@ -1,11 +1,13 @@
-//! The lyrics of the song, from lrclib.net. Only if jogakbo.conf has "lyrics = yes", because the
-//! title, the artist and the length of each song are sent there.
+//! The lyrics of the song, from lrclib.net. Only if jogakbo.conf has "lyrics = yes" or a place for
+//! their tile, because the title, the artist and the length of each song are sent there.
 mod approximate;
 mod draw;
 mod lines;
 mod lrclib;
+mod tile;
 
 pub use draw::HEIGHT;
+pub use tile::{draw_tile, main_color};
 
 use crate::graphics::{Font, Image};
 use approximate::Approximate;
@@ -65,9 +67,20 @@ impl Text {
     }
 }
 
+/// What there is to show.
+pub enum Status<'a> {
+    /// They are not searched.
+    Off,
+    NoSong,
+    Searching,
+    Offline,
+    Missing,
+    Found(&'a Text),
+}
+
 #[derive(Default)]
 pub struct Lyrics {
-    is_enabled: bool,
+    pub is_enabled: bool,
     song: Option<Song>,
     since: f64,
     search: Option<(Song, Receiver<Answer>)>,
@@ -77,10 +90,6 @@ pub struct Lyrics {
 }
 
 impl Lyrics {
-    pub fn new(is_enabled: bool) -> Lyrics {
-        Lyrics { is_enabled, ..Lyrics::default() }
-    }
-
     /// Says which song is playing; its lyrics arrive later.
     pub fn follow(&mut self, song: Option<Song>, font: &Font, now: f64) {
         if !self.is_enabled {
@@ -100,6 +109,17 @@ impl Lyrics {
     /// Those of the song that is playing, if they were found.
     pub fn text(&self) -> Option<&Text> {
         self.remembered()?.as_ref()
+    }
+
+    pub fn status(&self, now: f64) -> Status<'_> {
+        match self.remembered() {
+            _ if !self.is_enabled => Status::Off,
+            _ if self.song.is_none() => Status::NoSong,
+            Some(Some(text)) => Status::Found(text),
+            Some(None) => Status::Missing,
+            None if now < self.retry_at => Status::Offline,
+            None => Status::Searching,
+        }
     }
 
     fn remembered(&self) -> Option<&Option<Text>> {

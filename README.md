@@ -130,6 +130,9 @@ cover, line by line, if the tile is at least two rows high. They come from
 that is why they are off until you turn them on. What plays in the browser is never sent.
 If they have no times for a song, several lines are seen at once, under "Approximate lyrics".
 
+They can also have a **tile of their own**, with more lines and the main color of the cover behind: touch an empty
+place and choose **Lyrics**, or write its place, as in `lyrics_tile = 3,3 3x2`.
+
 ## Touch it
 
 With a finger on a touch screen, or with the mouse in a terminal that shows images:

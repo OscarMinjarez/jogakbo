@@ -130,6 +130,9 @@ la portada, línea por línea, si el cuadro tiene al menos dos filas de alto. Vi
 canción; por eso está apagado hasta que lo enciendas. Lo que suena en el navegador nunca se envía.
 Si no tienen los tiempos de una canción, se ven varias líneas a la vez, bajo "Letra aproximada".
 
+También pueden tener **su propio cuadro**, con más líneas y el color principal de la portada de fondo: toca un lugar
+vacío y elige **Letra**, o escribe su lugar, como `lyrics_tile = 3,3 3x2`.
+
 ## Tocarlo
 
 Con el dedo en una pantalla táctil, o con el mouse en una terminal que muestre imágenes:

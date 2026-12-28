@@ -333,6 +333,12 @@ impl Dock {
                 self.commands.extend(self.mic.tap());
                 self.poke(tile);
             }
+            Tile::Lyrics => {
+                if self.music.is_spotify() {
+                    self.commands.push(Command::Open("spotify"));
+                    self.poke(tile);
+                }
+            }
             Tile::Volume if self.volume.grab(y) => self.commands.extend(self.volume.slide(x, now)),
             Tile::Volume => self.commands.extend(self.volume.tap(x, y, now)),
             Tile::Claude | Tile::Weather | Tile::Pet => self.poke(tile),

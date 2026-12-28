@@ -12,21 +12,21 @@ const LIGHT: f64 = 0.4;
 
 /// A way of writing the line that is being sung.
 #[derive(Clone, Copy)]
-struct Style<'a> {
-    font: &'a Font,
+pub struct Style<'a> {
+    pub font: &'a Font,
     /// How many real pixels each pixel of the letters takes.
     scale: usize,
     max_lines: usize,
-    line_height: usize,
+    pub line_height: usize,
 }
 
 impl<'a> Style<'a> {
-    fn new(font: &'a Font, scale: usize, max_lines: usize, line_height: usize) -> Style<'a> {
+    pub fn new(font: &'a Font, scale: usize, max_lines: usize, line_height: usize) -> Style<'a> {
         Style { font, scale, max_lines, line_height }
     }
 
-    fn draw(&self, line: &str) -> Image {
-        self.font.line(line, self.line_height / self.scale, WHITE, CLEAR).upscale(self.scale)
+    pub fn draw(&self, line: &str, color: Pixel) -> Image {
+        self.font.line(line, self.line_height / self.scale, color, CLEAR).upscale(self.scale)
     }
 }
 
@@ -39,7 +39,7 @@ pub fn draw(tile: &mut Image, lines: &Lines, position: f64, fonts: [&Font; 3]) {
     let (style, current) = fit(current, width, styles(fonts));
     let mut y = TOP;
     for line in current {
-        tile.paste(&style.draw(&line), MARGIN, y);
+        tile.paste(&style.draw(&line, WHITE), MARGIN, y);
         y += style.line_height;
     }
     if y + NEXT_HEIGHT <= HEIGHT {
@@ -49,13 +49,13 @@ pub fn draw(tile: &mut Image, lines: &Lines, position: f64, fonts: [&Font; 3]) {
 
 /// The usual one, and the one for long lines. The largest pixel font has very thin strokes: the
 /// smallest one, enlarged, takes the same and its squares can be seen.
-fn styles([large, medium, small]: [&Font; 3]) -> [Style<'_>; 2] {
+pub fn styles([large, medium, small]: [&Font; 3]) -> [Style<'_>; 2] {
     let usual = if small.is_pixel() { Style::new(small, 2, 3, 32) } else { Style::new(large, 1, 2, 36) };
     [usual, Style::new(medium, 1, 3, 27)]
 }
 
 /// The text in the first style where all of it fits; if there is none, in the last one and cut.
-fn fit<'a>(text: &str, width: usize, [usual, long]: [Style<'a>; 2]) -> (Style<'a>, Vec<String>) {
+pub fn fit<'a>(text: &str, width: usize, [usual, long]: [Style<'a>; 2]) -> (Style<'a>, Vec<String>) {
     let lines = wrap(usual.font, text, width / usual.scale);
     let is_narrow = |line: &String| usual.font.text_width(line) <= width / usual.scale;
     if lines.len() <= usual.max_lines && lines.iter().all(is_narrow) {
@@ -119,7 +119,7 @@ mod tests {
     fn squares_that_can_be_seen_in_the_pixel_themes() {
         let (large, medium, small) = (font::large(), font::medium(), font::small());
         let [usual, _] = styles([&large, &medium, &small]);
-        let line = usual.draw("abc");
+        let line = usual.draw("abc", WHITE);
         assert_eq!((usual.scale, line.width, line.height), (2, 2 * small.text_width("abc"), 32));
         let is_square = |x: usize, y: usize| line.row(y)[x] == line.row(y / 2 * 2)[x / 2 * 2];
         assert!((0..line.height).all(|y| (0..line.width).all(|x| is_square(x, y))));
