@@ -146,8 +146,6 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
         "No consultar el estilo",
         "노래 장르 묻지 않기",
     ),
-    ("Save battery", "Ahorrar batería", "배터리 절약"),
-    ("Do not save battery", "No ahorrar batería", "배터리 절약 끄기"),
     ("Hide the lyrics", "Quitar las letras", "가사 숨기기"),
     ("Change the theme", "Cambiar el tema", "테마 바꾸기"),
     ("Theme", "Tema", "테마"),

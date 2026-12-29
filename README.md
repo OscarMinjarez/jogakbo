@@ -142,6 +142,10 @@ With `lyrics_backup = yes`, the songs whose times LRCLIB does not have are also 
 It has 23 ways of dancing, with their clothes and their stage: rock, metal, banda, mariachi, corridos, ballads,
 tropical, reggaeton, disco, jazz... The groups of K-pop of men and those of women also dance in different ways.
 
+| K-pop | Banda | Disco |
+|:---:|:---:|:---:|
+| ![The cat dances K-pop with a pink bow and skirt, among hearts](docs/cat-kpop.gif) | ![The cat dances banda with a white hat and a red jacket](docs/cat-banda.gif) | ![The cat dances disco with an afro, under a mirror ball](docs/cat-disco.gif) |
+
 ![The dances and the holidays of the cat](docs/cat.png)
 
 It knows more than 400 artists without asking anybody. For the others, choose **Size and theme** in an empty place and turn on
@@ -313,24 +317,17 @@ Size, rotation and the place of each tile are detected automatically. Change the
 | `jogakbo info` | which screen is detected and where each tile goes |
 | `jogakbo simulate 1920x1080 output.png` | image of how it would look on another screen |
 
-### Saving battery
+### Brightness
 
 The light of the screen uses much more than the dock. In `/etc/jogakbo.conf`, for example:
 
 ```
 brightness = 30
 night_brightness = 8
-screen_off = 5
 ```
 
-The first two go from 1 to 100; night is from 22 to 7. `screen_off` are the minutes until the screen turns off if the PC
-sends nothing or, on Windows, if nobody uses it: only how many minutes have passed is sent. Music and calls keep it on.
-A touch turns it on for a minute, without doing anything else. Without these lines the light is not changed.
-
-With `power_saving = yes`, the screen also goes to sleep as that of a phone, even while you use the PC: without a touch, it is
-dimmed after 30 seconds (`dim_after`) and turned off after 120 (`sleep_after`). Another song, a message, or an AI that finishes or
-needs you turn it on for a moment. With `auto`, only when the battery is low: from 40 % until it goes over 50 %. It can also be changed by
-touching an empty place: **Size and theme**, **Save battery**.
+They go from 1 to 100; night is from 22 to 7. Without these lines the light is not changed. The dock never turns the screen off:
+that is up to the system. If the system does it, the dock leaves it off and draws less.
 
 ### In a terminal
 

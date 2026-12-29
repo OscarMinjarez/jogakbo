@@ -142,6 +142,10 @@ Con `lyrics_backup = yes`, las canciones de las que LRCLIB no tiene los tiempos 
 Tiene 23 formas de bailar, con su ropa y su escenario: rock, metal, banda, mariachi, corridos, baladas, tropical, reguetón, disco,
 jazz... Los grupos de K-pop de hombres y los de mujeres también bailan distinto.
 
+| K-pop | Banda | Disco |
+|:---:|:---:|:---:|
+| ![El gato baila K-pop con moño y falda rosas, entre corazones](docs/cat-kpop.gif) | ![El gato baila banda con tejana blanca y saco rojo](docs/cat-banda.gif) | ![El gato baila disco con afro, bajo una bola de espejos](docs/cat-disco.gif) |
+
 ![Los bailes y las fiestas del gato](docs/cat.png)
 
 Conoce a más de 400 artistas sin preguntarle a nadie. Para los demás, elige **Tamaño y tema** en un lugar vacío y enciende los
@@ -312,24 +316,17 @@ El tamaño, el giro y el lugar de cada cuadro se detectan solos. Se cambian en
 | `jogakbo info` | qué pantalla se detecta y dónde queda cada cuadro |
 | `jogakbo simulate 1920x1080 salida.png` | imagen de cómo quedaría en otra pantalla |
 
-### Ahorrar batería
+### Brillo
 
 La luz de la pantalla gasta mucho más que el dock. En `/etc/jogakbo.conf`, por ejemplo:
 
 ```
 brightness = 30
 night_brightness = 8
-screen_off = 5
 ```
 
-Las dos primeras van de 1 a 100; la noche es de 22 a 7. `screen_off` son los minutos para apagar la pantalla si la PC no
-envía nada o, en Windows, si nadie la usa: solo se envía cuántos minutos han pasado. La música y las llamadas la mantienen
-encendida. Un toque la enciende un minuto, sin hacer nada más. Sin estas líneas, la luz no se cambia.
-
-Con `power_saving = yes`, la pantalla también se duerme como la de un teléfono, aunque estés usando la PC: si no la tocas, se
-atenúa a los 30 segundos (`dim_after`) y se apaga a los 120 (`sleep_after`). Otra canción, un mensaje, o una IA que termina o te
-necesita la encienden un momento. Con `auto`, solo si queda poca batería: desde 40 % hasta que pase de 50 %. También se cambia tocando un
-lugar vacío: **Tamaño y tema**, **Ahorrar batería**.
+Van de 1 a 100; la noche es de 22 a 7. Sin estas líneas, la luz no se cambia. El dock nunca apaga la pantalla: de eso se encarga
+el sistema. Si el sistema la apaga, el dock la deja así y dibuja menos.
 
 ### En una terminal
 

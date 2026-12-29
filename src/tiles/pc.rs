@@ -4,7 +4,7 @@ use crate::graphics::{font, theme, Font, Image, Pixel, Span, CLEAR};
 use crate::lang::{fill, tr};
 use std::path::Path;
 use std::rc::Rc;
-use std::time::{Instant, SystemTime};
+use std::time::SystemTime;
 
 const EXPIRE_SECONDS: f64 = 30.0;
 /// The first day of 1970, from Sunday.
@@ -30,12 +30,6 @@ pub struct Pc {
     /// Minutes of difference with UTC.
     utc_offset: Option<i64>,
     cpu_history: Vec<f64>,
-    /// Minutes since somebody used the keyboard or the mouse.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    idle: f64,
-    /// Before anything arrives, the time counts from here.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    opened: Instant,
 }
 
 impl Pc {
@@ -47,8 +41,6 @@ impl Pc {
             usage: None,
             utc_offset: None,
             cpu_history: vec![],
-            idle: 0.0,
-            opened: Instant::now(),
         }
     }
 
@@ -70,7 +62,6 @@ impl Pc {
         let data = load_json(&path).unwrap_or_default();
         self.utc_offset = data["utc"].as_i64().or(self.utc_offset);
         let number = |name: &str| data[name].as_f64();
-        self.idle = number("idle").unwrap_or(0.0);
         self.usage =
             (|| Some(Usage { cpu: number("cpu")?, used: number("used")?, total: number("total")? }))();
         if let Some(usage) = &self.usage {
@@ -78,18 +69,6 @@ impl Pc {
             if self.cpu_history.len() > HISTORY_LENGTH {
                 self.cpu_history.remove(0);
             }
-        }
-    }
-
-    /// Since the PC sent something or, unless it is in use without touching it, since somebody
-    /// touched it.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    pub fn minutes_alone(&self, now: f64, is_in_use: bool) -> f64 {
-        let silence = silence(now - self.received, self.opened.elapsed().as_secs_f64()) / 60.0;
-        if is_in_use {
-            silence
-        } else {
-            silence + self.idle
         }
     }
 
@@ -176,13 +155,6 @@ impl Pc {
     }
 }
 
-/// Seconds without news. Some devices start with a clock that is days late: it cannot be more than
-/// the time since the dock was opened.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-fn silence(since_news: f64, since_opened: f64) -> f64 {
-    since_news.clamp(0.0, since_opened)
-}
-
 /// A bar from side to side: with segments or, if the theme is smooth, in one piece.
 pub fn draw_bar(tile: &mut Image, percent: Option<f64>, y: usize, color: impl Fn(f64) -> Pixel) {
     let count = segments(tile);
@@ -217,14 +189,6 @@ fn load_color(percent: f64) -> Pixel {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn nobody_there() {
-        let pc = Pc { received: 1000.0, idle: 9.0, ..Pc::new() };
-        assert_eq!(pc.minutes_alone(1000.0, false), 9.0);
-        assert_eq!(pc.minutes_alone(1000.0, true), 0.0);
-        assert_eq!([silence(30.0, 600.0), silence(1e9, 600.0), silence(-5.0, 600.0)], [30.0, 600.0, 0.0]);
-    }
 
     #[test]
     fn hour_of_the_pc() {

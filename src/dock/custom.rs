@@ -219,7 +219,6 @@ impl Dock {
             rows: self.grid.rows,
             has_lyrics: self.has_lyrics,
             searches_styles: self.searches_styles,
-            saves_power: self.saves_power,
         })
     }
 
@@ -312,11 +311,6 @@ impl Dock {
             Outcome::StyleSearch => {
                 self.close_menu();
                 self.change("style_search", if self.searches_styles { "no" } else { "yes" }.into());
-            }
-            Outcome::PowerSaving => {
-                self.close_menu();
-                let is_saving = self.saves_power == Some(true);
-                self.change("power_saving", if is_saving { "no" } else { "yes" }.into());
             }
             Outcome::AskTheme => self.ask_theme(),
             Outcome::Theme(name) => {

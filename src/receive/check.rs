@@ -52,7 +52,6 @@ fn check_pc(pc: &Value) -> Option<Value> {
         "used": number(&pc["used"], 0.0, 1e5)?,
         "total": number(&pc["total"], 0.0, 1e5).filter(|&total| total > 0.0)?,
         // not every PC says it
-        "idle": number(&pc["idle"], 0.0, 1e6),
         "utc": pc["utc"].as_i64().filter(|minutes| (-900..=900).contains(minutes))?,
     }))
 }

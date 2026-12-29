@@ -5,14 +5,11 @@ mod custom;
 mod gestures;
 mod layout;
 mod menu;
-mod news;
 mod simulate;
 
 #[cfg(target_os = "linux")]
 pub use canvas::to_bytes;
 pub use canvas::Output;
-#[cfg(target_os = "linux")]
-pub use news::News;
 #[cfg(target_os = "linux")]
 pub use simulate::print_layout;
 pub use simulate::{dances, simulate, states};
@@ -76,22 +73,12 @@ pub struct Dock {
     has_lyrics: bool,
     /// Whether Apple Music is asked for the style of the songs, for the cat.
     searches_styles: bool,
-    /// Whether the screen goes to sleep. None if this dock does not control its light.
-    pub saves_power: Option<bool>,
     /// The name of the theme.
     theme: String,
     /// What has to be saved in jogakbo.conf.
     pub changes: Vec<(String, String)>,
     /// Those changes need another dock.
     pub is_outdated: bool,
-}
-
-/// Whether there is somebody to look at it.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub struct Presence {
-    /// Since the PC sent something, or since somebody used it.
-    pub minutes_alone: f64,
-    pub is_night: bool,
 }
 
 impl Dock {
@@ -141,7 +128,6 @@ impl Dock {
             launches: vec![],
             has_lyrics,
             searches_styles,
-            saves_power: None,
             theme,
             changes: vec![],
             is_outdated: false,
@@ -180,14 +166,10 @@ impl Dock {
         self.canvas.show(self.gestures.overlay(&self.grid, &self.layout), false)
     }
 
-    /// Listening to music or talking also counts as being there.
+    /// Where the PC is.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    pub fn presence(&self, now: f64) -> Presence {
-        let is_in_use = self.music.is_playing() || self.mic.is_in_use();
-        Presence {
-            minutes_alone: self.pc.minutes_alone(now, is_in_use),
-            is_night: !(7..22).contains(&self.pc.hour(now)),
-        }
+    pub fn is_night(&self, now: f64) -> bool {
+        !(7..22).contains(&self.pc.hour(now))
     }
 
     fn load(&mut self, now: f64) {

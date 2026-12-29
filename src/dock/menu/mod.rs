@@ -88,8 +88,6 @@ pub enum Outcome {
     Lyrics,
     /// To ask Apple Music for the style of the songs, or not.
     StyleSearch,
-    /// To let the screen go to sleep, or not.
-    PowerSaving,
     AskTheme,
     Theme(String),
     EditTheme(Option<String>),
@@ -611,13 +609,8 @@ mod tests {
 
     #[test]
     fn choosing_the_size() {
-        let mut menu = Menu::dock(SizeForm {
-            columns: 7,
-            rows: 4,
-            has_lyrics: false,
-            searches_styles: false,
-            saves_power: None,
-        });
+        let mut menu =
+            Menu::dock(SizeForm { columns: 7, rows: 4, has_lyrics: false, searches_styles: false });
         for target in [Target::Step(0, -1), Target::Step(1, 1), Target::Step(1, 1)] {
             assert_eq!(touch(&mut menu, target), None);
         }
@@ -716,13 +709,7 @@ mod tests {
             for mut menu in [
                 Menu::choose(Cell(0, 0), choices),
                 Menu::edit(None, script, true, kit()),
-                Menu::dock(SizeForm {
-                    columns: 14,
-                    rows: 10,
-                    has_lyrics: true,
-                    searches_styles: true,
-                    saves_power: Some(true),
-                }),
+                Menu::dock(SizeForm { columns: 14, rows: 10, has_lyrics: true, searches_styles: true }),
             ] {
                 let mut seen = vec![];
                 for _ in 0..menu.count() {

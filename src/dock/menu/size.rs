@@ -1,5 +1,5 @@
-//! What is of the whole dock: its theme, the lyrics, the battery and how many tiles it has. If they are chosen, it is always the same dock, larger or smaller;
-//! otherwise, as many as fit.
+//! What is of the whole dock: its theme, the lyrics and how many tiles it has. If they are chosen, it is
+//! always the same dock, larger or smaller; otherwise, as many as fit.
 use super::form::{Control, Form};
 use super::Outcome;
 use crate::graphics::{theme, Image, TILE_HEIGHT, TILE_WIDTH};
@@ -13,15 +13,12 @@ const AUTOMATIC: usize = 3;
 const THEME: usize = 4;
 const STYLES: usize = 5;
 const LYRICS: usize = 6;
-/// Only where the dock controls the light of the screen.
-const POWER: usize = 7;
 
 pub struct SizeForm {
     pub columns: usize,
     pub rows: usize,
     pub has_lyrics: bool,
     pub searches_styles: bool,
-    pub saves_power: Option<bool>,
 }
 
 impl Form for SizeForm {
@@ -30,11 +27,7 @@ impl Form for SizeForm {
     }
 
     fn count(&self) -> usize {
-        if self.saves_power.is_some() {
-            POWER + 1
-        } else {
-            POWER
-        }
+        LYRICS + 1
     }
 
     fn name(&self, i: usize) -> String {
@@ -46,8 +39,6 @@ impl Form for SizeForm {
             THEME => tr("Change the theme").into(),
             STYLES if self.searches_styles => tr("Do not ask for the style of the songs").into(),
             STYLES => tr("Dance each style, asking Apple Music").into(),
-            POWER if self.saves_power == Some(true) => tr("Do not save battery").into(),
-            POWER => tr("Save battery").into(),
             _ if self.has_lyrics => tr("Hide the lyrics").into(),
             // whoever turns them on has to know where the names of the songs go
             _ => tr("Show lyrics, from lrclib.net").into(),
@@ -78,8 +69,7 @@ impl Form for SizeForm {
             AUTOMATIC => Some(Outcome::Size(None)),
             THEME => Some(Outcome::AskTheme),
             STYLES => Some(Outcome::StyleSearch),
-            LYRICS => Some(Outcome::Lyrics),
-            _ => Some(Outcome::PowerSaving),
+            _ => Some(Outcome::Lyrics),
         }
     }
 
