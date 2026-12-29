@@ -89,14 +89,14 @@ pub const WAVES: Dance = dance(
     ],
 );
 
-/// A heart with the paws, over the head and at the cheeks.
+/// A heart with the paws, at the chest and at the cheeks.
 pub const HEARTS: Dance = dance(
     3,
     &[
-        pose(-3, 0, (-2, 0), [(-2, -14), (-2, -14)]),
-        pose(3, 0, (2, 0), [(-2, -14), (-2, -14)]).blind(),
-        pose(-2, 1, (-1, 0), [(-1, -4), (-1, -4)]).feet(1, 3),
-        pose(2, 1, (1, 0), [(-1, -4), (-1, -4)]).feet(3, 1).blind(),
+        pose(-3, 0, (-2, 0), [HEART, HEART]),
+        pose(3, 0, (2, 0), [HEART, HEART]).blind(),
+        pose(-2, 1, (-1, 0), [CHEEK, CHEEK]).feet(1, 3),
+        pose(2, 1, (1, 0), [CHEEK, CHEEK]).feet(3, 1).blind(),
     ],
 );
 
@@ -188,10 +188,10 @@ pub const STOMP: Dance = dance(
 pub const QUEBRADITA: Dance = dance(
     2,
     &[
-        pose(-4, 0, (-1, 0), [(-1, -11), OUT]).feet(0, 4),
-        pose(-1, 3, (0, 0), [(-1, -11), WAVE]).feet(3, 3).blind(),
-        pose(4, 0, (1, 0), [(-1, -11), OUT]).feet(4, 0),
-        pose(1, 3, (0, 0), [(-1, -11), WAVE]).feet(3, 3).blind(),
+        pose(-4, 0, (-1, 0), [HIGH, OUT]).feet(0, 4),
+        pose(-1, 3, (0, 0), [HIGH, WAVE]).feet(3, 3).blind(),
+        pose(4, 0, (1, 0), [HIGH, OUT]).feet(4, 0),
+        pose(1, 3, (0, 0), [HIGH, WAVE]).feet(3, 3).blind(),
     ],
 );
 
@@ -258,12 +258,12 @@ pub const CONDUCT: Dance = dance(
 pub const FEVER: Dance = dance(
     2,
     &[
-        pose(-2, 0, (1, 0), [HIP, (5, -10)]),
+        pose(-2, 0, (1, 0), [HIP, HIGH]),
         pose(0, 0, (0, 0), [HIP, CHEST]).feet(0, 2),
-        pose(-2, 0, (1, 0), [HIP, (5, -10)]).blind(),
-        pose(2, 0, (-1, 0), [(5, -10), HIP]),
+        pose(-2, 0, (1, 0), [HIP, HIGH]).blind(),
+        pose(2, 0, (-1, 0), [HIGH, HIP]),
         pose(0, 0, (0, 0), [CHEST, HIP]).feet(2, 0),
-        pose(2, 0, (-1, 0), [(5, -10), HIP]).blind(),
+        pose(2, 0, (-1, 0), [HIGH, HIP]).blind(),
     ],
 );
 
