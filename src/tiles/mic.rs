@@ -1,7 +1,7 @@
 //! The microphone of the PC: whether it is being used, how loud, and whether it is muted.
 //! It shows up when the PC sends it (computer/microphone.rs).
 use super::{draw_footer, load_json, modified, new_tile, seconds};
-use crate::graphics::{font, icon, theme, Font, Image, Pixel, Span, CLEAR, WHITE};
+use crate::graphics::{font, icon, mix, theme, Font, Image, Pixel, Span, CLEAR, WHITE};
 use crate::input::Command;
 use crate::lang::tr;
 use std::rc::Rc;
@@ -76,7 +76,7 @@ impl Mic {
     }
 
     /// None if the PC does not send it.
-    pub fn render(&self, span: Span, step: i32) -> Option<Image> {
+    pub fn render(&self, span: Span) -> Option<Image> {
         let state = self.state?;
         let (text, color) = match state {
             State { muted: true, .. } => (tr("Mic muted"), theme().red),
@@ -85,8 +85,8 @@ impl Mic {
         };
         let mut tile = new_tile(span);
         let scale = ICON_SCALE * span.columns.min(span.rows);
-        let smooth = draw_smooth_icon(state, color, step, scale);
-        let icon = smooth.unwrap_or_else(|| draw_icon(state, color, step).upscale(scale));
+        let smooth = draw_smooth_icon(state, color, scale);
+        let icon = smooth.unwrap_or_else(|| draw_icon(state, color).upscale(scale));
         let (x, y) = ((tile.width - icon.width) / 2, (span.footer_top().saturating_sub(icon.height)) / 2);
         tile.paste(&icon, x, y);
         draw_footer(
@@ -100,7 +100,7 @@ impl Mic {
 }
 
 /// Muted it is crossed out; in use, waves come out of it: as many as the voice is loud.
-fn draw_icon(state: State, color: Pixel, step: i32) -> Image {
+fn draw_icon(state: State, color: Pixel) -> Image {
     const SIDE: i32 = 4; // room for the waves
     let height = MICROPHONE.lines().count();
     let mut icon = Image::new(ICON_WIDTH + 2 * SIDE as usize, height, CLEAR);
@@ -125,12 +125,12 @@ fn draw_icon(state: State, color: Pixel, step: i32) -> Image {
             for x in 0..CAPSULE_WIDTH {
                 let at = (y as usize) * icon.width + (SIDE + CAPSULE_X + x) as usize;
                 if icon.pixels[at] != CLEAR {
-                    icon.pixels[at] = theme().gray;
+                    icon.pixels[at] = silent(color);
                 }
             }
         }
     }
-    for wave in 0..waves(state, step) {
+    for wave in 0..waves(state) {
         let (distance, length) = (wave * 2, 4 + wave * 2);
         let top = 4 - length / 2;
         icon.rect(SIDE + 1 - distance, top, 1, length, color);
@@ -139,16 +139,22 @@ fn draw_icon(state: State, color: Pixel, step: i32) -> Image {
     icon
 }
 
-fn waves(state: State, step: i32) -> i32 {
+/// The part of the microphone that the voice does not reach.
+fn silent(color: Pixel) -> Pixel {
+    mix(color, theme().ground, 45)
+}
+
+/// None in silence, nor if the PC does not say how loud it is.
+fn waves(state: State) -> i32 {
     match state.level {
         _ if state.muted || !state.in_use => 0,
         Some(level) => (level + 2) / 4,
-        None => step / 2 % 3,
+        None => 0,
     }
 }
 
 /// The same with the icon of the smooth themes, if this is one.
-fn draw_smooth_icon(state: State, color: Pixel, step: i32, scale: usize) -> Option<Image> {
+fn draw_smooth_icon(state: State, color: Pixel, scale: usize) -> Option<Image> {
     // where its capsule is, in the units of the icon
     const UNITS: usize = 256;
     const CAPSULE: (std::ops::Range<usize>, std::ops::Range<usize>) = (80..176, 16..176);
@@ -158,19 +164,19 @@ fn draw_smooth_icon(state: State, color: Pixel, step: i32, scale: usize) -> Opti
     if let Some(level) = state.level.filter(|_| state.in_use && !state.muted) {
         // it fills up from the bottom
         let empty = CAPSULE.1.len() * (MAX_LEVEL - level.clamp(0, MAX_LEVEL)) as usize / MAX_LEVEL as usize;
-        let gray = theme().gray & 0xff_ffff;
+        let silent = silent(color) & 0xff_ffff;
         for y in CAPSULE.1.start * side / UNITS..(CAPSULE.1.start + empty) * side / UNITS {
             for x in CAPSULE.0.start * side / UNITS..CAPSULE.0.end * side / UNITS {
                 let pixel = &mut microphone.pixels[y * side + x];
                 if *pixel != CLEAR {
-                    *pixel = *pixel & 0xff << 24 | gray;
+                    *pixel = *pixel & 0xff << 24 | silent;
                 }
             }
         }
     }
     let mut image = Image::new((ICON_WIDTH + 8) * scale, side, CLEAR);
     image.paste(&microphone, (image.width - side) / 2, 0);
-    for wave in 0..waves(state, step) {
+    for wave in 0..waves(state) {
         let unit = scale as i32;
         let (distance, length) = ((wave * 9 + 2) * unit / 6, (4 + wave * 2) * unit);
         let (x, y) =
@@ -185,9 +191,13 @@ fn draw_smooth_icon(state: State, color: Pixel, step: i32, scale: usize) -> Opti
 #[test]
 fn a_louder_voice_lights_more() {
     let lit = |level| {
-        let icon = draw_icon(State { muted: false, in_use: true, level: Some(level) }, theme().green, 0);
+        let icon = draw_icon(State { muted: false, in_use: true, level: Some(level) }, theme().green);
         icon.pixels.iter().filter(|&&pixel| pixel == theme().green).count()
     };
     assert!((0..MAX_LEVEL).all(|level| lit(level) <= lit(level + 1)));
+    assert_eq!(
+        [None, Some(0), Some(1), Some(2)].map(|level| waves(State { muted: false, in_use: true, level })),
+        [0, 0, 0, 1]
+    );
     assert!(lit(0) < lit(3) && lit(3) < lit(6) && lit(6) < lit(MAX_LEVEL));
 }

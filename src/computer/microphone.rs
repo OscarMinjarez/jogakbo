@@ -1,10 +1,12 @@
-//! The microphone of this PC: whether some program is listening, and muting it for all of them.
+//! The microphone of this PC: whether some program is listening, how loud it is, and muting it for all of
+//! them. The sound is never heard here: Windows says how loud it is, for its own volume bars.
 use super::repeat::Repeat;
+use super::voice::Voice;
 use crate::input::Command;
 use serde_json::json;
 use std::ptr::null;
 use windows::core::Result;
-use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
 use windows::Win32::Media::Audio::*;
 use windows::Win32::System::Com::*;
 
@@ -12,12 +14,16 @@ use windows::Win32::System::Com::*;
 pub struct Microphones {
     /// Those that were muted from the dock, by their Windows name.
     muted_here: Vec<String>,
+    known: Vec<Microphone>,
+    /// While some program listens.
+    voice: Option<Voice>,
     line: Repeat,
 }
 
 struct Microphone {
     id: String,
     volume: IAudioEndpointVolume,
+    meter: Option<IAudioMeterInformation>,
     muted: bool,
     in_use: bool,
     /// The one that programs take unless another is chosen.
@@ -33,7 +39,27 @@ impl Microphones {
                 self.set(&mut microphones, *muted);
             }
         }
-        if let Some(line) = describe(&microphones) {
+        self.known = microphones;
+        if self.is_open() {
+            self.voice.get_or_insert_default();
+        } else {
+            self.voice = None;
+        }
+        self.listen(output);
+    }
+
+    /// Some program is listening, and it hears something.
+    pub fn is_open(&self) -> bool {
+        self.known.iter().any(Microphone::is_open)
+    }
+
+    /// Says how loud the voice is now.
+    pub fn listen(&mut self, output: &mut impl FnMut(&str)) {
+        let peaks: Vec<f32> =
+            self.known.iter().filter(|mic| mic.is_open()).filter_map(Microphone::peak).collect();
+        let peak = peaks.into_iter().reduce(f32::max);
+        let level = self.voice.as_mut().zip(peak).map(|(voice, peak)| voice.hear(peak));
+        if let Some(line) = describe(&self.known, level) {
             self.line.send(line, output);
         }
     }
@@ -66,9 +92,19 @@ impl Microphone {
                 in_use: is_in_use(device).unwrap_or(false),
                 is_usual: usual.contains(&id),
                 volume,
+                meter: device.Activate(CLSCTX_ALL, None).ok(),
                 id,
             })
         }
+    }
+
+    fn is_open(&self) -> bool {
+        self.in_use && !self.muted
+    }
+
+    /// From 0 to 1.
+    fn peak(&self) -> Option<f32> {
+        unsafe { self.meter.as_ref()?.GetPeakValue().ok() }
     }
 
     fn set_muted(&mut self, muted: bool) -> Result<()> {
@@ -80,12 +116,12 @@ impl Microphone {
 
 /// Muted only if nobody can hear anything: neither the usual ones nor those in use are open.
 /// None if there is no microphone.
-fn describe(microphones: &[Microphone]) -> Option<String> {
+fn describe(microphones: &[Microphone], level: Option<u8>) -> Option<String> {
     let mut relevant = microphones.iter().filter(|mic| mic.is_usual || mic.in_use).peekable();
     relevant.peek()?;
     let muted = relevant.all(|mic| mic.muted);
     let in_use = microphones.iter().any(|mic| mic.in_use);
-    Some(format!("{}\n", json!({"mic": {"muted": muted, "in_use": in_use}})))
+    Some(format!("{}\n", json!({"mic": {"muted": muted, "in_use": in_use, "level": level}})))
 }
 
 fn microphones() -> Result<Vec<Microphone>> {

@@ -8,7 +8,7 @@ use std::path::Path;
 use std::ptr::null;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::core::{Interface, Result, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, S_OK};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
@@ -18,6 +18,8 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 const CHECK: Duration = Duration::from_secs(1);
+/// How often the voice is measured, while some program listens to the microphone.
+const LISTEN: Duration = Duration::from_millis(100);
 
 /// Programs that play music or videos: file and name to show. YouTube and Netflix sound through
 /// the browser.
@@ -57,12 +59,20 @@ fn work(commands: Receiver<Command>, mut output: impl FnMut(&str)) {
     let mut programs = Programs::default();
     let mut microphones = Microphones::default();
     let mut levels = Repeat::default();
+    let mut check_at = Instant::now() + CHECK;
     loop {
-        let first = match commands.recv_timeout(CHECK) {
+        let left = check_at.saturating_duration_since(Instant::now());
+        let wait = if microphones.is_open() { left.min(LISTEN) } else { left };
+        let first = match commands.recv_timeout(wait) {
             Ok(command) => Some(command),
+            Err(RecvTimeoutError::Timeout) if Instant::now() < check_at => {
+                microphones.listen(&mut output);
+                continue;
+            }
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => return,
         };
+        check_at = Instant::now() + CHECK;
         let commands: Vec<Command> = first.into_iter().chain(commands.try_iter()).collect();
         microphones.update(&commands, &mut output);
         let Ok(mut channels) = programs.channels() else { continue };

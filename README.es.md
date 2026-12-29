@@ -24,8 +24,8 @@ solo programa de alrededor de 3 MB, escrito en Rust, y se puede usar de dos mane
 - **PC** (1 cuadro): procesador y memoria en uso.
 - **Volumen** (2×1): una barra para la PC y otra para el programa que suena: Spotify, o el
   navegador con YouTube o Netflix.
-- **Micrófono** (1 cuadro): si algún programa te está oyendo y si está silenciado. En Linux también
-  se mueve con tu voz.
+- **Micrófono** (1 cuadro): si algún programa te está oyendo y si está silenciado. Le salen ondas
+  solo mientras hablas.
 - **Mascota** (2×1): un gato que [baila cada estilo de música a su manera](#el-gato), duerme de 22 a 7 h y saca el
   paraguas si llueve.
 - **Lo que quieras**: relojes, temporizadores, discos, [tus propios botones](#tus-propios-botones), scripts y

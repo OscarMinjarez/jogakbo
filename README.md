@@ -24,8 +24,8 @@ single program of about 3 MB, written in Rust, and it can be used in two ways:
 - **PC** (1 tile): CPU and memory in use.
 - **Volume** (2×1): a bar for the PC and another for the program that plays: Spotify, or the
   browser with YouTube or Netflix.
-- **Microphone** (1 tile): whether some program is listening to you and whether it is muted. On
-  Linux it also moves with your voice.
+- **Microphone** (1 tile): whether some program is listening to you and whether it is muted. Waves
+  come out of it only while you talk.
 - **Pet** (2×1): a cat that [dances each style of music in its own way](#the-cat), sleeps from 22 to 7 h and
   opens an umbrella when it rains.
 - **Whatever you want**: clocks, timers, disks, [your own buttons](#your-own-buttons), scripts and

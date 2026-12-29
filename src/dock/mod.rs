@@ -252,7 +252,7 @@ impl Dock {
             }
             Tile::Lyrics => self.music.render_lyrics(span, now),
             Tile::Volume => return self.volume.render(span),
-            Tile::Mic => return self.mic.render(span, step),
+            Tile::Mic => return self.mic.render(span),
             Tile::Custom(_) => {
                 let definition = tile.custom_name().and_then(|name| self.custom.find(name)).cloned()?;
                 self.custom.render(span, step, now, &definition, &self.pc)

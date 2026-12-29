@@ -17,6 +17,8 @@ mod repeat;
 mod scripts;
 #[cfg(any(windows, target_os = "linux"))]
 mod send;
+#[cfg(windows)]
+mod voice;
 
 #[cfg(windows)]
 pub use feeder::NO_WINDOW;
