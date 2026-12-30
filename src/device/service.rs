@@ -75,6 +75,8 @@ pub fn service() -> Result<(), String> {
         let next_step = Instant::now() + if is_off { STEP_WHEN_OFF } else { STEP };
         dock.notice = updates.notice();
         dock.paint(now()).map_err(|e| fill("Cannot draw: {}", &[&e]))?;
+        // it can want something without being touched
+        changes.extend(attend(&mut dock));
         touches.find_screen();
         while let Some(inputs) = touches.wait(next_step) {
             for input in &inputs {

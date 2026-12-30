@@ -11,4 +11,5 @@ mod notices;
 pub mod open;
 mod pactl;
 pub mod players;
+pub mod processes;
 mod usage;

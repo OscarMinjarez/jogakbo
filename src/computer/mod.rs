@@ -1,4 +1,6 @@
 //! This computer: its folders, its own dock and, on Windows and Linux, the data it sends.
+#[cfg(any(windows, target_os = "linux"))]
+mod apps;
 #[cfg(windows)]
 mod feeder;
 mod hooks;
@@ -12,6 +14,8 @@ mod microphone;
 mod mixer;
 #[cfg(windows)]
 mod open;
+#[cfg(windows)]
+mod processes;
 #[cfg(any(windows, target_os = "linux"))]
 mod repeat;
 mod scripts;
@@ -24,7 +28,7 @@ mod voice;
 pub use feeder::NO_WINDOW;
 pub use hooks::show_hooks;
 #[cfg(target_os = "linux")]
-use linux::{feeder, mixer, open};
+use linux::{feeder, mixer, open, processes};
 pub use local::Local;
 #[cfg(any(windows, target_os = "linux"))]
 pub use send::send;
@@ -39,9 +43,10 @@ pub const SYSTEM_HOME: &str = "/etc/jogakbo";
 
 /// Does in this PC what was touched in the dock.
 #[cfg(any(windows, target_os = "linux"))]
-fn obey(command: crate::input::Command, mixer: &mixer::Mixer) {
+fn obey(command: crate::input::Command, mixer: &mixer::Mixer, apps: &apps::Apps) {
     match command {
         crate::input::Command::Open(program) => open::open(program),
+        crate::input::Command::ListApps => apps.ask(),
         #[cfg(target_os = "linux")]
         crate::input::Command::Media(action) => linux::players::ask(action),
         command => mixer.ask(command),

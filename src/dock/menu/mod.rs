@@ -5,7 +5,7 @@ mod editor;
 mod form;
 mod size;
 
-pub use draw::{draw_cross, draw_grid, draw_pencil, draw_plus};
+pub use draw::{draw_button, draw_cross, draw_grid, draw_pencil, draw_plus, fill, Fonts};
 
 use super::canvas::Rect;
 use super::layout::{Cell, Tile};
@@ -21,11 +21,11 @@ pub use size::SizeForm;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-const MARGIN: usize = 16;
-const BUTTON: usize = 40;
-const TOP: usize = MARGIN + BUTTON + 12;
+pub const MARGIN: usize = 16;
+pub const BUTTON: usize = 40;
+pub const TOP: usize = MARGIN + BUTTON + 12;
 /// For the line at the bottom that says what the keys do.
-const HINT_HEIGHT: usize = 24;
+pub const HINT_HEIGHT: usize = 24;
 const ROW_HEIGHT: usize = 44;
 const ROW_STEP: usize = ROW_HEIGHT + 8;
 /// With its name below.

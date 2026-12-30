@@ -1,5 +1,5 @@
 //! What the fingers, or the mouse, do on the dock:
-//! - a tap makes the tile react, or controls the music and the volume;
+//! - a tap makes the tile react, controls the music and the volume, or opens the programs of the PC;
 //! - sliding on a bar changes the volume;
 //! - dragging a tile carries it to another place;
 //! - after a long press without moving, a border with handles stays around the tile, to stretch
@@ -143,6 +143,9 @@ impl Dock {
     pub fn input(&mut self, input: Input, now: f64) {
         if self.menu.is_some() {
             return self.input_menu(input, now);
+        }
+        if self.apps.is_some() {
+            return self.input_apps(input);
         }
         match input {
             Input::Key(key) => self.press_key(key, now),
@@ -325,10 +328,7 @@ impl Dock {
                     self.poke(tile);
                 }
             }
-            Tile::Pc => {
-                self.commands.push(Command::Open("tasks"));
-                self.poke(tile);
-            }
+            Tile::Pc => self.open_apps(now),
             Tile::Mic => {
                 self.commands.extend(self.mic.tap());
                 self.poke(tile);

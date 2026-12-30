@@ -104,7 +104,7 @@ fn obey(command: &Command, channels: &mut [Channel]) {
         Command::Media("next") => press_key(VK_MEDIA_NEXT_TRACK),
         Command::Media("previous") => press_key(VK_MEDIA_PREV_TRACK),
         Command::Media(_) => press_key(VK_MEDIA_PLAY_PAUSE),
-        Command::Open(_) | Command::Microphone { .. } => {} // others take care of them
+        Command::Open(_) | Command::ListApps | Command::Microphone { .. } => {} // others take care of them
     }
 }
 
@@ -275,7 +275,7 @@ fn player_name(process: u32) -> Option<&'static str> {
     PLAYERS.iter().find(|player| player.0.eq_ignore_ascii_case(file)).map(|player| player.1)
 }
 
-fn program_path(process: u32) -> Option<String> {
+pub fn program_path(process: u32) -> Option<String> {
     let mut path = [0u16; 1024];
     let mut length = path.len() as u32;
     unsafe {

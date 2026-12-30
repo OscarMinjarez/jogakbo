@@ -32,6 +32,10 @@ pub fn simulate(size: &str, file: &str, options: &[String]) -> Result<(), String
     let chosen = config.grid().map(|(columns, rows)| Grid::size_for(columns, rows));
     let size = chosen.unwrap_or((width / scale, height / scale));
     let mut dock = Dock::new((run, home), size.0, size.1, None, &config);
+    // what is seen after touching the tile of the PC
+    if config.get("apps") == Some("yes") {
+        dock.open_apps(now);
+    }
     for step in 0..config.number("steps", 1, 100_000).unwrap_or(1) {
         dock.paint(now + step as f64 * STEP_SECONDS).map_err(|e| e.to_string())?;
     }

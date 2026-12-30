@@ -13,9 +13,9 @@ use std::rc::Rc;
 const RELOAD_STEPS: i32 = 10;
 
 impl Dock {
-    /// Whether the letters are for the menu.
+    /// Whether the letters are for what is seen instead of the tiles.
     pub fn is_writing(&self) -> bool {
-        self.menu.is_some()
+        self.menu.is_some() || self.apps.is_some()
     }
 
     /// The tiles of the person of the dock from before: what was happening to them goes on.

@@ -56,6 +56,19 @@ pub const TEXTS: &[(&str, &str, &str)] = &[
     // PC
     ("{} of {} GB", "{} de {} GB", "{} / {} GB"),
     ("PC offline", "PC sin conexión", "PC 연결 안 됨"),
+    ("Programs", "Programas", "프로그램"),
+    ("Asking the PC..", "Preguntando a la PC..", "PC에 묻는 중.."),
+    (
+        "Update Jogakbo on the PC to see this",
+        "Actualiza Jogakbo en la PC para ver esto",
+        "PC의 Jogakbo를 업데이트하면 볼 수 있습니다",
+    ),
+    ("Open the task manager", "Abrir el Administrador de tareas", "작업 관리자 열기"),
+    (
+        "Left and right: order   Enter: task manager   Esc: back",
+        "Izquierda y derecha: orden   Enter: Administrador de tareas   Esc: volver",
+        "좌우: 정렬   Enter: 작업 관리자   Esc: 뒤로",
+    ),
     // volume
     ("Volume", "Volumen", "음량"),
     ("Muted", "Silenciado", "음소거"),

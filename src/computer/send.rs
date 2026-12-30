@@ -1,5 +1,6 @@
 //! send: the data of this PC goes to the dock of another device over SSH, and what is touched
 //! there comes back.
+use super::apps::Apps;
 use super::feeder::Feeder;
 use super::mixer::Mixer;
 use super::user_dir;
@@ -16,7 +17,7 @@ use std::time::{Duration, Instant};
 
 const RETRY: Duration = Duration::from_secs(15);
 const CHECK: Duration = Duration::from_secs(5);
-const KINDS: [&str; 6] = ["photo", "weather", "pc", "messages", "volumes", "mic"];
+const KINDS: [&str; 7] = ["photo", "weather", "pc", "apps", "messages", "volumes", "mic"];
 /// A connection that ends before this did not work.
 const WORKED: Duration = Duration::from_secs(20);
 /// After so many, the device may have another address.
@@ -45,6 +46,7 @@ struct Sending {
     dir: PathBuf,
     device: Device,
     mixer: Arc<Mixer>,
+    apps: Arc<Apps>,
     feeder: Option<Feeder>,
     connection: Option<Child>,
     retry_at: Instant,
@@ -61,14 +63,18 @@ struct Sending {
 impl Sending {
     fn new(dir: PathBuf, device: Device) -> Sending {
         let (line_sender, lines) = channel();
-        let to_lines = line_sender.clone();
-        let mixer = Mixer::start(move |line| {
-            let _ = to_lines.send(line.to_string());
-        });
+        let to_lines = || {
+            let lines = line_sender.clone();
+            move |line: &str| {
+                let _ = lines.send(line.to_string());
+            }
+        };
+        let (mixer, apps) = (Mixer::start(to_lines()), Apps::start(to_lines()));
         Sending {
             dir,
             device,
             mixer: Arc::new(mixer),
+            apps: Arc::new(apps),
             feeder: None,
             connection: None,
             retry_at: Instant::now(),
@@ -147,10 +153,10 @@ impl Sending {
             .stderr(Stdio::null())
             .spawn()
             .ok()?;
-        let mixer = self.mixer.clone();
+        let (mixer, apps) = (self.mixer.clone(), self.apps.clone());
         for_each_line(ssh.stdout.take()?, move |line| {
             if let Some(command) = crate::input::Command::from_line(&line) {
-                super::obey(command, &mixer);
+                super::obey(command, &mixer, &apps);
             }
             true
         });

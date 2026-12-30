@@ -43,8 +43,11 @@ fn touch(dock: &mut Dock, wait: f64, points: &[Point]) -> Vec<Command> {
 fn taps() {
     let mut dock = dock();
     assert_eq!(touch(&mut dock, 0.1, &[(190, 200)]), [Command::Media("play")]);
-    assert_eq!(touch(&mut dock, 0.1, &[(1180, 700), (1182, 705)]), [Command::Open("tasks")]);
     assert_eq!(touch(&mut dock, 0.1, &[(1180, 500)]), []); // there are no messages
+                                                           // that of the PC opens its programs, and from there the task manager
+    assert_eq!(touch(&mut dock, 0.1, &[(1180, 700), (1182, 705)]), [Command::ListApps]);
+    assert_eq!(touch(&mut dock, 0.1, &[(640, 750)]), [Command::Open("tasks")]);
+    assert_eq!(touch(&mut dock, 0.1, &[(1244, 36)]), []);
     assert_eq!(dock.poked(Tile::Pet), None);
     touch(&mut dock, 0.1, &[(500, 100)]);
     assert!(dock.poked(Tile::Pet).is_some());

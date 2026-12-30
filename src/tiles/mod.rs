@@ -5,7 +5,7 @@ mod hearts;
 pub mod messages;
 mod mic;
 pub mod music;
-mod pc;
+pub mod pc;
 pub mod pet;
 mod volume;
 mod weather;
@@ -34,11 +34,11 @@ pub fn seconds(time: SystemTime) -> f64 {
     time.duration_since(UNIX_EPOCH).map_or(0.0, |elapsed| elapsed.as_secs_f64())
 }
 
-fn modified(path: &Path) -> Option<SystemTime> {
+pub fn modified(path: &Path) -> Option<SystemTime> {
     fs::metadata(path).ok()?.modified().ok()
 }
 
-fn load_json(path: &Path) -> Option<Value> {
+pub fn load_json(path: &Path) -> Option<Value> {
     serde_json::from_slice(&fs::read(path).ok()?).ok()
 }
 

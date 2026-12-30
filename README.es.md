@@ -21,7 +21,8 @@ solo programa de alrededor de 3 MB, escrito en Rust, y se puede usar de dos mane
   con icono animado, sin consultar ningún otro servicio. En Linux, el de [tu ciudad](#en-linux).
 - **Mensajes** (1 cuadro): el aviso más reciente de WhatsApp o Discord: la app, de
   quién es y cuántos hay.
-- **PC** (1 cuadro): procesador y memoria en uso.
+- **PC** (1 cuadro): procesador y memoria en uso. Tócalo para ver qué programas consumen más; la PC solo
+  los busca, y envía sus nombres a tu dock, mientras los estás viendo.
 - **Volumen** (2×1): una barra para la PC y otra para el programa que suena: Spotify, o el
   navegador con YouTube o Netflix.
 - **Micrófono** (1 cuadro): si algún programa te está oyendo y si está silenciado. Le salen ondas
@@ -161,7 +162,7 @@ Con el dedo en una pantalla táctil, o con el mouse en una terminal que muestre 
 
 | | |
 |---|---|
-| Un toque | El gato, el clima y Claude reaccionan. Música: los botones van a la canción anterior, pausan o pasan a la siguiente, y la portada abre Spotify (o pausa el navegador). Mensajes: abre WhatsApp o Discord. PC: abre el Administrador de tareas. Volumen: el porcentaje silencia. Micrófono: lo silencia para todos los programas, o lo abre |
+| Un toque | El gato, el clima y Claude reaccionan. Música: los botones van a la canción anterior, pausan o pasan a la siguiente, y la portada abre Spotify (o pausa el navegador). Mensajes: abre WhatsApp o Discord. PC: muestra los programas que más memoria o procesador usan, con un botón que abre el Administrador de tareas. Volumen: el porcentaje silencia. Micrófono: lo silencia para todos los programas, o lo abre |
 | Deslizar en una barra de volumen | Cambia el volumen |
 | Arrastrar un cuadro | Lo mueve; los que estorban le hacen lugar |
 | Dejarlo presionado medio segundo sin mover | Sale un borde: arrastra un lado o una esquina para cambiar su tamaño, o toca la X para ocultarlo. El lápiz de tus cuadros cambia sus opciones. Toca fuera para terminar |

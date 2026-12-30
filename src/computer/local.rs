@@ -25,7 +25,7 @@ const LEAST_SCALE: usize = 4;
 /// What the terminal may need above the image.
 const SPARE_ROWS: usize = 5;
 const STEP_SECONDS: f64 = 0.17;
-const DATA_FILES: [&str; 6] = [".music", ".photo", ".weather", ".messages", ".pc", ".volumes"];
+const DATA_FILES: [&str; 7] = [".music", ".photo", ".weather", ".messages", ".pc", ".apps", ".volumes"];
 
 /// Draws the dock in memory, as big as the terminal allows.
 pub struct Local {
@@ -100,7 +100,7 @@ impl Local {
     #[cfg(any(windows, target_os = "linux"))]
     fn obey(&mut self, command: Command) {
         match &self.data {
-            Some(data) => super::obey(command, &data.mixer),
+            Some(data) => super::obey(command, &data.mixer, &data.apps),
             // the data is of another PC, and so are its buttons
             #[cfg(target_os = "linux")]
             None => crate::device::pipes::ask_the_pc(vec![command]),
@@ -249,12 +249,13 @@ impl ScaledView {
 struct OwnData {
     _feeder: Option<super::feeder::Feeder>,
     mixer: super::mixer::Mixer,
+    apps: super::apps::Apps,
 }
 
 #[cfg(any(windows, target_os = "linux"))]
 impl OwnData {
     fn start(run: &Path) -> OwnData {
-        use super::{feeder::Feeder, mixer::Mixer};
+        use super::{apps::Apps, feeder::Feeder, mixer::Mixer};
         use crate::receive::feed;
 
         let feeder = Feeder::start(&user_dir()).map(|(feeder, output)| {
@@ -262,11 +263,13 @@ impl OwnData {
             std::thread::spawn(move || feed(output, &run, || true));
             feeder
         });
-        let run = run.to_path_buf();
-        let mixer = Mixer::start(move |line| {
-            let _ = feed(line.as_bytes(), &run, || true);
-        });
-        OwnData { _feeder: feeder, mixer }
+        let store = |run: &Path| {
+            let run = run.to_path_buf();
+            move |line: &str| {
+                let _ = feed(line.as_bytes(), &run, || true);
+            }
+        };
+        OwnData { _feeder: feeder, mixer: Mixer::start(store(run)), apps: Apps::start(store(run)) }
     }
 }
 

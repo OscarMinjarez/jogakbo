@@ -1,4 +1,4 @@
-//! feed-in: the lines with music, weather, messages, usage and volume.
+//! feed-in: the lines with music, weather, messages, usage, programs and volume.
 use super::{check::check, store};
 use std::{io::Read, path::Path};
 

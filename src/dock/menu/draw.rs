@@ -9,14 +9,14 @@ use std::rc::Rc;
 
 const PADDING: usize = 12;
 
-struct Fonts {
-    small: Rc<Font>,
-    medium: Rc<Font>,
+pub struct Fonts {
+    pub small: Rc<Font>,
+    pub medium: Rc<Font>,
 }
 
 impl Fonts {
     /// The text in the middle of a rectangle, with the largest letters that fit.
-    fn center(&self, image: &mut Image, rect: &Rect, text: &str, color: Pixel) {
+    pub fn center(&self, image: &mut Image, rect: &Rect, text: &str, color: Pixel) {
         let width = rect.width.saturating_sub(8);
         let font = if self.medium.text_width(text) <= width { &self.medium } else { &self.small };
         let line = font.line(&font.cut(text, width), rect.height, color, CLEAR);
@@ -24,7 +24,7 @@ impl Fonts {
     }
 
     /// The same from the left.
-    fn left(&self, image: &mut Image, rect: &Rect, text: &str, color: Pixel) {
+    pub fn left(&self, image: &mut Image, rect: &Rect, text: &str, color: Pixel) {
         let width = rect.width.saturating_sub(2 * PADDING);
         let font = if self.medium.text_width(text) <= width { &self.medium } else { &self.small };
         image.paste(&font.line(&font.cut(text, width), rect.height, color, CLEAR), rect.x + PADDING, rect.y);
@@ -294,7 +294,7 @@ fn radius(rect: &Rect) -> i32 {
     (theme().corners.min(rect.height / 3).min(rect.width / 3)) as i32
 }
 
-fn fill(image: &mut Image, rect: &Rect, color: Pixel) {
+pub fn fill(image: &mut Image, rect: &Rect, color: Pixel) {
     let (width, height) = (rect.width as i32, rect.height as i32);
     image.rounded(rect.x as i32, rect.y as i32, width, height, radius(rect), color);
 }
@@ -313,7 +313,14 @@ fn inset(rect: &Rect, by: usize) -> Rect {
     }
 }
 
-fn draw_button(image: &mut Image, fonts: &Fonts, rect: &Rect, text: &str, color: Pixel, is_pressed: bool) {
+pub fn draw_button(
+    image: &mut Image,
+    fonts: &Fonts,
+    rect: &Rect,
+    text: &str,
+    color: Pixel,
+    is_pressed: bool,
+) {
     fill(image, rect, if is_pressed { theme().gray } else { theme().ground });
     fonts.center(image, rect, text, color);
 }

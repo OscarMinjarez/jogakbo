@@ -13,6 +13,8 @@ pub enum Command {
     Media(&'static str),
     /// One of the known programs.
     Open(&'static str),
+    /// To know once which programs use the most memory and CPU.
+    ListApps,
     /// Mutes the microphone, or opens it.
     Microphone {
         muted: bool,
@@ -28,6 +30,7 @@ impl Command {
             Command::Mute(name, muted) => json!({"volume": name, "mute": muted}),
             Command::Media(action) => json!({"media": action}),
             Command::Open(program) => json!({"open": program}),
+            Command::ListApps => json!({"list": "apps"}),
             Command::Microphone { muted } => json!({"mic": {"mute": muted}}),
         };
         format!("{data}\n")
@@ -42,6 +45,9 @@ impl Command {
         }
         if let Some(program) = data["open"].as_str() {
             return PROGRAMS.into_iter().find(|known| *known == program).map(Command::Open);
+        }
+        if data["list"] == "apps" {
+            return Some(Command::ListApps);
         }
         if let Some(muted) = data["mic"]["mute"].as_bool() {
             return Some(Command::Microphone { muted });
@@ -66,6 +72,7 @@ mod tests {
             Command::Mute("PC".into(), true),
             Command::Media("next"),
             Command::Open("tasks"),
+            Command::ListApps,
             Command::Microphone { muted: true },
         ];
         for command in commands {
@@ -82,6 +89,7 @@ mod tests {
             r#"{"media":"x"}"#,
             r#"{"open":"calc.exe"}"#,
             r#"{"mic":{"mute":1}}"#,
+            r#"{"list":"files"}"#,
             r#"{"volume":3,"level":1}"#,
         ] {
             assert_eq!(Command::from_line(line), None, "{line}");

@@ -1,5 +1,6 @@
 //! The dock: puts the tiles together into one image, and lets them be touched, moved and
 //! stretched.
+mod apps;
 mod canvas;
 mod custom;
 mod gestures;
@@ -19,6 +20,7 @@ use crate::graphics::{font, theme, Font, Grid, Image, Span, MARGIN};
 use crate::input::Command;
 use crate::tiles::custom::{names, Start};
 use crate::tiles::{claude, Custom, Messages, Mic, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
+use apps::AppsView;
 use canvas::Canvas;
 use gestures::Gestures;
 use layout::{Cell, Layout, Place, Tile};
@@ -54,6 +56,8 @@ pub struct Dock {
     pub can_run_scripts: bool,
     /// What is seen instead of the tiles, if it is open.
     menu: Option<Menu>,
+    /// The same with the programs of the PC.
+    apps: Option<AppsView>,
     /// Steps of the animations; that of Claude starts again when its state changes.
     step: i32,
     claude_step: i32,
@@ -117,6 +121,7 @@ impl Dock {
             custom,
             can_run_scripts: false,
             menu: None,
+            apps: None,
             step: 0,
             claude_step: 0,
             activity: None,
@@ -145,6 +150,8 @@ impl Dock {
         let everything = self.step % REFRESH_STEPS == 0;
         if self.menu.is_some() {
             self.show_menu(now, everything)?;
+        } else if self.apps.is_some() {
+            self.show_apps(now, everything)?;
         } else {
             self.draw_all(now, true);
             self.canvas.show(self.gestures.overlay(&self.grid, &self.layout), everything)?;
@@ -157,6 +164,9 @@ impl Dock {
     pub fn paint_touched(&mut self, now: f64) -> io::Result<()> {
         if self.menu.is_some() {
             return self.show_menu(now, false);
+        }
+        if self.apps.is_some() {
+            return self.show_apps(now, false);
         }
         if self.is_stale {
             self.draw_all(now, false);
@@ -291,7 +301,7 @@ impl Dock {
         let Some(place) = self.layout.place(tile) else { return };
         // these have no animation of their own: a border says that they were touched
         let is_pressed = self.poked(tile).is_some_and(|steps| steps < PRESSED_STEPS);
-        if is_pressed && matches!(tile, Tile::Messages | Tile::Pc | Tile::Mic) {
+        if is_pressed && matches!(tile, Tile::Messages | Tile::Mic) {
             let (width, height) = (image.width as i32, image.height as i32);
             image.outline(0, 0, width, height, PRESSED_BORDER, theme().bright);
         }

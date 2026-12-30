@@ -15,11 +15,11 @@ const SEGMENT_WIDTH: usize = 6;
 /// Enough for the widest tile.
 const HISTORY_LENGTH: usize = 250;
 
-struct Usage {
-    cpu: f64,
+pub struct Usage {
+    pub cpu: f64,
     /// Memory, in GB.
-    used: f64,
-    total: f64,
+    pub used: f64,
+    pub total: f64,
 }
 
 pub struct Pc {
@@ -72,6 +72,11 @@ impl Pc {
         }
     }
 
+    /// None if the PC is not connected.
+    pub fn usage(&self, now: f64) -> Option<&Usage> {
+        self.usage.as_ref().filter(|_| now - self.received < EXPIRE_SECONDS)
+    }
+
     /// Hour of the day where the PC is; the local one if it never sent anything.
     pub fn hour(&self, now: f64) -> i64 {
         self.clock(now).1 / 60
@@ -103,7 +108,7 @@ impl Pc {
 
     pub fn render(&self, span: Span, now: f64) -> Image {
         let mut tile = new_tile(span);
-        let usage = self.usage.as_ref().filter(|_| now - self.received < EXPIRE_SECONDS);
+        let usage = self.usage(now);
         let memory_top = tile.height - 75;
         let graph_bottom = memory_top - 10;
         self.draw_meter(&mut tile, "CPU", usage.map(|usage| usage.cpu), 8);

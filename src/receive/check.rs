@@ -15,6 +15,9 @@ pub fn check(line: &[u8]) -> Option<(&'static str, Value)> {
     if let Some(pc) = data.get("pc") {
         return Some((".pc", check_pc(pc)?));
     }
+    if let Some(apps) = data.get("apps") {
+        return Some((".apps", check_apps(apps)?));
+    }
     if let Some(messages) = data.get("messages") {
         return Some((".messages", check_messages(messages)?));
     }
@@ -54,6 +57,20 @@ fn check_pc(pc: &Value) -> Option<Value> {
         // not every PC says it
         "utc": pc["utc"].as_i64().filter(|minutes| (-900..=900).contains(minutes))?,
     }))
+}
+
+fn check_apps(apps: &Value) -> Option<Value> {
+    let check_app = |app: &Value| {
+        app["name"].as_str().filter(|name| !name.is_empty())?;
+        Some(json!({
+            "name": text(&app["name"], 60),
+            "count": app["count"].as_u64()?.min(9999),
+            "mb": number(&app["mb"], 0.0, 1e8)?,
+            "cpu": number(&app["cpu"], 0.0, 100.0)?,
+        }))
+    };
+    let apps: Vec<_> = apps.as_array()?.iter().take(MAX_PROGRAMS).filter_map(check_app).collect();
+    Some(json!({"apps": apps}))
 }
 
 /// Never the text of a message, even if it came.
@@ -143,6 +160,7 @@ mod tests {
             r#"{"state":"playing","pos":"x"}"#,
             r#"{"messages":{}}"#,
             r#"{"mic":{"muted":true}}"#,
+            r#"{"apps":3}"#,
             r#"{"messages":{"apps":3}}"#,
             r#"{"pc":{"cpu":101,"used":1,"total":2,"utc":0}}"#,
             r#"{"pc":{"cpu":1,"used":1,"total":0,"utc":0}}"#,
@@ -184,6 +202,13 @@ mod tests {
             let expected = json!({"muted": false, "in_use": true, "level": level});
             assert_eq!(check(line.as_bytes()), Some((".mic", expected)));
         }
+    }
+
+    #[test]
+    fn apps() {
+        let line = br#"{"apps":[{"name":"A","count":2,"mb":512,"cpu":1.5,"path":"x"},{"name":"B","count":1,"mb":-1,"cpu":0},{"name":"","count":1,"mb":1,"cpu":0}]}"#;
+        let expected = json!({"apps": [{"name": "A", "count": 2, "mb": 512.0, "cpu": 1.5}]});
+        assert_eq!(check(line), Some((".apps", expected)));
     }
 
     #[test]

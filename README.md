@@ -21,7 +21,8 @@ single program of about 3 MB, written in Rust, and it can be used in two ways:
   an animated icon, without asking any other service. On Linux, that of [your city](#on-linux).
 - **Messages** (1 tile): the latest WhatsApp or Discord notification: the app,
   who it is from and how many there are.
-- **PC** (1 tile): CPU and memory in use.
+- **PC** (1 tile): CPU and memory in use. Touch it to see which programs use the most; the PC only looks
+  for them, and sends their names to your dock, while you are seeing them.
 - **Volume** (2×1): a bar for the PC and another for the program that plays: Spotify, or the
   browser with YouTube or Netflix.
 - **Microphone** (1 tile): whether some program is listening to you and whether it is muted. Waves
@@ -162,7 +163,7 @@ With a finger on a touch screen, or with the mouse in a terminal that shows imag
 
 | | |
 |---|---|
-| Tap | The cat, the weather and Claude react. Music: the buttons go to the previous song, pause or go to the next one, and the cover opens Spotify (or pauses the browser). Messages: opens WhatsApp or Discord. PC: opens the task manager. Volume: the percentage mutes. Microphone: mutes it for every program, or opens it |
+| Tap | The cat, the weather and Claude react. Music: the buttons go to the previous song, pause or go to the next one, and the cover opens Spotify (or pauses the browser). Messages: opens WhatsApp or Discord. PC: shows the programs that use the most memory or CPU, with a button that opens the task manager. Volume: the percentage mutes. Microphone: mutes it for every program, or opens it |
 | Slide on a volume bar | Changes the volume |
 | Drag a tile | Moves it; the ones in its way make room |
 | Hold it still for half a second | A border appears: drag a side or a corner to change its size, or press the X to hide it. The pencil of your own tiles changes their options. Touch outside to finish |
