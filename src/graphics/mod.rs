@@ -14,7 +14,7 @@ pub mod theme;
 pub use font::Font;
 pub use grid::{Grid, MAX_COLUMNS, MAX_ROWS};
 pub use icon::icon;
-pub use image::Image;
+pub use image::{are_same, Image};
 pub use mode::Mode;
 pub use palette::*;
 pub use scale::Scaler;

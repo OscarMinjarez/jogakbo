@@ -119,9 +119,9 @@ try{ while([DateTime]::Now -lt $end){
         # the cover often arrives a bit after the title: look again at 2 and 6 s
         $age=($now-$changedAt).TotalSeconds; $due=if($age -ge 6){3}elseif($age -ge 2){2}else{1}
         if($checked -lt $due){$checked=$due;$cover=Cover $props.Thumbnail}
-        $pos=$timeline.Position.TotalSeconds; if($isPlaying -and $timeline.LastUpdatedTime.Year -gt 2000){$pos+=([DateTimeOffset]::Now-$timeline.LastUpdatedTime).TotalSeconds}
+        $pos=$timeline.Position.TotalSeconds; if($isPlaying -and $timeline.LastUpdatedTime.Year -gt 2000){$pos+=([DateTimeOffset]::Now-$timeline.LastUpdatedTime).TotalSeconds}; $posAt=[DateTime]::Now
         $dur=$timeline.EndTime.TotalSeconds; if($dur -gt 0){$pos=[math]::Min($pos,$dur)}
-        $m=[ordered]@{state=$(if($isPlaying){'playing'}else{'paused'});app=$(if($lastApp -match 'spotify'){'Spotify'}else{'Browser'});title="$($props.Title)";artist="$($props.Artist)";pos=[math]::Round([math]::Max($pos,0),1);dur=[math]::Round($dur,1)}
+        $m=[ordered]@{state=$(if($isPlaying){'playing'}else{'paused'});app=$(if($lastApp -match 'spotify'){'Spotify'}else{'Browser'});title="$($props.Title)";artist="$($props.Artist)";pos=[math]::Round([math]::Max($pos,0),2);dur=[math]::Round($dur,1)}
       }}
     if($m.state -eq 'none'){$trackKey='';$cover=$null}
     if($ssh -and $ssh.HasExited){$ssh=$null}
@@ -137,13 +137,15 @@ try{ while([DateTime]::Now -lt $end){
         if($c -and ($c.key -ne $messagesSent -or ($now-$messagesSentAt).TotalSeconds -ge 60)){
           $ssh.StandardInput.WriteLine((Ascii (ConvertTo-Json @{messages=$c.d} -Compress -Depth 5)));$ssh.StandardInput.Flush();$messagesSent=$c.key;$messagesSentAt=$now}}
       $key="$($m.state)|$trackKey|$(if($cover){$cover.photo.id})"
-      $jumped=$false; if($m.state -eq 'playing' -and $basePos -ne $null){$jumped=[math]::Abs(($m.pos-$basePos)-($now-$sentAt).TotalSeconds) -gt 2}
+      $jumped=$false; if($m.state -eq 'playing' -and $basePos -ne $null){$jumped=[math]::Abs(($m.pos-$basePos)-($posAt-$basePosAt).TotalSeconds) -gt 0.15}
       if($key -ne $sent -or $jumped -or ($now-$sentAt).TotalSeconds -ge 10){
         if($cover -and $cover.photo.id -ne $photoSent){
           $ssh.StandardInput.WriteLine((ConvertTo-Json @{photo=$cover.photo} -Compress));$photoSent=$cover.photo.id}
         $m.img=if($cover){$cover.small}
+        # the cat dances with it: it has to be where the song is now, and not when it was read
+        if($m.state -eq 'playing'){ $late=([DateTime]::Now-$posAt).TotalSeconds; $m.pos=[math]::Round($m.pos+$late,2); $posAt=$posAt.AddSeconds($late) }
         $ssh.StandardInput.WriteLine((Ascii (ConvertTo-Json $m -Compress -Depth 4)));$ssh.StandardInput.Flush()
-        $sent=$key;$sentAt=$now;$basePos=$m.pos
+        $sent=$key;$sentAt=$now;$basePos=$m.pos;$basePosAt=$posAt
       }}
   }catch{ if($Seconds -and -not $Stdout){"warning: $_"}; if($ssh -and $ssh.HasExited){$ssh=$null}; if(-not $manager){$manager=Await ($TManager::RequestAsync()) $TManager} }
   Start-Sleep -Milliseconds 1000

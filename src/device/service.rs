@@ -27,6 +27,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 const USUAL_CONSOLE: usize = 7;
 const STEP: Duration = Duration::from_millis(200);
+/// While there is music, there is another image between two steps.
+const HALF_STEP: Duration = Duration::from_millis(100);
 /// Only whoever watches from a terminal sees it.
 const STEP_WHEN_OFF: Duration = Duration::from_secs(1);
 /// Between two images while something is moved: about 60 per second.
@@ -72,13 +74,24 @@ pub fn service() -> Result<(), String> {
             backlight.update(dock.is_night(now()));
         }
         let is_off = backlight.as_ref().is_some_and(Backlight::is_off);
-        let next_step = Instant::now() + if is_off { STEP_WHEN_OFF } else { STEP };
+        let start = Instant::now();
+        let mut dance_at = (!is_off).then_some(start + HALF_STEP);
+        let next_step = start + if is_off { STEP_WHEN_OFF } else { STEP };
         dock.notice = updates.notice();
         dock.paint(now()).map_err(|e| fill("Cannot draw: {}", &[&e]))?;
         // it can want something without being touched
         changes.extend(attend(&mut dock));
         touches.find_screen();
-        while let Some(inputs) = touches.wait(next_step) {
+        loop {
+            let Some(inputs) = touches.wait(dance_at.unwrap_or(next_step)) else {
+                if dance_at.take().is_none() {
+                    break;
+                }
+                if dock.is_dancing() {
+                    dock.paint_dance(now()).map_err(|e| fill("Cannot draw: {}", &[&e]))?;
+                }
+                continue;
+            };
             for input in &inputs {
                 dock.input(*input, now());
             }

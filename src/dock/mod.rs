@@ -19,7 +19,8 @@ use crate::config::Config;
 use crate::graphics::{font, theme, Font, Grid, Image, Span, MARGIN};
 use crate::input::Command;
 use crate::tiles::custom::{names, Start};
-use crate::tiles::{claude, Custom, Messages, Mic, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
+use crate::tiles::music::Favorites;
+use crate::tiles::{claude, pet, Custom, Messages, Mic, Music, Pc, Pet, Volume, Weather, REACTION_STEPS};
 use apps::AppsView;
 use canvas::Canvas;
 use gestures::Gestures;
@@ -99,6 +100,8 @@ impl Dock {
         let custom = Custom::new(home);
         let has_lyrics = config.get("lyrics") == Some("yes");
         let searches_styles = config.get("style_search") == Some("yes");
+        let remembers_songs = config.get("favorites") != Some("no");
+        let favorites = if remembers_songs { Favorites::open(home) } else { Favorites::default() };
         let theme = config.get("theme").unwrap_or(theme::USUAL).to_string();
         // before anything is drawn
         theme::set(custom.kit.themes.find(&theme));
@@ -111,7 +114,8 @@ impl Dock {
             font: font::small(),
             music: Music::new()
                 .with_lyrics_options(config.get("lyrics_backup") == Some("yes"), config.get("lyrics_offset"))
-                .with_style_search(searches_styles),
+                .with_style_search(searches_styles)
+                .with_favorites(favorites),
             weather: Weather::new(),
             messages: Messages::new(),
             pc: Pc::new(),
@@ -176,6 +180,31 @@ impl Dock {
         self.canvas.show(self.gestures.overlay(&self.grid, &self.layout), false)
     }
 
+    /// Whether there is something to draw between two steps.
+    pub fn is_dancing(&self) -> bool {
+        self.menu.is_none() && self.apps.is_none() && self.music.is_playing()
+    }
+
+    /// How many seconds later it has to be drawn, if the cat dances with a pose for each beat.
+    pub fn until_next_image(&self, now: f64) -> Option<f64> {
+        self.layout.place(Tile::Pet)?;
+        pet::until_next_image(self.music.signature(now)?)
+    }
+
+    /// Between steps, only what follows the music, to be on time with it.
+    pub fn paint_dance(&mut self, now: f64) -> io::Result<()> {
+        self.music.follow_rhythm(&self.run, now);
+        self.pet.follow(&self.music, now);
+        for tile in [Tile::Music, Tile::Pet] {
+            let Some(place) = self.layout.place(tile) else { continue };
+            let poked = self.poked(tile);
+            if let Some(image) = self.render(tile, place.span, self.step, now, poked) {
+                self.draw(tile, image);
+            }
+        }
+        self.canvas.show(self.gestures.overlay(&self.grid, &self.layout), false)
+    }
+
     /// Where the PC is.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn is_night(&self, now: f64) -> bool {
@@ -188,7 +217,10 @@ impl Dock {
         self.music.follow_lyrics(self.has_lyrics, has_tile, now);
         if self.layout.place(Tile::Pet).is_some() {
             self.music.follow_style(now);
+            self.music.follow_favorites(now);
         }
+        self.music.follow_rhythm(&self.run, now);
+        self.pet.follow(&self.music, now);
         self.weather.load(&self.run);
         self.messages.load(&self.run);
         self.pc.load(&self.run);
@@ -249,7 +281,7 @@ impl Dock {
     /// How a tile looks. None if there is nothing to show in it.
     fn render(&mut self, tile: Tile, span: Span, step: i32, now: f64, poked: Option<i32>) -> Option<Image> {
         Some(match tile {
-            Tile::Music => self.music.render(span, step, now),
+            Tile::Music => self.music.render(span, now),
             Tile::Claude => {
                 let activity = claude::current(&self.run, now);
                 claude::render(&self.font, span, &activity, step + 1, poked)
@@ -322,6 +354,20 @@ impl Dock {
         self.pokes.retain(|(poked, _)| *poked != tile);
         self.pokes.push((tile, self.step));
         self.is_stale = true;
+    }
+
+    /// While it dances, it is a game: to touch it with the beat.
+    /// since: when the finger arrived.
+    fn touch_pet(&mut self, since: f64, now: f64) {
+        self.music.follow_rhythm(&self.run, now);
+        let mut moment = self.music.moment(now);
+        moment.beats -= (now - since) / moment.seconds_per_beat;
+        if self.music.is_playing() && self.pet.tap(&moment, now) {
+            self.pokes.retain(|(poked, _)| *poked != Tile::Pet);
+            self.is_stale = true;
+        } else {
+            self.poke(Tile::Pet);
+        }
     }
 
     fn set_layout(&mut self, layout: Layout) {

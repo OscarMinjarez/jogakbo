@@ -9,6 +9,15 @@ pub struct Image {
     pub pixels: Vec<Pixel>,
 }
 
+/// The same as "==", that with musl goes byte by byte and takes longer than drawing.
+pub fn are_same(one: &[Pixel], other: &[Pixel]) -> bool {
+    const TOGETHER: usize = 64;
+    let is_same = |(one, other): (&[Pixel], &[Pixel])| {
+        one.iter().zip(other).fold(0, |difference, (a, b)| difference | (a ^ b)) == 0
+    };
+    one.len() == other.len() && one.chunks(TOGETHER).zip(other.chunks(TOGETHER)).all(is_same)
+}
+
 impl Image {
     pub fn new(width: usize, height: usize, color: Pixel) -> Image {
         Image { width, height, pixels: vec![color; width * height] }

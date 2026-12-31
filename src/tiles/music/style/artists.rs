@@ -17,11 +17,11 @@ const KNOWN: &[(Style, &str)] = &[
     (
         Style::KpopGirls,
         "
-        TWICE; 트와이스; MISAMO; NAYEON; JIHYO; TZUYU; BLACKPINK; JENNIE; ROSÉ; JISOO; LISA;
-        IVE; 아이브; LE SSERAFIM; NewJeans; aespa; ITZY; Red Velvet; (G)I-DLE; i-dle; NMIXX;
-        STAYC; FIFTY FIFTY; ILLIT; BABYMONSTER; KISS OF LIFE; Girls' Generation; MAMAMOO;
-        GFRIEND; OH MY GIRL; Apink; 2NE1; Wonder Girls; SISTAR; EVERGLOW; Kep1er; IZ*ONE;
-        tripleS; MEOVV; KATSEYE; Hearts2Hearts; SUNMI; CHUNG HA; HyunA; VIVIZ; LOONA; QWER",
+        TWICE; 트와이스; MISAMO; NAYEON; JIHYO; TZUYU; BLACKPINK; JENNIE; ROSÉ; JISOO; LISA; IVE;
+        아이브; LE SSERAFIM; NewJeans; aespa; ITZY; Red Velvet; (G)I-DLE; i-dle; NMIXX; STAYC;
+        FIFTY FIFTY; ILLIT; BABYMONSTER; KISS OF LIFE; Girls' Generation; MAMAMOO; GFRIEND;
+        OH MY GIRL; Apink; 2NE1; Wonder Girls; SISTAR; EVERGLOW; Kep1er; IZ*ONE; tripleS;
+        MEOVV; KATSEYE; Hearts2Hearts; SUNMI; CHUNG HA; HyunA; VIVIZ; LOONA; QWER",
     ),
     (
         Style::Kpop,
@@ -48,19 +48,18 @@ const KNOWN: &[(Style, &str)] = &[
         Valentín Elizalde; Chalino Sánchez; Banda MS de Sergio Lizárraga; Banda El Recodo;
         Banda El Recodo De Cruz Lizárraga; La Arrolladora Banda El Limón De René Camacho;
         Banda Machos; Banda Los Recoditos; La Adictiva; El Coyote y su Banda Tierra Santa;
-        Sergio Gómez; K-Paz de la Sierra; Los Tigres Del Norte; Los Tucanes De Tijuana;
-        Ramón Ayala; Los Cadetes De Linares; Intocable; Pesado; Bronco; Calibre 50; Julión
-        Álvarez y su Norteño Banda; Espinoza Paz; Jenni Rivera; Lupillo Rivera; Joan
-        Sebastian; El Chapo De Sinaloa; Sergio Vega; Christian Nodal; Grupo Firme; Carin
-        Leon; El Fantasma; Los Invasores De Nuevo León; Gerardo Ortiz; Larry Hernández",
+        Sergio Gómez; K-Paz de la Sierra; Calibre 50; Julión Álvarez y su Norteño Banda;
+        Espinoza Paz; Jenni Rivera; Lupillo Rivera; Joan Sebastian; El Chapo De Sinaloa;
+        Sergio Vega; Christian Nodal; Grupo Firme; Carin Leon; El Fantasma; Gerardo Ortiz;
+        Larry Hernández",
     ),
     (
         Style::Mariachi,
         "
         Vicente Fernández; Pedro Infante; Jorge Negrete; Javier Solís; José Alfredo Jiménez;
         Antonio Aguilar; Pepe Aguilar; Ángela Aguilar; Alejandro Fernández; Rocío Dúrcal;
-        Lola Beltrán; Lucha Villa; Chavela Vargas; Aida Cuevas; Cuco Sánchez; Mariachi
-        Vargas De Tecalitlan; Mariachi Sol De Mexico De Jose Hernandez; Linda Ronstadt",
+        Lola Beltrán; Lucha Villa; Chavela Vargas; Aida Cuevas; Cuco Sánchez; Mariachi Vargas
+        De Tecalitlan; Mariachi Sol De Mexico De Jose Hernandez; Linda Ronstadt",
     ),
     (
         Style::Corridos,
@@ -72,45 +71,43 @@ const KNOWN: &[(Style, &str)] = &[
     (
         Style::Tropical,
         "
-        Celia Cruz; Los Ángeles Azules; Marc Anthony; Rubén Blades; Willie Colón; Héctor
-        Lavoe; Oscar D'León; Grupo Niche; Joe Arroyo; La Sonora Dinamita; La Sonora
-        Santanera; Rigo Tovar; Selena; Juan Luis Guerra 4.40; Elvis Crespo; Aventura; Romeo
-        Santos; Prince Royce; Carlos Vives; Los Askis; Grupo Cañaveral; Cañaveral; Margarita
-        La Diosa De La Cumbia; Chico Che; Mi Banda El Mexicano; Caballo Dorado; Grupo
-        Frontera; La Santa Cecilia; Celso Piña; Raymix",
+        Los Ángeles Azules; La Sonora Dinamita; La Sonora Santanera; Rigo Tovar; Selena;
+        Carlos Vives; Los Askis; Grupo Cañaveral; Cañaveral; Margarita La Diosa De La Cumbia;
+        Chico Che; Mi Banda El Mexicano; Caballo Dorado; Grupo Frontera; La Santa Cecilia;
+        Celso Piña; Raymix",
     ),
     (
         Style::Reggaeton,
         "
         Bad Bunny; Daddy Yankee; Don Omar; J Balvin; KAROL G; Ozuna; Maluma; Rauw Alejandro;
-        Wisin & Yandel; Nicky Jam; Feid; Anuel AA; Myke Towers; Arcángel; Zion & Lennox;
-        Plan B; Farruko; Becky G; Tokischa; El Malilla; Bellakath; Yng Lvcas; Tego Calderón;
-        Ivy Queen; Young Miko; Bizarrap",
+        Wisin & Yandel; Nicky Jam; Feid; Anuel AA; Myke Towers; Arcángel; Zion & Lennox; Plan
+        B; Farruko; Becky G; Tokischa; El Malilla; Bellakath; Yng Lvcas; Tego Calderón; Ivy
+        Queen; Young Miko; Bizarrap",
     ),
     (
         Style::HipHop,
         "
         Kendrick Lamar; Eminem; Drake; 2Pac; The Notorious B.I.G.; Dr. Dre; Snoop Dogg;
         JAY-Z; Kanye West; Travis Scott; Tyler, The Creator; Cypress Hill; Cartel De Santa;
-        Santa Fe Klan; Control Machete; Molotov; C-Kan; Doja Cat; Nicki Minaj; Cardi B;
-        Megan Thee Stallion; Wu-Tang Clan; Epik High",
+        Santa Fe Klan; Control Machete; Molotov; C-Kan; Doja Cat; Nicki Minaj; Cardi B; Megan
+        Thee Stallion; Wu-Tang Clan; Epik High",
     ),
     (
         Style::Metal,
         "
         Metallica; Iron Maiden; Black Sabbath; Slayer; Megadeth; Pantera; Judas Priest;
-        Slipknot; Rammstein; System Of A Down; Korn; Motörhead; Brujería; Mägo de Oz;
-        Ángeles del Infierno; Transmetal; BABYMETAL; Ghost; Dream Theater; Sepultura",
+        Slipknot; Rammstein; System Of A Down; Korn; Motörhead; Brujería; Mägo de Oz; Ángeles
+        del Infierno; Transmetal; BABYMETAL; Ghost; Dream Theater; Sepultura",
     ),
     (
         Style::Rock,
         "
         Queen; The Beatles; The Rolling Stones; Led Zeppelin; Pink Floyd; AC/DC; Nirvana;
-        Guns N' Roses; Red Hot Chili Peppers; Foo Fighters; Green Day; blink-182; Linkin
-        Park; Radiohead; Arctic Monkeys; Caifanes; Jaguares; Maná; Café Tacvba; Soda Stereo;
-        Gustavo Cerati; Héroes Del Silencio; Enanitos Verdes; El Tri; Hombres G; Zoé;
-        Panteón Rococó; Los Prisioneros; Fobia; Café Quijano; KISS; Bon Jovi; Aerosmith; The
-        Strokes; Muse; DAY6; ONE OK ROCK",
+        Guns N' Roses; Red Hot Chili Peppers; Foo Fighters; Linkin Park; Radiohead; Arctic
+        Monkeys; Caifanes; Jaguares; Maná; Café Tacvba; Soda Stereo; Gustavo Cerati; Héroes
+        Del Silencio; Enanitos Verdes; El Tri; Hombres G; Zoé; Panteón Rococó; Los
+        Prisioneros; Fobia; Café Quijano; KISS; Bon Jovi; Aerosmith; The Strokes; Muse; DAY6;
+        ONE OK ROCK",
     ),
     (
         Style::Electronic,
@@ -123,23 +120,21 @@ const KNOWN: &[(Style, &str)] = &[
         Style::Disco,
         "
         ABBA; Bee Gees; Donna Summer; Gloria Gaynor; Chic; KC & The Sunshine Band; Earth,
-        Wind & Fire; Village People; Kool & The Gang; Boney M.; James Brown; Jamiroquai;
-        Michael Jackson",
+        Wind & Fire; Village People; Kool & The Gang; Boney M.",
     ),
     (
         Style::Jazz,
         "
         Miles Davis; John Coltrane; Louis Armstrong; Ella Fitzgerald; Duke Ellington; Billie
-        Holiday; Nina Simone; Frank Sinatra; Dave Brubeck; Chet Baker; Norah Jones; B.B.
-        King; Michael Bublé; Laufey",
+        Holiday; Nina Simone; Frank Sinatra; Dave Brubeck; Chet Baker; Norah Jones; Michael
+        Bublé; Laufey",
     ),
     (
         Style::Classical,
         "
         Wolfgang Amadeus Mozart; Ludwig van Beethoven; Johann Sebastian Bach; Frédéric
-        Chopin; Antonio Vivaldi; Pyotr Ilyich Tchaikovsky; Claude Debussy; Luciano
-        Pavarotti; Andrea Bocelli; Yo-Yo Ma; Ludovico Einaudi; Hans Zimmer; José Pablo
-        Moncayo",
+        Chopin; Antonio Vivaldi; Pyotr Ilyich Tchaikovsky; Claude Debussy; Luciano Pavarotti;
+        Andrea Bocelli; Yo-Yo Ma; Ludovico Einaudi; Hans Zimmer; José Pablo Moncayo",
     ),
     (
         Style::Reggae,
@@ -173,10 +168,119 @@ const KNOWN: &[(Style, &str)] = &[
         Shakira; Thalía; Paulina Rubio; Belinda; RBD; Timbiriche; Fey; Julieta Venegas;
         Natalia Lafourcade; Jesse & Joy; Ha*Ash; Chayanne; Ricky Martin",
     ),
+    (
+        Style::Bachata,
+        "
+        Aventura; Romeo Santos; Prince Royce; Monchy & Alexandra; Anthony Santos; Frank
+        Reyes; Zacarías Ferreira; Raulín Rodríguez; Luis Vargas; Toby Love; Joe
+        Veras; Yoskar Sarante",
+    ),
+    (
+        Style::Blues,
+        "
+        B.B. King; Muddy Waters; Robert Johnson; Howlin' Wolf; John Lee Hooker; Stevie Ray
+        Vaughan; Buddy Guy; Albert King; Etta James; Bessie Smith; Willie Dixon; Sonny Boy
+        Williamson; Little Walter; Joe Bonamassa; Real De Catorce",
+    ),
+    (
+        Style::Bollywood,
+        "
+        Arijit Singh; A.R. Rahman; Lata Mangeshkar; Kishore Kumar; Asha Bhosle; Shreya
+        Ghoshal; Pritam; Sonu Nigam; Udit Narayan; Alka Yagnik; Neha Kakkar; Badshah; Daler
+        Mehndi; Panjabi MC; Diljit Dosanjh; Mohammed Rafi; Vishal-Shekhar; Atif Aslam",
+    ),
+    (
+        Style::Flamenco,
+        "
+        Camarón De La Isla; Paco De Lucía; Gipsy Kings; Diego El Cigala; Niña Pastori;
+        Estrella Morente; Lola Flores; Tomatito; Vicente Amigo; José Mercé; Ketama; Los
+        Chichos; Enrique Morente; Miguel Poveda; Chambao",
+    ),
+    (
+        Style::Funk,
+        "
+        James Brown; Jamiroquai; Michael Jackson; Prince; Parliament; Funkadelic; Sly & The
+        Family Stone; Rick James; The Isley Brothers; Zapp; Vulfpeck; Bootsy Collins;
+        Los Amigos Invisibles; Tower Of Power",
+    ),
+    (
+        Style::Kids,
+        "
+        Cri-Cri; Pinkfong; Cocomelon; The Wiggles; Super Simple Songs; Cepillín; Tatiana;
+        Xuxa; Plaza Sésamo; Sesame Street; Raffi; La Granja De Zenón; El Reino Infantil;
+        Cantoalegre; 31 Minutos; Los Patita De Perro; Barney; Parchís; Enrique Y Ana",
+    ),
+    (
+        Style::Lofi,
+        "
+        Lofi Girl; Nujabes; ChilledCow; Jinsang; potsu; Kupla; Tomppabeats; bsd.u;
+        SwuM; Philanthrope; Chillhop Music; Lofi Fruits Music",
+    ),
+    (
+        Style::Merengue,
+        "
+        Juan Luis Guerra 4.40; Juan Luis Guerra; Elvis Crespo; Olga Tañón; Wilfrido Vargas;
+        Los Hermanos Rosario; Sergio Vargas; Eddy Herrera; Oro Sólido; Grupo Manía; Johnny
+        Ventura; Milly Quezada; Fulanito; Toño Rosario",
+    ),
+    (
+        Style::Norteno,
+        "
+        Los Tigres Del Norte; Los Tucanes De Tijuana; Ramón Ayala; Ramón Ayala y Sus Bravos
+        Del Norte; Los Cadetes De Linares; Intocable; Pesado; Bronco; Los Invasores De Nuevo
+        León; Los Huracanes Del Norte; Los Relámpagos Del Norte; Conjunto Primavera;
+        Los Rieleros Del Norte; Polo Urias; Eliseo Robles; Los Alegres De Terán; Flaco
+        Jiménez; Voz De Mando",
+    ),
+    (
+        Style::Punk,
+        "
+        Ramones; Sex Pistols; The Clash; Green Day; blink-182; The Offspring; Rancid; NOFX;
+        Bad Religion; Misfits; Sum 41; Dead Kennedys; Black Flag; Social Distortion;
+        Pennywise; Ska-P; La Polla Records; Eskorbuto; Massacre 68; Los
+        Toreros Muertos; Crying Nut; No Brain; Dropkick Murphys",
+    ),
+    (
+        Style::Salsa,
+        "
+        Celia Cruz; Marc Anthony; Rubén Blades; Willie Colón; Héctor Lavoe; Oscar D'León;
+        Grupo Niche; Joe Arroyo; El Gran Combo De Puerto Rico; Fania All Stars; Frankie Ruiz;
+        Eddie Santiago; Gilberto Santa Rosa; Víctor Manuelle; Jerry Rivera; La India; Los Van
+        Van; Tito Puente; Ismael Rivera; Cheo Feliciano; Buena Vista Social Club; Fruko Y Sus
+        Tesos",
+    ),
+    (
+        Style::Samba,
+        "
+        Jorge Ben Jor; Zeca Pagodinho; Beth Carvalho; Alcione; Martinho Da Vila; Cartola;
+        Ivete Sangalo; Daniela Mercury; Carlinhos Brown; Sérgio Mendes; Olodum; Elza Soares;
+        Clara Nunes; Michel Teló; Só Pra Contrariar; Marisa Monte; Gilberto Gil; Caetano
+        Veloso",
+    ),
+    (
+        Style::Tango,
+        "
+        Carlos Gardel; Astor Piazzolla; Aníbal Troilo; Juan D'Arienzo; Osvaldo Pugliese;
+        Roberto Goyeneche; Julio Sosa; Adriana Varela; Tita Merello; Francisco Canaro; Gotan
+        Project; Bajofondo",
+    ),
+    (
+        Style::Trot,
+        "
+        Lim Young Woong; 임영웅; Na Hoon-A; 나훈아; Nam Jin; 남진; Jang Yoon Jeong; 장윤정; Hong Jin
+        Young; 홍진영; Song Ga In; 송가인; Young Tak; 영탁; Lee Chan Won; 이찬원; Tae Jin Ah; 태진아; Joo
+        Hyun Mi; 주현미; Kim Yon Ja; 김연자; Park Hyun Bin; 박현빈; Epaksa",
+    ),
 ];
 
 fn known() -> impl Iterator<Item = (Style, &'static str)> {
     KNOWN.iter().flat_map(|(style, names)| names.split(';').map(|name| (*style, name.trim())))
+}
+
+/// Whether it is only one, although its name has several parts.
+pub fn is_one_act(artist: &str) -> bool {
+    let parts = artist_names(artist);
+    artist.to_lowercase().contains("& the ") || known().any(|(_, name)| artist_names(name) == parts)
 }
 
 /// That of whoever sings.
@@ -224,6 +328,10 @@ mod tests {
             ("VALENTIN ELIZALDE", Style::Banda),
             ("José José", Style::Ballad),
             ("Vicente Fernandez", Style::Mariachi),
+            ("B.B. King", Style::Blues),
+            ("Green Day", Style::Punk),
+            ("Los Tigres del Norte", Style::Norteno),
+            ("임영웅", Style::Trot),
             ("LISA", Style::KpopGirls),
             ("LiSA", Style::Jpop),
         ] {

@@ -18,6 +18,8 @@ mod open;
 mod processes;
 #[cfg(any(windows, target_os = "linux"))]
 mod repeat;
+#[cfg(windows)]
+mod rhythm;
 mod scripts;
 #[cfg(any(windows, target_os = "linux"))]
 mod send;

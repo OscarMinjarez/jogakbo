@@ -16,7 +16,7 @@ use blocks::BlockView;
 use sixel::PixelView;
 use std::time::{Duration, Instant, SystemTime};
 
-const STEP: Duration = Duration::from_millis(200);
+pub const STEP: Duration = Duration::from_millis(200);
 /// Time to read the keys, even if drawing took too long.
 const LEAST_WAIT: Duration = Duration::from_millis(20);
 /// What is drawn while the window is still changing may get lost: this later, it is repeated.
@@ -69,6 +69,10 @@ pub trait Source {
     fn load(&mut self) -> Option<(Vec<Pixel>, bool)>;
     /// A key or a touch, in pixels of the dock.
     fn input(&mut self, input: Input);
+    /// How long after an image the next one is drawn.
+    fn pause(&self) -> Duration {
+        STEP
+    }
     /// Whether the letters are text, and not shortcuts.
     fn is_writing(&self) -> bool {
         false
@@ -154,7 +158,7 @@ impl View {
     /// False if the terminal is gone.
     fn draw(&mut self) -> bool {
         let start = Instant::now();
-        self.next_step = start + STEP;
+        self.next_step = start + self.source.pause();
         let mut output = String::new();
         if self.update_size(start) {
             output += RENEW;

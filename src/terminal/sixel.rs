@@ -4,9 +4,10 @@
 //! sent. A gap is left at the top so that the fat pixels of the music tile, which are 6 pixels
 //! tall, line up with the bands of the format, which are too.
 use super::{free_rows, Frame, Size};
-use crate::graphics::{Pixel, BLACK};
+use crate::graphics::{are_same, Pixel, BLACK};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
+use std::hash::{BuildHasherDefault, Hasher};
 
 const BAND: usize = 6;
 /// An image can have 256 colors.
@@ -16,6 +17,28 @@ const EXACT_COLORS: usize = 64;
 
 /// From one pixel to another, without the last one.
 type Range = (usize, usize);
+
+/// The usual one is made for data that cannot be trusted, and here it would take most of the time.
+#[derive(Default)]
+struct ColorHasher(u64);
+
+impl Hasher for ColorHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        bytes.iter().for_each(|&byte| self.write_u32(byte.into()));
+    }
+
+    fn write_u32(&mut self, color: u32) {
+        let mixed = (self.0 ^ u64::from(color)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        self.0 = mixed ^ mixed >> 32;
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+type ColorMap<T> = HashMap<Pixel, T, BuildHasherDefault<ColorHasher>>;
+type ColorSet = HashSet<Pixel, BuildHasherDefault<ColorHasher>>;
 
 pub struct PixelView {
     pub frame: Frame,
@@ -110,7 +133,10 @@ impl PixelView {
 
     fn has_changed(&self, image: &[Pixel], columns: Range, (start, end): Range) -> bool {
         self.shown.is_empty()
-            || (start..end).any(|y| self.row(image, y, columns) != self.row(&self.shown, y, columns))
+            || (start..end).any(|y| {
+                let rows = self.row(image, y, columns).zip(self.row(&self.shown, y, columns));
+                rows.is_some_and(|(new, shown)| !are_same(new, shown))
+            })
     }
 
     /// Part of a row, counting the gap at the top; None if it is outside of the image.
@@ -140,14 +166,16 @@ impl PixelView {
 
         let _ = write!(output, "\x1bP0;1;0q\"1;1;{width};{}", end - start);
         write_colors(&picture.colors, output);
+        let mut writer = BandWriter::new(width, picture.colors.len());
         for band in picture.pixels.chunks(width * BAND) {
-            write_band(band, width, picture.colors.len(), output);
+            writer.write(band, output);
         }
         output.push_str("\x1b\\");
     }
 }
 
-/// An image where each pixel is the number of its color.
+/// An image where each pixel is the number of its color. The drawings of the dock have fat pixels, so most of
+/// the rows are the same as the one above: they are only read once.
 struct Picture {
     colors: Vec<Pixel>,
     pixels: Vec<u16>,
@@ -157,34 +185,34 @@ impl Picture {
     /// Without the last bits of each color, similar ones become the same. Those that are seen the
     /// most stay as they are: the background of a tile has to be the same in all the blocks.
     fn new(rows: &[&[Pixel]], lost_bits: u32) -> Picture {
-        let exact = if lost_bits > 0 { most_used(rows) } else { HashSet::new() };
-        let mut numbers: HashMap<Pixel, u16> = HashMap::new();
+        let exact = if lost_bits > 0 { most_used(rows) } else { ColorSet::default() };
+        let mut numbers = ColorMap::<u16>::default();
         let mut colors = vec![];
-        let mut pixels = vec![];
-        let mut last = None;
-        for &pixel in rows.iter().flat_map(|row| row.iter()) {
-            let number = match last {
-                Some((same, number)) if same == pixel => number,
-                _ => {
-                    let is_exact = lost_bits == 0 || exact.contains(&pixel);
-                    let color = if is_exact { pixel } else { without_bits(pixel, lost_bits) };
-                    *numbers.entry(color).or_insert_with(|| {
-                        colors.push(color);
-                        colors.len() as u16 - 1
-                    })
-                }
-            };
-            last = Some((pixel, number));
-            pixels.push(number);
+        let mut pixels = Vec::with_capacity(rows.iter().map(|row| row.len()).sum());
+        for same_rows in rows.chunk_by(|a, b| are_same(a, b)) {
+            let start = pixels.len();
+            for run in same_rows[0].chunk_by(|a, b| a == b) {
+                let is_exact = lost_bits == 0 || exact.contains(&run[0]);
+                let color = if is_exact { run[0] } else { without_bits(run[0], lost_bits) };
+                let number = *numbers.entry(color).or_insert_with(|| {
+                    colors.push(color);
+                    colors.len() as u16 - 1
+                });
+                pixels.extend(std::iter::repeat_n(number, run.len()));
+            }
+            let end = pixels.len();
+            (1..same_rows.len()).for_each(|_| pixels.extend_from_within(start..end));
         }
         Picture { colors, pixels }
     }
 }
 
-fn most_used(rows: &[&[Pixel]]) -> HashSet<Pixel> {
-    let mut counts: HashMap<Pixel, usize> = HashMap::new();
-    for run in rows.iter().flat_map(|row| row.chunk_by(|a, b| a == b)) {
-        *counts.entry(run[0]).or_default() += run.len();
+fn most_used(rows: &[&[Pixel]]) -> ColorSet {
+    let mut counts = ColorMap::<usize>::default();
+    for same_rows in rows.chunk_by(|a, b| are_same(a, b)) {
+        for run in same_rows[0].chunk_by(|a, b| a == b) {
+            *counts.entry(run[0]).or_default() += run.len() * same_rows.len();
+        }
     }
     let mut counts: Vec<_> = counts.into_iter().map(|(color, count)| (count, color)).collect();
     counts.sort_unstable_by(|a, b| b.cmp(a));
@@ -211,35 +239,70 @@ fn write_colors(colors: &[Pixel], output: &mut String) {
 }
 
 /// Six rows, color by color: each letter says which of the six pixels of a column have it.
-fn write_band(band: &[u16], width: usize, color_count: usize, output: &mut String) {
-    let mut masks = vec![0u8; color_count * width];
-    let mut used = vec![];
-    let mut is_used = vec![false; color_count];
-    for (i, &color) in band.iter().enumerate() {
-        let color = color as usize;
-        if !is_used[color] {
-            is_used[color] = true;
-            used.push(color);
-        }
-        masks[color * width + i % width] |= 1 << (i / width);
+struct BandWriter {
+    width: usize,
+    /// For each color, those letters without their offset. Between bands they are all 0.
+    masks: Vec<u8>,
+    /// For each color, its first column and the one after its last one: empty if it is not used.
+    spans: Vec<Range>,
+    used: Vec<usize>,
+}
+
+impl BandWriter {
+    fn new(width: usize, color_count: usize) -> BandWriter {
+        let spans = vec![(width, 0); color_count];
+        BandWriter { width, masks: vec![0; color_count * width], spans, used: vec![] }
     }
-    for (i, &color) in used.iter().enumerate() {
-        if i > 0 {
-            output.push('$'); // back to the start of the band
+
+    fn write(&mut self, band: &[u16], output: &mut String) {
+        self.read(band);
+        for (i, color) in std::mem::take(&mut self.used).into_iter().enumerate() {
+            if i > 0 {
+                output.push('$'); // back to the start of the band
+            }
+            let _ = write!(output, "#{color}");
+            let (first, end) = std::mem::replace(&mut self.spans[color], (self.width, 0));
+            write_run(0, first, output);
+            let row = &mut self.masks[color * self.width..][first..end];
+            for run in row.chunk_by(|a, b| a == b) {
+                write_run(run[0], run.len(), output);
+            }
+            row.fill(0);
         }
-        let _ = write!(output, "#{color}");
-        let row = &masks[color * width..][..width];
-        let end = row.iter().rposition(|&mask| mask != 0).map_or(0, |last| last + 1);
-        for run in row[..end].chunk_by(|a, b| a == b) {
-            let letter = (b'?' + run[0]) as char;
-            if run.len() > 3 {
-                let _ = write!(output, "!{}{letter}", run.len());
-            } else {
-                output.extend(std::iter::repeat_n(letter, run.len()));
+        output.push('-'); // next band
+    }
+
+    fn read(&mut self, band: &[u16]) {
+        let rows: Vec<&[u16]> = band.chunks(self.width).collect();
+        let mut y = 0;
+        for same_rows in rows.chunk_by(|a, b| a == b) {
+            let bits = ((1 << same_rows.len()) - 1) << y;
+            y += same_rows.len();
+            let mut start = 0;
+            for run in same_rows[0].chunk_by(|a, b| a == b) {
+                let (color, end) = (run[0] as usize, start + run.len());
+                let span = &mut self.spans[color];
+                if span.1 == 0 {
+                    self.used.push(color);
+                }
+                *span = (span.0.min(start), span.1.max(end));
+                for mask in &mut self.masks[color * self.width..][start..end] {
+                    *mask |= bits;
+                }
+                start = end;
             }
         }
     }
-    output.push('-'); // next band
+}
+
+/// The same letter several times.
+fn write_run(mask: u8, length: usize, output: &mut String) {
+    let letter = (b'?' + mask) as char;
+    if length > 3 {
+        let _ = write!(output, "!{length}{letter}");
+    } else {
+        output.extend(std::iter::repeat_n(letter, length));
+    }
 }
 
 #[cfg(test)]

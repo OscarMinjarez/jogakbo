@@ -27,6 +27,9 @@ pub fn check(line: &[u8]) -> Option<(&'static str, Value)> {
     if let Some(mic) = data.get("mic") {
         return Some((".mic", check_mic(mic)?));
     }
+    if let Some(beat) = data.get("beat") {
+        return Some((".beat", check_beat(beat)?));
+    }
     if let Some(photo) = data.get("photo") {
         let mut checked = check_image(photo, PHOTO_WIDTH, PHOTO_HEIGHT)?;
         checked["id"] = photo["id"].as_u64()?.into();
@@ -105,6 +108,18 @@ fn check_mic(mic: &Value) -> Option<Value> {
     // not every PC says how loud it is
     let level = mic["level"].as_u64().map(|level| level.min(10));
     Some(json!({"muted": mic["muted"].as_bool()?, "in_use": mic["in_use"].as_bool()?, "level": level}))
+}
+
+fn check_beat(beat: &Value) -> Option<Value> {
+    let mut checked = json!({
+        "level": number(&beat["level"], 0.0, 100.0)?,
+        "energy": number(&beat["energy"], 0.0, 100.0)?,
+    });
+    // only when the rhythm is clear
+    if let Some((bpm, next)) = number(&beat["bpm"], 30.0, 300.0).zip(number(&beat["next"], 0.0, 2000.0)) {
+        (checked["bpm"], checked["next"]) = (bpm.into(), next.into());
+    }
+    Some(checked)
 }
 
 fn check_music(music: &Value) -> Option<Value> {
@@ -202,6 +217,16 @@ mod tests {
             let expected = json!({"muted": false, "in_use": true, "level": level});
             assert_eq!(check(line.as_bytes()), Some((".mic", expected)));
         }
+    }
+
+    #[test]
+    fn beats() {
+        let known = br#"{"beat":{"level":50,"energy":70,"bpm":126,"next":210,"x":1}}"#;
+        let expected = json!({"level": 50.0, "energy": 70.0, "bpm": 126.0, "next": 210.0});
+        assert_eq!(check(known), Some((".beat", expected)));
+        let wrong = br#"{"beat":{"level":50,"energy":70,"bpm":9999,"next":210}}"#;
+        assert_eq!(check(wrong), Some((".beat", json!({"level": 50.0, "energy": 70.0}))));
+        assert!(check(br#"{"beat":{"level":101,"energy":70}}"#).is_none());
     }
 
     #[test]

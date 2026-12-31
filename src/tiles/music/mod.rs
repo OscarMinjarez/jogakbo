@@ -1,6 +1,11 @@
 //! What is playing: the cover behind, bars that dance in front, title, artist and progress.
+mod bars;
 mod buttons;
+mod company;
+mod favorites;
 mod lyrics;
+mod rhythm;
+mod signature;
 mod style;
 
 use super::{load_json, modified, seconds, LINE_HEIGHT};
@@ -14,6 +19,13 @@ use std::rc::Rc;
 use std::{path::Path, time::SystemTime};
 use style::{Heard, Styles};
 
+pub use bars::draw as draw_bars;
+pub use company::Company;
+pub use favorites::Favorites;
+pub use lyrics::{Mouth, Voice};
+pub use rhythm::{Energy, Moment, Rhythm};
+pub use signature::{Part, Signature};
+pub use style::tempo::USUAL as USUAL_TEMPO;
 pub use style::Style;
 
 /// Real pixels of each fat pixel of the cover.
@@ -36,8 +48,6 @@ const MARGIN: usize = 12;
 /// A button that was pressed stays lit this long.
 const PRESSED_SECONDS: f64 = 0.4;
 const TITLE_HEIGHT: usize = 32;
-/// In fat pixels; with less room, all of them are shorter.
-const HIGHEST_BAR: usize = 30;
 
 pub struct Track {
     pub playing: bool,
@@ -85,6 +95,8 @@ pub struct Music {
     has_buttons: bool,
     lyrics: Lyrics,
     styles: Styles,
+    rhythm: Rhythm,
+    favorites: Favorites,
     /// How much sooner or later they go.
     timing: Timing,
     /// Whether they go over the cover.
@@ -177,6 +189,8 @@ impl Music {
             has_buttons: true,
             lyrics: Lyrics::default(),
             styles: Styles::default(),
+            rhythm: Rhythm::default(),
+            favorites: Favorites::default(),
             timing: Timing::default(),
             has_lyrics_over: false,
             pressed: None,
@@ -255,7 +269,7 @@ impl Music {
     }
 
     /// What is playing, with its artwork ready to draw.
-    pub fn playing(&mut self, span: Span, now: f64) -> Option<(&Track, &Artwork)> {
+    pub fn playing(&mut self, span: Span, now: f64) -> Option<(&Track, &Artwork, &Rhythm)> {
         let text_top = self.text_top(span);
         let track = self.track.as_ref()?;
         if self.artwork.as_ref().is_none_or(|artwork| artwork.span != span) {
@@ -275,7 +289,7 @@ impl Music {
                 self.song_since,
             ));
         }
-        self.track.as_ref().zip(self.artwork.as_ref())
+        Some((self.track.as_ref()?, self.artwork.as_ref()?, &self.rhythm))
     }
 
     /// Where the title starts.
@@ -284,7 +298,7 @@ impl Music {
         span.height() - TEXT_AREA - buttons
     }
 
-    pub fn render(&mut self, span: Span, step: i32, now: f64) -> Image {
+    pub fn render(&mut self, span: Span, now: f64) -> Image {
         let position = self.position(now);
         if self.playing(span, now).is_none() {
             return self.render_silence(span);
@@ -297,10 +311,10 @@ impl Music {
         if let Some(backdrop) = &artwork.backdrop {
             tile.paste(backdrop, 0, 0);
             if span.rows > 1 {
-                draw_smooth_bars(&mut tile, track, artwork, step, bars_top);
+                bars::draw_smooth(&mut tile, track, artwork, &self.rhythm, bars_top);
             }
         } else if span.rows > 1 {
-            tile.paste(&draw_bars(track, artwork, step, 1, bars_top).upscale(COVER_SCALE), 0, 0);
+            tile.paste(&draw_bars(track, artwork, &self.rhythm, 1, bars_top).upscale(COVER_SCALE), 0, 0);
         } else {
             tile.paste(&artwork.background.upscale(COVER_SCALE), 0, 0);
         }
@@ -343,6 +357,48 @@ impl Music {
         self
     }
 
+    /// Remembers what is heard the most.
+    pub fn with_favorites(mut self, favorites: Favorites) -> Music {
+        self.favorites = favorites;
+        self
+    }
+
+    pub fn follow_favorites(&mut self, now: f64) {
+        if let Some(track) = self.track.as_ref().filter(|track| track.playing) {
+            self.favorites.follow(&track.title, &track.artist, now);
+        }
+    }
+
+    pub fn is_favorite(&self) -> bool {
+        self.favorites.is_favorite()
+    }
+
+    /// To notice that it is another one. None if nothing plays.
+    pub fn song_name(&self) -> Option<String> {
+        let track = self.track.as_ref().filter(|track| track.playing)?;
+        Some(format!("{} - {}", track.title, track.artist))
+    }
+
+    /// Seconds until the song ends, if it is known.
+    pub fn remaining(&self, now: f64) -> Option<f64> {
+        let track = self.track.as_ref().filter(|track| track.duration > 0.0)?;
+        Some(track.duration - self.position(now))
+    }
+
+    pub fn company(&self) -> Company {
+        let track = self.track.as_ref();
+        track.map_or(Company::Alone, |track| Company::new(&track.title, &track.artist, self.style()))
+    }
+
+    /// If everybody dances this song in the same way, and which part of it this is.
+    pub fn signature(&self, now: f64) -> Option<(Signature, Part)> {
+        let track = self.track.as_ref()?;
+        let signature = Signature::new(&track.title, &track.artist)?;
+        let lines = self.lyrics.text().and_then(|text| text.lines());
+        let position = self.position(now) + self.timing.offset;
+        Some((signature, signature.part(lines, position, track.duration)))
+    }
+
     /// Looks for the style of what is playing.
     pub fn follow_style(&mut self, now: f64) {
         let track = self.track.as_ref().filter(|track| track.playing);
@@ -353,6 +409,20 @@ impl Music {
             song: track.song(),
         });
         self.styles.follow(heard, now);
+    }
+
+    /// How the song moves now, for the bars and for the cat.
+    pub fn follow_rhythm(&mut self, run: &Path, now: f64) {
+        let Some(track) = self.track.as_ref().filter(|track| track.playing) else { return };
+        let usual_tempo = self.styles.style().map_or(USUAL_TEMPO, Style::usual_tempo);
+        self.rhythm.follow(run, &track.title, usual_tempo, now);
+    }
+
+    pub fn moment(&self, now: f64) -> Moment {
+        let position = self.position(now) + self.timing.offset;
+        let text = self.lyrics.text();
+        let voice = text.map_or(Voice::Unknown, |text| text.voice(position));
+        self.rhythm.moment(voice, text.map_or(0, |text| text.line(position)))
     }
 
     /// None if it is not known.
@@ -415,54 +485,6 @@ fn draw_progress(tile: &mut Image, track: &Track, color: Pixel, position: f64, y
         let blocks = width as f64 / COVER_SCALE as f64 * position / track.duration;
         tile.pill(x, y, (blocks as usize * COVER_SCALE) as i32, height, color);
     }
-}
-
-/// The cover with the bars in front, below this row. Each column takes this many fat pixels.
-pub fn draw_bars(track: &Track, artwork: &Artwork, step: i32, column: usize, top: usize) -> Image {
-    let mut image = artwork.background.clone();
-    for (x, height) in bars(track, artwork, step, column, top) {
-        let (y, height) = (artwork.bars_bottom as i32 - height as i32, height as i32);
-        image.rect(x as i32, y, 2 * column as i32, height, artwork.bar_color);
-    }
-    image
-}
-
-/// The same in real pixels: round, thinner and in the middle.
-fn draw_smooth_bars(tile: &mut Image, track: &Track, artwork: &Artwork, step: i32, top: usize) {
-    const WIDTH: usize = 8;
-    let step_width = 3 * COVER_SCALE;
-    let count = (tile.width - 2 * MARGIN + step_width - WIDTH) / step_width;
-    let left = (tile.width - count * step_width + step_width - WIDTH) / 2;
-    let bottom = artwork.bars_bottom * COVER_SCALE;
-    for (bar, (_, height)) in bars(track, artwork, step, 1, top).take(count).enumerate() {
-        let height = (height * COVER_SCALE).max(WIDTH);
-        let (x, y) = (left + bar * step_width, bottom - height);
-        tile.pill(x as i32, y as i32, WIDTH as i32, height as i32, artwork.bar_color);
-    }
-}
-
-/// Where each bar starts and its height, in fat pixels. It is two columns wide.
-fn bars(
-    track: &Track,
-    artwork: &Artwork,
-    step: i32,
-    column: usize,
-    top: usize,
-) -> impl Iterator<Item = (usize, usize)> {
-    let room = artwork.bars_bottom.saturating_sub(top + 4).min(HIGHEST_BAR);
-    let (count, playing) = (artwork.background.width.div_ceil(3 * column), track.playing);
-    (0..count).map(move |bar| (bar * 3 * column, bar_height(bar, step, playing) * room / 15))
-}
-
-/// The bars only look like they follow the music.
-fn bar_height(bar: usize, step: i32, playing: bool) -> usize {
-    if !playing {
-        return 1;
-    }
-    let (bar, step) = (bar as f64, step as f64);
-    let slow = (step * 0.55 + bar * 1.9).sin() * (step * 0.23 + bar * 0.7).sin();
-    let fast = (step * 0.9 + bar * 2.7).sin();
-    2 + (9.0 * slow.abs() + 4.0 * fast.abs()) as usize
 }
 
 /// Text that does not fit waits 3 s and then scrolls in a loop.

@@ -297,6 +297,7 @@ impl Dock {
         let Some(held) = self.gestures.held.take() else { return };
         self.is_stale |= held.tile.custom_name().is_some();
         match held.action {
+            Action::Wait if held.tile == Tile::Pet => self.touch_pet(held.since, now),
             Action::Wait => self.tap(held.tile, held.grip(), now),
             Action::Remove => {
                 self.gestures.selected = None;

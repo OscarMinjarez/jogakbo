@@ -4,6 +4,9 @@
 mod apple;
 mod artists;
 mod genres;
+pub mod tempo;
+
+pub use artists::is_one_act;
 
 use super::lyrics::Song;
 use crate::lang::tr;
@@ -43,10 +46,28 @@ pub enum Style {
     Reggae,
     Country,
     Christmas,
+    /// With an accordion.
+    Norteno,
+    Salsa,
+    Bachata,
+    Merengue,
+    /// And the rest of the parties of Brazil.
+    Samba,
+    Tango,
+    Flamenco,
+    Punk,
+    Blues,
+    Funk,
+    /// To study.
+    Lofi,
+    Bollywood,
+    /// The oldest pop of Korea.
+    Trot,
+    Kids,
 }
 
 impl Style {
-    pub const ALL: [Style; 23] = [
+    pub const ALL: [Style; 37] = [
         Style::Rock,
         Style::Metal,
         Style::Electronic,
@@ -70,6 +91,20 @@ impl Style {
         Style::Reggae,
         Style::Country,
         Style::Christmas,
+        Style::Norteno,
+        Style::Salsa,
+        Style::Bachata,
+        Style::Merengue,
+        Style::Samba,
+        Style::Tango,
+        Style::Flamenco,
+        Style::Punk,
+        Style::Blues,
+        Style::Funk,
+        Style::Lofi,
+        Style::Bollywood,
+        Style::Trot,
+        Style::Kids,
     ];
 
     pub fn name(self) -> &'static str {
@@ -95,6 +130,20 @@ impl Style {
             Style::Reggae => tr("Reggae"),
             Style::Country => tr("Country"),
             Style::Christmas => tr("Christmas"),
+            Style::Norteno => tr("Norteño"),
+            Style::Salsa => tr("Salsa"),
+            Style::Bachata => tr("Bachata"),
+            Style::Merengue => tr("Merengue"),
+            Style::Samba => tr("Samba"),
+            Style::Tango => tr("Tango"),
+            Style::Flamenco => tr("Flamenco"),
+            Style::Punk => tr("Punk"),
+            Style::Blues => tr("Blues"),
+            Style::Funk => tr("Funk"),
+            Style::Lofi => tr("Lo-fi"),
+            Style::Bollywood => tr("Bollywood"),
+            Style::Trot => tr("Trot"),
+            Style::Kids => tr("For children"),
         }
     }
 }

@@ -140,16 +140,36 @@ With `lyrics_backup = yes`, the songs whose times LRCLIB does not have are also 
 
 ### The cat
 
-It has 23 ways of dancing, with their clothes and their stage: rock, metal, banda, mariachi, corridos, ballads,
-tropical, reggaeton, disco, jazz... The groups of K-pop of men and those of women also dance in different ways.
+It has 37 ways of dancing, with their clothes and their stage: rock, punk, banda, norteño, mariachi, corridos, ballads,
+salsa, bachata, reggaeton, samba, flamenco, tango, Bollywood, disco, funk, jazz, lo-fi, songs for children... The groups of K-pop of men and those of women also dance in different ways.
 
 | K-pop | Banda | Disco |
 |:---:|:---:|:---:|
 | ![The cat dances K-pop with a pink bow and skirt, among hearts](docs/cat-kpop.gif) | ![The cat dances banda with a white hat and a red jacket](docs/cat-banda.gif) | ![The cat dances disco with an afro, under a mirror ball](docs/cat-disco.gif) |
 
+| Norteño | Flamenco | Bollywood |
+|:---:|:---:|:---:|
+| ![The cat plays the accordion with a black hat, under a string of lights](docs/cat-norteno.gif) | ![The cat dances flamenco in a theater, with a red dress and a fan](docs/cat-flamenco.gif) | ![The cat dances with a turban in front of a palace, among falling flowers](docs/cat-bollywood.gif) |
+
 ![The dances and the holidays of the cat](docs/cat.png)
 
-It knows more than 400 artists without asking anybody. For the others, choose **Size and theme** in an empty place and turn on
+It dances to the beat: its steps land on it, it only sways in the quiet parts, and it gives everything in the
+loudest ones. The bars over the cover move with the song too. For that, on Windows the dock reads how loud
+the player is, the same number that the volume mixer shows; the sound itself is never heard, recorded or
+sent. Elsewhere, both follow the usual tempo of the style.
+
+With the [lyrics](#lyrics) on, it also sings: its mouth moves with the syllables of each line, and in the parts without a voice it
+lowers the microphone, or plays the trumpet or the harmonica. Songs whose lyrics have no times are sung without following them.
+
+It reacts to the song and to you:
+
+- When the song gets loud all of a sudden, it leaps among lights and confetti; when it ends, it bows; and it holds the long notes with its head back.
+- In a duet there are two cats that take turns to sing, and in the groups of K-pop there are three if the tile is at least two places wide.
+- Touch it with the beat while it dances: it spins, and after four times in a row it puts on its sunglasses.
+- Some songs have their own famous steps, right when their words are sung if the lyrics have times: What is Love?, TT, Cheer Up, Gee, Sorry Sorry, DDU-DU DDU-DU, Gangnam Style, Macarena, Payaso de Rodeo, Aserejé, Y.M.C.A., Thriller, Stayin' Alive, Billie Jean, Smooth Criminal and Single Ladies. "What is Love?" follows its whole choreography, from the first beat to the last one, also with the video of the dance.
+- It welcomes your favorite songs, those that you have heard the most. The titles are only kept in this device, in `songs.json`, next to `jogakbo.conf`; `favorites = no` turns it off.
+
+It knows more than 600 artists without asking anybody. For the others, choose **Size and theme** in an empty place and turn on
 the dances by style (`style_search = yes` in `jogakbo.conf`): the title and the artist of the songs of Spotify that it does not
 know are sent to the search of Apple Music. That is why it is off until you turn it on. What plays in the browser is never sent.
 

@@ -4,16 +4,17 @@ use super::scripts::Scripts;
 use super::{run_dir, user_config, user_dir};
 use crate::config::{self, Config};
 use crate::dock::Dock;
-use crate::graphics::{Grid, Pixel, Scaler};
+use crate::graphics::{are_same, Grid, Pixel, Scaler};
 use crate::input::{Command, Input};
-use crate::terminal::{free_rows, Frame, Size, Source};
+use crate::terminal::{free_rows, Frame, Size, Source, STEP};
 use crate::tiles::custom::RESULT_PREFIX;
 use crate::tiles::seconds;
 use crate::tiles::Custom;
 use crate::update::Checker;
 use crate::RUN;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use std::{env, fs, io};
 
 /// The largest dock, unless the number of tiles was chosen: 7x4.
@@ -25,7 +26,10 @@ const LEAST_SCALE: usize = 4;
 /// What the terminal may need above the image.
 const SPARE_ROWS: usize = 5;
 const STEP_SECONDS: f64 = 0.17;
-const DATA_FILES: [&str; 7] = [".music", ".photo", ".weather", ".messages", ".pc", ".apps", ".volumes"];
+/// While there is music, unless the cat has a pose for each beat.
+const DANCE_STEP: Duration = Duration::from_millis(100);
+const DATA_FILES: [&str; 8] =
+    [".music", ".photo", ".weather", ".messages", ".pc", ".apps", ".volumes", ".beat"];
 
 /// Draws the dock in memory, as big as the terminal allows.
 pub struct Local {
@@ -180,6 +184,9 @@ impl Source for Local {
         }
         if (0.0..STEP_SECONDS).contains(&(now - self.last_step)) {
             dock.paint_touched(now).ok()?;
+            if dock.is_dancing() {
+                dock.paint_dance(now).ok()?;
+            }
         } else {
             self.last_step = now;
             dock.notice = self.updates.notice();
@@ -197,6 +204,11 @@ impl Source for Local {
 
     fn notice(&self) -> Option<String> {
         self.updates.notice()
+    }
+
+    fn pause(&self) -> Duration {
+        let Some(dock) = self.dock.as_ref().filter(|dock| dock.is_dancing()) else { return STEP };
+        dock.until_next_image(seconds(SystemTime::now())).map_or(DANCE_STEP, Duration::from_secs_f64)
     }
 
     fn is_writing(&self) -> bool {
@@ -232,15 +244,33 @@ impl ScaledView {
     fn scale(&mut self, image: &[Pixel]) -> Vec<Pixel> {
         const STRIP: usize = 16;
         let (width, height) = self.scaler.from;
-        for top in (0..height).step_by(STRIP) {
-            let bottom = (top + STRIP).min(height);
-            let pixels = top * width..bottom * width;
-            if self.source.is_empty() || self.source[pixels.clone()] != image[pixels.clone()] {
-                self.scaler.update(image, 0..width, top..bottom, &mut self.result);
-            }
+        if self.source.is_empty() {
+            self.scaler.update(image, 0..width, 0..height, &mut self.result);
+            self.source = image.to_vec();
         }
-        self.source = image.to_vec();
+        for top in (0..height).step_by(STRIP) {
+            let rows = top..(top + STRIP).min(height);
+            let Some(columns) = self.changed_columns(image, rows.clone()) else { continue };
+            self.scaler.update(image, columns, rows.clone(), &mut self.result);
+            let pixels = rows.start * width..rows.end * width;
+            self.source[pixels.clone()].copy_from_slice(&image[pixels]);
+        }
         self.result.clone()
+    }
+
+    /// From the first one to the last one, in some rows. None if nothing changed.
+    fn changed_columns(&self, image: &[Pixel], rows: Range<usize>) -> Option<Range<usize>> {
+        const PIECE: usize = 40;
+        let width = self.scaler.from.0;
+        let has_changed = |left: usize| {
+            let right = (left + PIECE).min(width);
+            let mut lines = rows.clone().map(|y| y * width + left..y * width + right);
+            lines.any(|line| !are_same(&image[line.clone()], &self.source[line]))
+        };
+        let mut pieces = (0..width).step_by(PIECE);
+        let first = pieces.find(|&left| has_changed(left))?;
+        let last = pieces.rev().find(|&left| has_changed(left)).unwrap_or(first);
+        Some(first..(last + PIECE).min(width))
     }
 }
 
@@ -269,6 +299,8 @@ impl OwnData {
                 let _ = feed(line.as_bytes(), &run, || true);
             }
         };
+        #[cfg(windows)]
+        super::rhythm::start(store(run));
         OwnData { _feeder: feeder, mixer: Mixer::start(store(run)), apps: Apps::start(store(run)) }
     }
 }

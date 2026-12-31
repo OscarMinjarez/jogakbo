@@ -140,16 +140,36 @@ Con `lyrics_backup = yes`, las canciones de las que LRCLIB no tiene los tiempos 
 
 ### El gato
 
-Tiene 23 formas de bailar, con su ropa y su escenario: rock, metal, banda, mariachi, corridos, baladas, tropical, reguetón, disco,
-jazz... Los grupos de K-pop de hombres y los de mujeres también bailan distinto.
+Tiene 37 formas de bailar, con su ropa y su escenario: rock, punk, banda, norteña, mariachi, corridos, baladas, salsa, bachata,
+reguetón, samba, flamenco, tango, Bollywood, disco, funk, jazz, lo-fi, canciones infantiles... Los grupos de K-pop de hombres y los de mujeres también bailan distinto.
 
 | K-pop | Banda | Disco |
 |:---:|:---:|:---:|
 | ![El gato baila K-pop con moño y falda rosas, entre corazones](docs/cat-kpop.gif) | ![El gato baila banda con tejana blanca y saco rojo](docs/cat-banda.gif) | ![El gato baila disco con afro, bajo una bola de espejos](docs/cat-disco.gif) |
 
+| Norteña | Flamenco | Bollywood |
+|:---:|:---:|:---:|
+| ![El gato toca el acordeón con texana negra, bajo una tira de focos](docs/cat-norteno.gif) | ![El gato baila flamenco en un teatro, con vestido rojo y abanico](docs/cat-flamenco.gif) | ![El gato baila con turbante frente a un palacio, entre flores que caen](docs/cat-bollywood.gif) |
+
 ![Los bailes y las fiestas del gato](docs/cat.png)
 
-Conoce a más de 400 artistas sin preguntarle a nadie. Para los demás, elige **Tamaño y tema** en un lugar vacío y enciende los
+Baila al ritmo: sus pasos caen en el golpe, en las partes suaves solo se mece y en las más fuertes lo da todo. Las barras
+sobre la portada también se mueven con la canción. Para eso, en Windows el dock lee qué tan fuerte suena el reproductor, el
+mismo número que muestra el mezclador de volumen; el sonido nunca se escucha, se graba ni se envía. En los demás sistemas,
+ambos siguen la velocidad habitual del estilo.
+
+Con la [letra](#letras) encendida también canta: su boca se mueve con las sílabas de cada línea, y en las partes sin voz baja
+el micrófono o toca la trompeta o la armónica. Si la letra no trae tiempos, canta sin seguirla.
+
+Reacciona a la canción y a ti:
+
+- Cuando la canción sube de golpe, salta entre luces y confeti; cuando termina, hace una reverencia; y sostiene las notas largas con la cabeza hacia atrás.
+- En los duetos hay dos gatos que se turnan para cantar, y en los grupos de K-pop hay tres si el cuadro mide al menos dos lugares de ancho.
+- Tócalo al ritmo mientras baila: da una vuelta, y después de cuatro veces seguidas se pone sus lentes de sol.
+- Algunas canciones tienen su propio paso famoso, justo cuando se canta su frase si la letra trae tiempos: What is Love?, TT, Cheer Up, Gee, Sorry Sorry, DDU-DU DDU-DU, Gangnam Style, Macarena, Payaso de Rodeo, Aserejé, Y.M.C.A., Thriller, Stayin' Alive, Billie Jean, Smooth Criminal y Single Ladies. «What is Love?» sigue su coreografía completa, del primer golpe al último, también con el video del baile.
+- Recibe con gusto tus canciones favoritas, las que más has escuchado. Los títulos solo se guardan en este dispositivo, en `songs.json`, junto a `jogakbo.conf`; `favorites = no` lo apaga.
+
+Conoce a más de 600 artistas sin preguntarle a nadie. Para los demás, elige **Tamaño y tema** en un lugar vacío y enciende los
 bailes según el estilo (`style_search = yes` en `jogakbo.conf`): el título y el artista de las canciones de Spotify que no conoce se
 envían al buscador de Apple Music. Por eso está apagado hasta que lo enciendas. Lo que suena en el navegador nunca se envía.
 

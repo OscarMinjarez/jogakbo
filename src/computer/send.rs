@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 const RETRY: Duration = Duration::from_secs(15);
 const CHECK: Duration = Duration::from_secs(5);
-const KINDS: [&str; 7] = ["photo", "weather", "pc", "apps", "messages", "volumes", "mic"];
+const KINDS: [&str; 8] = ["photo", "weather", "pc", "apps", "messages", "volumes", "mic", "beat"];
 /// A connection that ends before this did not work.
 const WORKED: Duration = Duration::from_secs(20);
 /// After so many, the device may have another address.
@@ -70,6 +70,8 @@ impl Sending {
             }
         };
         let (mixer, apps) = (Mixer::start(to_lines()), Apps::start(to_lines()));
+        #[cfg(windows)]
+        super::rhythm::start(to_lines());
         Sending {
             dir,
             device,

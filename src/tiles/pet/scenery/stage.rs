@@ -1,6 +1,6 @@
 //! Where the cat dances: outside, or in a concert.
 use super::super::art::{glitter, paint, stand};
-use super::tint;
+use super::{backdrop, tint};
 use crate::graphics::{Image, BLACK};
 use crate::tiles::weather::sky::{draw_disc, round};
 
@@ -17,6 +17,14 @@ pub enum Stage {
     Fire,
     Bulbs,
     PaperFlags,
+    City,
+    Alley,
+    /// By day or by night.
+    Beach,
+    /// A theater with curtains of this color.
+    Theater(u8),
+    Palace,
+    Rainbow,
 }
 
 /// The middle of the cat, and its ground.
@@ -52,10 +60,15 @@ const FLAG: [&str; 3] = [
 impl Stage {
     /// The concerts are at night.
     pub fn is_at_night(self) -> bool {
-        !matches!(self, Stage::Outdoors | Stage::PaperFlags)
+        !matches!(self, Stage::Outdoors | Stage::PaperFlags | Stage::Beach | Stage::Rainbow)
     }
 
-    pub fn draw(self, image: &mut Image, spot: Spot, step: i32) {
+    /// Those that have their own instead of a tree.
+    pub fn hides_garden(self) -> bool {
+        matches!(self, Stage::City | Stage::Alley | Stage::Beach | Stage::Theater(_) | Stage::Palace)
+    }
+
+    pub fn draw(self, image: &mut Image, spot: Spot, is_day: bool, step: i32) {
         let Spot { center, ground } = spot;
         match self {
             Stage::Outdoors => {}
@@ -100,6 +113,15 @@ impl Stage {
                 draw_bulbs(image, step);
             }
             Stage::PaperFlags => draw_paper_flags(image, step),
+            Stage::City => backdrop::draw_city(image, spot, step),
+            Stage::Alley => backdrop::draw_bricks(image, spot),
+            Stage::Beach => backdrop::draw_beach(image, spot, is_day, step),
+            Stage::Theater(color) => {
+                backdrop::draw_curtains(image, spot, color);
+                draw_beam(image, center, center, ground, b'W');
+            }
+            Stage::Palace => backdrop::draw_palace(image, spot, step),
+            Stage::Rainbow => backdrop::draw_rainbow(image, spot),
         }
     }
 }

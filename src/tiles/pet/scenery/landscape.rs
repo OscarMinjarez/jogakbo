@@ -13,10 +13,12 @@ pub struct Outside {
     pub is_day: bool,
     pub season: Season,
     pub holiday: Option<Holiday>,
+    /// The tree and what there is on the ground.
+    pub has_garden: bool,
 }
 
 pub fn draw(outside: Outside, step: i32, width: usize, height: usize) -> Image {
-    let Outside { kind, is_day, season, holiday } = outside;
+    let Outside { kind, is_day, holiday, has_garden, .. } = outside;
     let mut image = Image::new(width, height, sky_color(kind, is_day));
     let top = height as i32 - USUAL_HEIGHT;
     if kind.shows_sun() && !is_day {
@@ -32,12 +34,8 @@ pub fn draw(outside: Outside, step: i32, width: usize, height: usize) -> Image {
         draw_clouds(&mut image, kind, step);
     }
     draw_ground(&mut image, outside, top + GROUND_Y);
-    if !festivity::replaces_tree(holiday) {
-        plants::draw_tree(&mut image, season, is_day, top + GROUND_Y);
-    }
-    match holiday {
-        Some(holiday) => festivity::draw_things(&mut image, holiday, top + GROUND_Y, step),
-        None => plants::draw_details(&mut image, season, is_day, top + GROUND_Y, step),
+    if has_garden {
+        draw_garden(&mut image, outside, top + GROUND_Y, step);
     }
     match kind {
         Kind::Rain | Kind::Drizzle => draw_rain(&mut image, kind, step),
@@ -52,6 +50,17 @@ pub fn draw(outside: Outside, step: i32, width: usize, height: usize) -> Image {
         _ => {}
     }
     image
+}
+
+fn draw_garden(image: &mut Image, outside: Outside, ground: i32, step: i32) {
+    let Outside { is_day, season, holiday, .. } = outside;
+    if !festivity::replaces_tree(holiday) {
+        plants::draw_tree(image, season, is_day, ground);
+    }
+    match holiday {
+        Some(holiday) => festivity::draw_things(image, holiday, ground, step),
+        None => plants::draw_details(image, season, is_day, ground, step),
+    }
 }
 
 fn draw_stars(image: &mut Image, step: i32) {

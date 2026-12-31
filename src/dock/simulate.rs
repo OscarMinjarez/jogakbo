@@ -37,7 +37,11 @@ pub fn simulate(size: &str, file: &str, options: &[String]) -> Result<(), String
         dock.open_apps(now);
     }
     for step in 0..config.number("steps", 1, 100_000).unwrap_or(1) {
-        dock.paint(now + step as f64 * STEP_SECONDS).map_err(|e| e.to_string())?;
+        let now = now + step as f64 * STEP_SECONDS;
+        dock.paint(now).map_err(|e| e.to_string())?;
+        if dock.is_dancing() {
+            dock.paint_dance(now + STEP_SECONDS / 2.0).map_err(|e| e.to_string())?;
+        }
     }
     print_layout(&config, home, &dock.grid);
     let mut image = dock.image().clone();

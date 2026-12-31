@@ -3,7 +3,7 @@ use super::{clear_screen, Size};
 use crate::graphics::{theme, Image, Pixel, ART_WIDTH};
 use crate::lang::tr;
 use crate::tiles::claude::{self, Activity};
-use crate::tiles::music::{draw_bars, Artwork, Music, Track, COVER_WIDTH, SPAN};
+use crate::tiles::music::{draw_bars, Artwork, Music, Rhythm, Track, COVER_WIDTH, SPAN};
 use std::path::Path;
 use unicode_width::UnicodeWidthChar;
 
@@ -40,6 +40,7 @@ impl BlockView {
     pub fn draw(&mut self, run: &Path, (columns, rows): Size, now: f64) -> String {
         let activity = claude::current(run, now);
         self.music.load(run, now);
+        self.music.follow_rhythm(run, now);
         if !self.activity.as_ref().is_some_and(|before| activity.continues(before)) {
             self.claude_step = 1;
         }
@@ -80,9 +81,8 @@ impl BlockView {
 
     fn music_lines(&mut self, now: f64, reduction: usize) -> Vec<String> {
         let position = self.music.position(now);
-        let step = self.step;
         match self.music.playing(SPAN, now) {
-            Some((track, artwork)) => track_lines(track, artwork, step, now, position, reduction),
+            Some((track, artwork, rhythm)) => track_lines((track, artwork, rhythm), now, position, reduction),
             None => {
                 let width = COVER_WIDTH / reduction;
                 let mut lines = vec![
@@ -99,9 +99,7 @@ impl BlockView {
 }
 
 fn track_lines(
-    track: &Track,
-    artwork: &Artwork,
-    step: i32,
+    (track, artwork, rhythm): (&Track, &Artwork, &Rhythm),
     now: f64,
     position: f64,
     reduction: usize,
@@ -110,7 +108,7 @@ fn track_lines(
     let width = COVER_WIDTH / reduction;
     let scroll = ((now - artwork.since - 3.0) * LETTERS_PER_SECOND).max(0.0) as usize;
     let mut lines =
-        image_lines(&draw_bars(track, artwork, step, reduction, 0), artwork.bars_bottom, reduction);
+        image_lines(&draw_bars(track, artwork, rhythm, reduction, 0), artwork.bars_bottom, reduction);
 
     let title = text_line(&track.title, width, theme().bright, theme().background, scroll);
     lines.push(format!("\x1b[1m{title}\x1b[22m"));

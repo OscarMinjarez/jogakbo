@@ -8,15 +8,17 @@ mod lrclib;
 mod matching;
 mod tile;
 mod timing;
+mod voice;
 
 pub use draw::HEIGHT;
 pub use matching::{artists as artist_names, main_title};
 pub use tile::{draw_tile, main_color};
 pub use timing::Timing;
+pub use voice::{Mouth, Voice};
 
 use crate::graphics::{Font, Image};
 use approximate::Approximate;
-use lines::Lines;
+pub use lines::Lines;
 use lrclib::Found;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::thread;
@@ -60,6 +62,29 @@ impl Text {
             Found::Plain(text) => {
                 Approximate::new(text, f64::from(song.seconds), font).map(Text::Approximate)
             }
+        }
+    }
+
+    /// None if it is not known when each line is sung.
+    pub fn lines(&self) -> Option<&Lines> {
+        match self {
+            Text::Timed(lines) => Some(lines),
+            Text::Approximate(_) => None,
+        }
+    }
+
+    /// Which line it is, for those that take turns.
+    pub fn line(&self, position: f64) -> usize {
+        match self {
+            Text::Timed(lines) => lines.started(position),
+            Text::Approximate(_) => 0,
+        }
+    }
+
+    pub fn voice(&self, position: f64) -> Voice {
+        match self {
+            Text::Timed(lines) => lines.voice(position),
+            Text::Approximate(_) => Voice::Unknown,
         }
     }
 

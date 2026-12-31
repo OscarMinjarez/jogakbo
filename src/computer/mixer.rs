@@ -11,7 +11,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 use windows::core::{Interface, Result, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, S_OK};
-use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
 use windows::Win32::Media::Audio::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Threading::*;
@@ -188,7 +188,7 @@ impl Channel {
 
 /// Remembers what it already found out about the programs.
 #[derive(Default)]
-struct Programs {
+pub struct Programs {
     /// The player that each process is, if it is one.
     names: HashMap<u32, Option<&'static str>>,
     /// The one that is shown.
@@ -208,6 +208,18 @@ impl Programs {
             channels.push(player);
         }
         Ok(channels)
+    }
+
+    /// To read how loud the one that plays is. None if none does.
+    pub fn playing_meters(&mut self) -> Vec<IAudioMeterInformation> {
+        let Ok(channels) = self.channels() else { return vec![] };
+        let playing = channels.into_iter().find(|channel| channel.is_playing);
+        match playing.map(|channel| channel.control) {
+            Some(Control::Program(volumes)) => {
+                volumes.iter().filter_map(|volume| volume.cast().ok()).collect()
+            }
+            _ => vec![],
+        }
     }
 
     fn choose(&self, players: &[Channel]) -> Option<usize> {

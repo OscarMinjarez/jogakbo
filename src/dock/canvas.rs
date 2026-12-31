@@ -2,7 +2,7 @@
 use super::layout::Place;
 use super::menu::{draw_cross, draw_grid, draw_pencil};
 use super::position;
-use crate::graphics::{theme, Grid, Image, Pixel, TILE_HEIGHT, TILE_WIDTH};
+use crate::graphics::{are_same, theme, Grid, Image, Pixel, TILE_HEIGHT, TILE_WIDTH};
 use std::io;
 
 const MARK_WIDTH: usize = 6;
@@ -111,7 +111,7 @@ impl Canvas {
         for row in 0..image.height {
             let start = (y + row) * self.scene.width + x;
             let line = &mut self.scene.pixels[start..start + image.width];
-            if line != image.row(row) {
+            if !are_same(line, image.row(row)) {
                 line.copy_from_slice(image.row(row));
                 changed = true;
             }

@@ -30,6 +30,56 @@ impl Lines {
         (before, sung.last().map(|(_, text)| text.as_str()), after)
     }
 
+    /// The one that is being sung, when it started, and when the next one does.
+    pub fn current(&self, position: f64) -> Option<(f64, &str, f64)> {
+        let started = self.0.partition_point(|(second, _)| *second <= position);
+        let (start, text) = &self.0[started.checked_sub(1)?];
+        Some((*start, text, self.0.get(started).map_or(f64::INFINITY, |(second, _)| *second)))
+    }
+
+    /// How many have started.
+    pub fn started(&self, position: f64) -> usize {
+        self.0.partition_point(|(second, _)| *second <= position)
+    }
+
+    /// Seconds since the last one like this started.
+    pub fn since(&self, position: f64, is_wanted: impl Fn(&str) -> bool) -> Option<f64> {
+        let started = self.0[..self.started(position)].iter().rev();
+        started
+            .map(|(second, text)| (position - second, text))
+            .find(|(_, text)| is_wanted(text))
+            .map(|(since, _)| since)
+    }
+
+    pub fn has(&self, is_wanted: impl Fn(&str) -> bool) -> bool {
+        self.0.iter().any(|(_, text)| is_wanted(text))
+    }
+
+    /// Whether it is one of those that are repeated, or it is between two of them. None if none is.
+    pub fn is_chorus(&self, position: f64) -> Option<bool> {
+        let is_repeated = |i: usize| {
+            let text = self.0.get(i).map_or("", |(_, text)| text);
+            !text.is_empty() && self.0.iter().filter(|(_, other)| other == text).count() > 1
+        };
+        if !(0..self.0.len()).any(is_repeated) {
+            return None;
+        }
+        let Some(current) = self.started(position).checked_sub(1) else { return Some(false) };
+        let is_between = current > 0 && is_repeated(current - 1) && is_repeated(current + 1);
+        Some(is_repeated(current) || is_between)
+    }
+
+    /// When the first one like this starts.
+    pub fn first(&self, is_wanted: impl Fn(&str) -> bool) -> Option<f64> {
+        self.0.iter().find(|(_, text)| is_wanted(text)).map(|(start, _)| *start)
+    }
+
+    /// When the next one with words starts.
+    pub fn next_sung(&self, position: f64) -> Option<f64> {
+        let is_next = |(second, text): &&(f64, String)| *second > position && !text.is_empty();
+        self.0.iter().find(is_next).map(|(second, _)| *second)
+    }
+
     /// The line that is being sung and the one that follows.
     pub fn at(&self, position: f64) -> (&str, &str) {
         let started = self.0.partition_point(|(second, _)| *second <= position);

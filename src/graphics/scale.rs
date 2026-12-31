@@ -1,5 +1,5 @@
 //! Fits an image of one size in a screen of another, keeping its proportions.
-use super::{Pixel, BLACK};
+use super::{are_same, Pixel, BLACK};
 use std::ops::Range;
 
 /// A bit of a pixel: the weights are whole numbers.
@@ -53,11 +53,31 @@ impl Scaler {
         let across = touched(&columns, self.from.0, self.to.0);
         let down = touched(&rows, self.from.1, self.to.1);
         for y in down.clone() {
+            if y > down.start && self.is_like_the_one_above(image, y, &across) {
+                let above = (y - 1) * self.to.0;
+                result.copy_within(above + across.start..above + across.end, y * self.to.0 + across.start);
+                continue;
+            }
             for x in across.clone() {
                 result[y * self.to.0 + x] = self.pixel(image, x, y);
             }
         }
         (across, down)
+    }
+
+    /// Whether a row of the result covers the same as the one before it: with fat pixels, most of them do.
+    fn is_like_the_one_above(&self, image: &[Pixel], y: usize, across: &Range<usize>) -> bool {
+        let covered = |covers: &[(usize, u64)]| Some((covers.first()?.0, covers.last()?.0));
+        let (Some((left, _)), Some((_, right)), Some((top, _)), Some((_, bottom))) = (
+            covered(&self.columns[across.start]),
+            covered(&self.columns[across.end - 1]),
+            covered(&self.rows[y - 1]),
+            covered(&self.rows[y]),
+        ) else {
+            return false;
+        };
+        let part = |row: usize| &image[row * self.from.0 + left..=row * self.from.0 + right];
+        (top..bottom).all(|row| are_same(part(row), part(row + 1)))
     }
 
     /// The average of what it covers: when it is made larger, only the edges are mixed.
@@ -163,6 +183,19 @@ mod tests {
             let mut again = vec![0; result.len()];
             scaler.update(&source, 0..60, 0..40, &mut again);
             assert!(result == again, "{space:?}");
+        }
+    }
+
+    #[test]
+    fn rows_that_repeat() {
+        let lines = image(60, 10);
+        let source: Vec<Pixel> = (0..60 * 40).map(|i| lines[i / 60 / 4 * 60 + i % 60]).collect();
+        let scaler = Scaler::new((60, 40), (83, 56));
+        let (width, height) = scaler.to;
+        let mut result = vec![0; width * height];
+        scaler.update(&source, 0..60, 0..40, &mut result);
+        for (i, pixel) in result.iter().enumerate() {
+            assert_eq!(*pixel, scaler.pixel(&source, i % width, i / width));
         }
     }
 
